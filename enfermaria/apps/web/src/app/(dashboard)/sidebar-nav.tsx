@@ -91,7 +91,7 @@ export function SidebarNav({
           onClick={onCloseSidebar}
           title={label(item)}
           style={{ display: 'flex' }}
-          className={`group items-center gap-3 px-3 py-3 md:max-lg:justify-center rounded-xl text-sm font-medium transition-all duration-150 ${
+          className={`group items-center gap-3 pl-3 pr-11 md:max-lg:pr-3 py-3 md:max-lg:justify-center rounded-xl text-sm font-medium transition-all duration-150 ${
             active
               ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
               : 'text-slate-500 hover:bg-white/5 hover:text-white'
@@ -107,8 +107,9 @@ export function SidebarNav({
           onClick={() => alternarFavorito(item.href)}
           aria-label={fav ? `Retirar ${label(item)} dos favoritos` : `Fixar ${label(item)} nos favoritos`}
           aria-pressed={fav}
-          className={`md:max-lg:hidden absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-xs transition-opacity ${
-            fav ? 'text-amber-400 opacity-100' : 'text-slate-500 opacity-0 group-hover/item:opacity-100 focus:opacity-100'
+          // Sempre visível: só aparecia com o rato por cima, por isso num tablet não se descobria.
+          className={`md:max-lg:hidden absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-xl leading-none transition-colors ${
+            fav ? 'text-amber-300' : active ? 'text-white/80 hover:text-white' : 'text-slate-400 hover:text-amber-300'
           }`}
         >
           {fav ? '★' : '☆'}
