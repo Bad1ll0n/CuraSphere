@@ -661,12 +661,12 @@ export default function DoenteDetalhe() {
       </PanelErrorBoundary>
 
       {/* UX-29: separadores — antes eram 27 painéis numa coluna de 5 000 px, a começar pela IA. */}
-      <div role="tablist" aria-label={tf('sections')} className="separadores-ficha flex gap-1 overflow-x-auto border-b border-slate-200" style={{ marginBottom: '20px' }}>
+      <div role="tablist" aria-label={tf('sections')} className="separadores-ficha flex md:flex-wrap gap-1 overflow-x-auto border-b border-slate-200" style={{ marginBottom: '20px' }}>
         {SEPARADORES_FICHA.map((sep) => (
           <button key={sep.id} role="tab" id={`tab-${sep.id}`} aria-selected={separador === sep.id} aria-controls={`painel-${sep.id}`}
             onClick={() => escolherSeparador(sep.id)}
-            className={`whitespace-nowrap text-sm font-semibold border-b-2 transition-colors ${separador === sep.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
-            style={{ padding: '10px 14px', marginBottom: '-1px' }}>
+            className={`shrink-0 whitespace-nowrap text-sm font-semibold border-b-2 transition-colors ${separador === sep.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
+            style={{ padding: '10px 14px' }}>
             {tf(`tab.${sep.id}`)}
           </button>
         ))}
