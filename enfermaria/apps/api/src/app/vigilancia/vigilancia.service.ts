@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
+import { decifrarSemBloquear } from '../prisma/encryption.middleware';
 import { intervalosDoServico, proximaAvaliacaoRisco, proximaAvaliacaoSinaisVitais } from '../common/clinico/vigilancia';
 import { temPapel } from '../common/seguranca/roles.util';
 import { idsDoentesAtribuidos } from '../common/clinico/doentes-atribuidos';
@@ -61,9 +62,9 @@ export class VigilanciaService {
     return this.observacoes(await this.consultar(Prisma.sql`d.id = ${doenteId}`), false);
   }
 
-  private consultar(onde: Prisma.Sql): Promise<LinhaDoente[]> {
+  private async consultar(onde: Prisma.Sql): Promise<LinhaDoente[]> {
     // Último registo de cada tipo por doente com LATERAL … LIMIT 1 (PERF-03).
-    return this.prisma.$queryRaw<LinhaDoente[]>`
+    const linhas = await this.prisma.$queryRaw<LinhaDoente[]>`
       SELECT d.id, d.nome, d."numeroProcesso", d."dataAdmissao",
              c.numero AS cama_numero, c.quarto AS cama_quarto, c.servico,
              sv.data AS sv_data, sv.news2 AS sv_news2, sv."news2Completo" AS sv_completo,
@@ -83,6 +84,8 @@ export class VigilanciaService {
         ORDER BY r."administradoEm" DESC LIMIT 1
       ) dor ON true
       WHERE ${onde}`;
+    // O SQL direto não passa pela decifragem automática: sem isto, o nome saía como "enc:…".
+    return decifrarSemBloquear('Doente', linhas);
   }
 
   private observacoes(linhas: LinhaDoente[], apenasEmAtraso: boolean): ObservacaoDevida[] {
