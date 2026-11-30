@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { VigilanciaEmAtraso } from '@/components/vigilancia-em-atraso';
 import { estadoCor, estadoLabel, prioridadeCor, StatCard, AtalhoModulo, CardContainer, CardHeader, Vazio, DashboardHeader, SOSBannerGlobal, Spinner } from '../partilhado';
 import { DistribuicaoNews2 } from '../distribuicao-news2';
+import { tarefasPrioritarias, tarefasUrgentes } from '@/lib/prioridade-tarefa';
 
 export function DashboardEnfermeiro({ utilizador }: { utilizador: any }) {
   const tEnf = useTranslations('dashboard');
@@ -24,7 +25,7 @@ export function DashboardEnfermeiro({ utilizador }: { utilizador: any }) {
         api.get('/turnos/ativo').catch(() => ({ data: null })),
         api.get('/comunicacao/mensagens/nao-lidas').catch(() => ({ data: { count: 0 } })),
         api.get('/dashboard/workload-turno').catch(() => ({ data: [] })),
-        podeNews2 ? api.get('/dashboard/news2').catch(() => ({ data: null })) : Promise.resolve({ data: null }),
+        podeNews2 ? api.get('/dashboard/news2?ambito=meus').catch(() => ({ data: null })) : Promise.resolve({ data: null }),
       ]);
       return {
         doentes: d.data?.data ?? [],
@@ -45,7 +46,8 @@ export function DashboardEnfermeiro({ utilizador }: { utilizador: any }) {
   const mensagensNaoLidas: number = (data as any).mensagensNaoLidas ?? 0;
   const workload: any[] = (data as any).workload ?? [];
   const news2Data: any = (data as any).news2Data;
-  const urgentes = tarefas.filter((t: any) => t.prioridade === 'urgente' || t.prioridade === 'alta');
+  const urgentes = tarefasUrgentes(tarefas);
+  const prioritarias = tarefasPrioritarias(tarefas);
   const isUCI = utilizador.subRole === 'enf_uci';
 
   if (isLoading) return <Spinner />;
@@ -65,7 +67,7 @@ export function DashboardEnfermeiro({ utilizador }: { utilizador: any }) {
       {podeNews2 && <VigilanciaEmAtraso />}
 
       {/* Widget NEWS2 clínico — UX-03: cada número leva aos doentes do turno. */}
-      {news2Data && <div style={{ marginBottom: '24px' }}><DistribuicaoNews2 dados={news2Data} destino="/meu-turno" titulo={tN2('titleCurrent', { n: news2Data.totalAtivos ?? 0 })} /></div>}
+      {news2Data && <div style={{ marginBottom: '24px' }}><DistribuicaoNews2 dados={news2Data} destino="/meu-turno" titulo={tN2('titleMine', { n: news2Data.totalAtivos ?? 0 })} /></div>}
 
       {turno && (
         <div className="bg-teal-50 border border-teal-200 rounded-2xl flex items-center gap-3" style={{ padding: '14px 20px', marginBottom: '24px' }}>
@@ -107,11 +109,11 @@ export function DashboardEnfermeiro({ utilizador }: { utilizador: any }) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <CardContainer>
-            <CardHeader title="Tarefas Urgentes / Alta Prioridade" count={urgentes.length} countColor={urgentes.length > 0 ? 'bg-red-100 text-red-700' : undefined} />
-            {urgentes.length === 0 ? <Vazio msg="Sem tarefas urgentes" /> : (
+            <CardHeader title="Tarefas Urgentes / Alta Prioridade" count={prioritarias.length} countColor={urgentes.length > 0 ? 'bg-red-100 text-red-700' : undefined} />
+            {prioritarias.length === 0 ? <Vazio msg="Sem tarefas urgentes ou de prioridade alta" /> : (
               <div>
-                {urgentes.slice(0, 5).map((t: any, i: number) => (
-                  <div key={t.id} className="flex items-center justify-between" style={{ padding: '10px 24px', borderBottom: i < Math.min(urgentes.length, 5) - 1 ? '1px solid #f8fafc' : 'none' }}>
+                {prioritarias.slice(0, 5).map((t: any, i: number) => (
+                  <div key={t.id} className="flex items-center justify-between" style={{ padding: '10px 24px', borderBottom: i < Math.min(prioritarias.length, 5) - 1 ? '1px solid #f8fafc' : 'none' }}>
                     <div className="min-w-0">
                       <p className="text-sm text-slate-700 truncate">{t.descricao}</p>
                       <p className="text-xs text-slate-500">{t.doente?.nome ?? ''}</p>

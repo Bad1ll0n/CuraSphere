@@ -144,6 +144,5 @@
   "components/language-switcher.tsx": 1,
   "components/motivo-remocao.tsx": 1,
   "components/skeleton.tsx": 1,
-  "components/ui/modal.tsx": 1,
-  "components/vigilancia-em-atraso.tsx": 2
+  "components/ui/modal.tsx": 1
 }
