@@ -1351,10 +1351,19 @@
     "alto": "High",
     "semRegisto": "No record",
     "linkLabel": "NEWS2 {banda}: {n} patients — see the list",
-    "active": "{n} active patients",
     "unavailable": "NEWS2 data unavailable",
-    "titleNow": "NEWS2 — current distribution",
-    "titleCurrent": "NEWS2 — current distribution ({n} active patients)"
+    "titleMine": "NEWS2 for my patients ({n})"
+  },
+  "overdueObservations": {
+    "title": "Overdue observations",
+    "upToDate": "All patient observations are up to date.",
+    "noneAssigned": "You have no admitted patients assigned on this shift.",
+    "noneAdmitted": "There are no admitted patients.",
+    "error": "Overdue observations could not be checked.",
+    "stale": "The update failed. This data may be out of date.",
+    "retry": "Try again",
+    "more": "and {n} more…",
+    "type": { "sinais_vitais": "Vital signs", "braden": "Braden", "morse": "Morse", "dor_pos_analgesia": "Pain after analgesia" }
   },
   "alertScore": {
     "news2": "NEWS2 {valor} · {hora} · {ha}",

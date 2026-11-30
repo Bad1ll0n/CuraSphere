@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -47,7 +47,7 @@ export class DashboardController {
 
   @Get('news2')
   @Roles('medico', 'enfermeiro', 'chefe_enfermeiros', 'direcao', 'qualidade')
-  news2Distribuicao() {
-    return this.service.news2Distribuicao();
+  news2Distribuicao(@Request() req: PedidoAutenticado, @Query('ambito') ambito?: string) {
+    return ambito === 'meus' ? this.service.news2DosMeusDoentes(req.user.sub) : this.service.news2Distribuicao();
   }
 }

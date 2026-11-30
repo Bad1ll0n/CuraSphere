@@ -1351,10 +1351,19 @@
     "alto": "Alto",
     "semRegisto": "Sem registo",
     "linkLabel": "NEWS2 {banda}: {n} doentes — ver a lista",
-    "active": "{n} doentes ativos",
     "unavailable": "Dados NEWS2 indisponíveis",
-    "titleNow": "NEWS2 — distribuição agora",
-    "titleCurrent": "NEWS2 — distribuição atual ({n} doentes ativos)"
+    "titleMine": "NEWS2 dos meus doentes ({n})"
+  },
+  "overdueObservations": {
+    "title": "Observações em atraso",
+    "upToDate": "Todas as observações dos doentes estão em dia.",
+    "noneAssigned": "Não tem doentes internados atribuídos neste turno.",
+    "noneAdmitted": "Não há doentes internados.",
+    "error": "Não foi possível verificar as observações em atraso.",
+    "stale": "Não foi possível atualizar. Estes dados podem estar desatualizados.",
+    "retry": "Tentar novamente",
+    "more": "e mais {n}…",
+    "type": { "sinais_vitais": "Sinais vitais", "braden": "Braden", "morse": "Morse", "dor_pos_analgesia": "Dor pós-analgesia" }
   },
   "alertScore": {
     "news2": "NEWS2 {valor} · {hora} · {ha}",
