@@ -19,6 +19,7 @@ import { ProblemasPanel } from './components/problemas-panel';
 import { DispositivosPanel } from './components/dispositivos-panel';
 import { ConsentimentosTratamentoPanel } from './components/consentimentos-tratamento-panel';
 import { AlergiasContactosPanel } from './components/alergias-contactos-panel';
+import { EquipaDoente, type AtribuicaoTurno } from './components/equipa-doente';
 import { InternamentosPanel } from './components/internamentos-panel';
 import { ReconciliacaoAlta, type RequisitosAlta, type Decisao, type Nova } from './components/reconciliacao-alta';
 import { NotaAltaEnfermagemPanel } from './components/nota-alta-enfermagem-panel';
@@ -72,7 +73,7 @@ interface Doente {
   // (`null.quarto`) e mostrava "Erro ao carregar doente" (encontrado pelo E2E, QA-22).
   cama: { numero: string; quarto: string } | null;
   atribuicoes: { enfermeiro: { id: string; nome: string; role: string } }[];
-  atribuicoesHorario: { utilizador: { id: string; nome: string; role: string }; horarioTurno: { tipo: string; data: string } }[];
+  atribuicoesHorario: AtribuicaoTurno[];
   tarefas: Tarefa[];
   medicacoes: Medicacao[];
   notasTurno: NotaTurno[];
@@ -731,40 +732,7 @@ export default function DoenteDetalhe() {
               </div>
               <div className="flex flex-col gap-4">
                 <InfoRow label={tf('bed')} value={doente.cama ? tf('roomBed', { quarto: doente.cama.quarto, cama: doente.cama.numero }) : tf('noBed')} />
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{tf('assignedNurses')}</span>
-                  {(() => {
-                    const ordemTurno: Record<string, number> = { manha: 0, tarde: 1, noite: 2 };
-                    const mapa = new Map<string, typeof doente.atribuicoesHorario[0]>();
-                    for (const a of doente.atribuicoesHorario) {
-                      const existente = mapa.get(a.utilizador.id);
-                      if (!existente) { mapa.set(a.utilizador.id, a); continue; }
-                      const dataA = new Date(a.horarioTurno.data).getTime();
-                      const dataE = new Date(existente.horarioTurno.data).getTime();
-                      if (dataA > dataE || (dataA === dataE && ordemTurno[a.horarioTurno.tipo] > ordemTurno[existente.horarioTurno.tipo])) {
-                        mapa.set(a.utilizador.id, a);
-                      }
-                    }
-                    const unicos = Array.from(mapa.values());
-                    return unicos.length > 0 ? (
-                      <div className="flex flex-col gap-1.5">
-                        {unicos.map((a) => (
-                          <div key={a.utilizador.id} className="flex items-center justify-between">
-                            <span className="text-sm font-medium text-slate-800">{a.utilizador.nome}</span>
-                            <span className={`text-xs font-medium badge-pad py-0.5 rounded-md ${
-                              a.horarioTurno.tipo === 'manha' ? 'bg-amber-50 text-amber-700' :
-                              a.horarioTurno.tipo === 'tarde' ? 'bg-orange-50 text-orange-700' :
-                              'bg-indigo-50 text-indigo-700'
-                            }`}>
-                              {a.horarioTurno.tipo === 'manha' ? 'Manhã' : a.horarioTurno.tipo === 'tarde' ? 'Tarde' : 'Noite'}
-                              {' · '}{new Date(a.horarioTurno.data).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' })}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : <span className="text-sm text-slate-500">{tf('noneAssigned')}</span>;
-                  })()}
-                </div>
+                <EquipaDoente doenteId={id!} atribuicoes={doente.atribuicoesHorario} />
               </div>
             </div>
           </div>
