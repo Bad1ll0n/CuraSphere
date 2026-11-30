@@ -6,8 +6,11 @@ import { join } from 'node:path';
 // castanho sobre castanho.
 const SRC = join(__dirname, '..');
 const CORES = 'red|blue|amber|green|emerald|orange|indigo|violet|yellow|teal|purple|sky|pink|rose|cyan|lime|fuchsia';
+// Fundos neutros translúcidos, a partir de 30%: o bg-white/70 ficava claro com o texto já clareado.
+// Abaixo disso (bg-white/5, bg-white/20) são véus sobre superfícies escuras ou de cor.
+const NEUTRO = 'bg-(?:white|(?:slate|gray)-(?:50|100|200))/(?:[3-9]\\d)';
 // Sem prefixo (`hover:`, `md:`…): só as classes que valem sempre.
-const CLASSE = new RegExp(`(?<![\\w:/-])(?:text-(?:${CORES})-(?:600|700|800|900|950)|bg-(?:${CORES})-(?:50|100|200)(?:/\\d+)?)(?![\\w/-])`, 'g');
+const CLASSE = new RegExp(`(?<![\\w:/-])(?:text-(?:${CORES})-(?:600|700|800|900|950)|bg-(?:${CORES})-(?:50|100|200)(?:/\\d+)?|${NEUTRO})(?![\\w/-])`, 'g');
 
 function ficheiros(pasta: string): string[] {
   return readdirSync(pasta, { withFileTypes: true }).flatMap((f) => {
@@ -41,7 +44,7 @@ describe('tema escuro — classes de cor', () => {
   const usadas = [...new Set(ficheiros(SRC).flatMap((f) => readFileSync(f, 'utf8').match(CLASSE) ?? []))].sort();
 
   it('cada texto e fundo de cor usado tem a sua versão escura', () => {
-    expect(usadas).toContain('text-amber-900');
+    expect(usadas).toEqual(expect.arrayContaining(['text-amber-900', 'bg-white/70']));
     expect(usadas.filter((c) => !regras.has(c))).toEqual([]);
   });
 

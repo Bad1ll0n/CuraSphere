@@ -237,6 +237,11 @@ html.dark .bg-amber-50\/30, html.dark .bg-amber-50\/40, html.dark .bg-amber-50\/
 html.dark .bg-indigo-50\/40 { background-color: rgba(99,102,241,0.1) !important; }
 html.dark .bg-violet-50\/60 { background-color: rgba(139,92,246,0.1) !important; }
 
+/* Fundos neutros translúcidos: o mesmo problema ("És o chefe deste turno", nas atribuições). */
+html.dark .bg-white\/70 { background-color: rgb(15 23 42 / 0.6) !important; }
+html.dark .border-white\/80 { border-color: rgb(255 255 255 / 0.18) !important; }
+html.dark .bg-slate-50\/40, html.dark .bg-slate-50\/50 { background-color: rgb(15 23 42 / 0.5) !important; }
+
 html.dark .text-red-600, html.dark .text-red-700, html.dark .text-red-800, html.dark .text-red-900 { color: #fca5a5 !important; }
 html.dark .text-blue-600, html.dark .text-blue-700, html.dark .text-blue-800, html.dark .text-blue-900 { color: #93c5fd !important; }
 html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-amber-900 { color: #fcd34d !important; }
