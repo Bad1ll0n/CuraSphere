@@ -103,7 +103,6 @@
     "components/draggable-dashboard.tsx": 1,
     "components/faixa-alergias.tsx": 2,
     "components/Icd10Autocomplete.tsx": 1,
-    "components/vigilancia-em-atraso.tsx": 1,
     "lib/auth-context.tsx": 3,
     "lib/use-socket.ts": 1
   },
