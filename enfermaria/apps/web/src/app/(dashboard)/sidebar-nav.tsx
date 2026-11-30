@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { Avatar, navItems, roleLabel, subRoleLabel, servicoLabel, roleColor, ORDEM_POR_PAPEL } from './nav-data';
+import { Avatar, navItems, roleLabel, subRoleLabel, servicoLabel, roleColor } from './nav-data';
+import { ORDEM_POR_PAPEL } from './nav-ordem';
 
 /** UX-09: quantos itens por grupo ficam à vista; os restantes vão para "Mais". */
 const VISIVEIS_POR_GRUPO = 7;
