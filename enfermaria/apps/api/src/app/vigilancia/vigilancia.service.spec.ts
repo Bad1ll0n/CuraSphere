@@ -1,4 +1,5 @@
 import { VigilanciaService } from './vigilancia.service';
+import { cifrarSegredo } from '../prisma/encryption.middleware';
 
 // PROD-10 — "em atraso" compara o que cada registo fixou com o relógio.
 describe('VigilanciaService', () => {
@@ -36,6 +37,13 @@ describe('VigilanciaService', () => {
     const onde = prisma.$queryRaw.mock.calls[0].at(-1);
     expect(onde.sql).toContain('d.id IN');
     expect(onde.values).toContain('d1');
+  });
+
+  it('devolve o nome do doente decifrado (o SQL direto traz o valor cifrado)', async () => {
+    const nome = cifrarSegredo('Ana Teste');
+    expect(nome).toMatch(/^enc:/);
+    prisma.$queryRaw.mockResolvedValue([linha({ nome, sv_proxima: new Date(agora - H) })]);
+    expect((await svc.emAtraso({ sub: 'u1', role: 'enfermeiro' })).observacoes[0].doente).toBe('Ana Teste');
   });
 
   it('sem doentes atribuídos, indica-o (0 doentes) e não consulta o hospital todo', async () => {
