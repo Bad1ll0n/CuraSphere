@@ -674,7 +674,7 @@ export default function DoenteDetalhe() {
       </div>
 
       {separador === 'resumo' && (
-        <div role="tabpanel" id="painel-resumo" aria-labelledby="tab-resumo">
+        <div role="tabpanel" className="painel-ficha" id="painel-resumo" aria-labelledby="tab-resumo">
           {/* Info grid */}
           <div className="grid gap-5" style={{ marginBottom: '24px', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
 
@@ -764,7 +764,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'medicacao' && (
-        <div role="tabpanel" id="painel-medicacao" aria-labelledby="tab-medicacao">
+        <div role="tabpanel" className="painel-ficha" id="painel-medicacao" aria-labelledby="tab-medicacao">
           <PanelErrorBoundary name="Medicação">
             <MedicacaoPanel doenteId={id!} utilizador={utilizador} medicacoes={doente.medicacoes} onRefresh={carregar} />
           </PanelErrorBoundary>
@@ -782,7 +782,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'vitais' && (
-        <div role="tabpanel" id="painel-vitais" aria-labelledby="tab-vitais">
+        <div role="tabpanel" className="painel-ficha" id="painel-vitais" aria-labelledby="tab-vitais">
           {/* Sinais Vitais */}
           <PanelErrorBoundary name="Sinais Vitais">
             <SinaisVitaisPanel doenteId={id!} utilizador={utilizador} />
@@ -824,13 +824,13 @@ export default function DoenteDetalhe() {
 
       {/* PROD-07: processo de enfermagem (avaliação inicial, diagnósticos, intervenções). */}
       {separador === 'cuidados' && (
-        <div role="tabpanel" id="painel-cuidados" aria-labelledby="tab-cuidados">
+        <div role="tabpanel" className="painel-ficha" id="painel-cuidados" aria-labelledby="tab-cuidados">
           <PanelErrorBoundary name="Plano de cuidados"><PlanoCuidadosPanel doenteId={id!} podeEditar={['enfermeiro', 'chefe_enfermeiros'].includes(utilizador?.role ?? '')} /></PanelErrorBoundary>
         </div>
       )}
 
       {separador === 'notas' && (
-        <div role="tabpanel" id="painel-notas" aria-labelledby="tab-notas">
+        <div role="tabpanel" className="painel-ficha" id="painel-notas" aria-labelledby="tab-notas">
           {/* Notas Clínicas SOAP */}
           <PanelErrorBoundary name="Notas Clínicas">
             <NotasClinicasPanel doenteId={id!} utilizador={utilizador} />
@@ -849,7 +849,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'exames' && (
-        <div role="tabpanel" id="painel-exames" aria-labelledby="tab-exames">
+        <div role="tabpanel" className="painel-ficha" id="painel-exames" aria-labelledby="tab-exames">
           {/* Resultados Analíticos (Lab) */}
           <PanelErrorBoundary name="Resultados Analíticos">
             <ResultadosLabPanel doenteId={id!} utilizador={utilizador} />
@@ -868,7 +868,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'alta' && (
-        <div role="tabpanel" id="painel-alta" aria-labelledby="tab-alta">
+        <div role="tabpanel" className="painel-ficha" id="painel-alta" aria-labelledby="tab-alta">
           {/* Plano de Alta */}
           <PanelErrorBoundary name="Plano de Alta">
             <PlanoAltaPanel doenteId={id!} utilizador={utilizador} />
@@ -878,7 +878,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'especialidades' && (
-        <div role="tabpanel" id="painel-especialidades" aria-labelledby="tab-especialidades">
+        <div role="tabpanel" className="painel-ficha" id="painel-especialidades" aria-labelledby="tab-especialidades">
           <p className="text-sm text-slate-500" style={{ marginBottom: '12px' }}>{tf('specialtiesHint')}</p>
           {/* Maternidade / Obstetrícia — auto-fino se não houver gravidez ativa */}
           <PanelErrorBoundary name="Maternidade">
@@ -898,7 +898,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'administrativo' && (
-        <div role="tabpanel" id="painel-administrativo" aria-labelledby="tab-administrativo">
+        <div role="tabpanel" className="painel-ficha" id="painel-administrativo" aria-labelledby="tab-administrativo">
           {/* Dados Administrativos */}
           {eAdmin && (
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm" style={{ padding: '24px', marginBottom: '24px' }}>
