@@ -6,7 +6,7 @@
     "app/(dashboard)/(clinico)/bloco/page.tsx": 744,
     "app/(dashboard)/(clinico)/doentes/[id]/components/feridas-panel.tsx": 834,
     "app/(dashboard)/(clinico)/doentes/[id]/components/medicacao-panel.tsx": 859,
-    "app/(dashboard)/(clinico)/doentes/[id]/page.tsx": 1451,
+    "app/(dashboard)/(clinico)/doentes/[id]/page.tsx": 1419,
     "app/(dashboard)/(clinico)/iacs/page.tsx": 638,
     "app/(dashboard)/(clinico)/urgencia/page.tsx": 1132,
     "app/(dashboard)/(gestao)/horarios/page.tsx": 1401,
