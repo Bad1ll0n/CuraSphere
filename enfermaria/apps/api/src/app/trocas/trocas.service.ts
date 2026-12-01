@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
+import { recusarTurnoRepetido } from '../common/clinico/turno-repetido';
 
 const include = {
   solicitante: { select: { id: true, nome: true, role: true, equipa: true } },
@@ -134,6 +135,7 @@ export class TrocasService {
       where: { solicitanteId, turnoId, destinatarioId, estado: { in: ['pendente_destinatario', 'pendente_chefe'] } },
     });
     if (existente) throw new BadRequestException('Já existe um pedido pendente para este turno e colega');
+    await recusarTurnoRepetido(this.prisma, { data: turno.data, tipo: turno.tipo, utilizadorIds: [destinatarioId], excetoTurnoId: turnoId });
 
     const pedido = await this.prisma.pedidoTrocaTurno.create({
       data: { solicitanteId, turnoId, destinatarioId },
@@ -201,7 +203,10 @@ export class TrocasService {
     }
 
     // Aprovar: remover solicitante do turno e adicionar destinatário
-    return this.prisma.$transaction(async (tx) => {
+    const aprovado = await this.prisma.$transaction(async (tx) => {
+      // Outra vez: o destinatário pode ter sido escalado noutro serviço depois do pedido.
+      const turno = await tx.horarioTurno.findUniqueOrThrow({ where: { id: pedido.turnoId }, select: { data: true, tipo: true } });
+      await recusarTurnoRepetido(tx, { data: turno.data, tipo: turno.tipo, utilizadorIds: [pedido.destinatarioId], excetoTurnoId: pedido.turnoId });
       await tx.horarioTurnoProfissional.delete({
         where: { horarioTurnoId_utilizadorId: { horarioTurnoId: pedido.turnoId, utilizadorId: pedido.solicitanteId } },
       });
@@ -210,26 +215,27 @@ export class TrocasService {
         create: { horarioTurnoId: pedido.turnoId, utilizadorId: pedido.destinatarioId },
         update: {},
       });
-      const aprovado = await tx.pedidoTrocaTurno.update({
+      return tx.pedidoTrocaTurno.update({
         where: { id: pedidoId },
         data: { estado: 'aprovado', aprovadoPorId: chefeId, respondidoEm: new Date() },
         include,
       });
-      // Notificar ambas as partes
-      this.notificacoes.enviarParaUtilizador(
-        pedido.solicitanteId,
-        'Troca de Turno Aprovada ✅',
-        'O chefe de turno aprovou a sua troca. O turno foi actualizado.',
-        { tipo: 'troca', pedidoId },
-      ).catch((err) => this.logger.warn('Notificação falhou', err?.message ?? String(err)));
-      this.notificacoes.enviarParaUtilizador(
-        pedido.destinatarioId,
-        'Troca de Turno Aprovada ✅',
-        'A troca de turno foi aprovada. Fique atento ao seu horário.',
-        { tipo: 'troca', pedidoId },
-      ).catch((err) => this.logger.warn('Notificação falhou', err?.message ?? String(err)));
-      return aprovado;
-    });
+    }, { isolationLevel: 'Serializable' });
+
+    // Notificar ambas as partes, só depois de gravado: a transacção pode repetir-se.
+    this.notificacoes.enviarParaUtilizador(
+      pedido.solicitanteId,
+      'Troca de Turno Aprovada ✅',
+      'O chefe de turno aprovou a sua troca. O turno foi actualizado.',
+      { tipo: 'troca', pedidoId },
+    ).catch((err) => this.logger.warn('Notificação falhou', err?.message ?? String(err)));
+    this.notificacoes.enviarParaUtilizador(
+      pedido.destinatarioId,
+      'Troca de Turno Aprovada ✅',
+      'A troca de turno foi aprovada. Fique atento ao seu horário.',
+      { tipo: 'troca', pedidoId },
+    ).catch((err) => this.logger.warn('Notificação falhou', err?.message ?? String(err)));
+    return aprovado;
   }
 
   async cancelar(pedidoId: string, utilizadorId: string) {

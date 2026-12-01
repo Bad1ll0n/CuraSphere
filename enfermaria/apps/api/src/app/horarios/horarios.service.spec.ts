@@ -9,7 +9,7 @@ const mockPrisma = {
   $transaction: jest.fn(),
   escala: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
   horarioTurno: { create: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn(), delete: jest.fn() },
-  horarioTurnoProfissional: { deleteMany: jest.fn(), createMany: jest.fn() },
+  horarioTurnoProfissional: { findMany: jest.fn(), deleteMany: jest.fn(), createMany: jest.fn() },
   atribuicaoHorarioTurno: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn() },
   ausencia: { findMany: jest.fn() },
   utilizador: { findMany: jest.fn() },
@@ -30,6 +30,7 @@ describe('HorariosService', () => {
     mockPrisma.escala.findMany.mockResolvedValue([]);
     mockPrisma.ausencia.findMany.mockResolvedValue([]);
     mockPrisma.utilizador.findMany.mockResolvedValue([]);
+    mockPrisma.horarioTurnoProfissional.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [HorariosService, { provide: PrismaService, useValue: mockPrisma }, { provide: DotacoesService, useValue: mockDotacoes }],
@@ -137,6 +138,15 @@ describe('HorariosService', () => {
       expect(mockPrisma.horarioTurno.create).toHaveBeenCalled();
       expect(resultado).toHaveProperty('id', 'turno-1');
     });
+
+    it('recusa quem já está nesse turno noutra escala e diz em qual', async () => {
+      mockPrisma.escala.findUnique.mockResolvedValue(escalaBase);
+      mockPrisma.utilizador.findMany.mockResolvedValue([{ role: 'enfermeiro' }]);
+      mockPrisma.horarioTurno.findFirst.mockResolvedValue(null);
+      mockPrisma.horarioTurnoProfissional.findMany.mockResolvedValue([{ utilizador: { nome: 'Ana' }, horarioTurno: { escala: { servico: 'cirurgia' } } }]);
+      await expect(service.adicionarTurno(dadosTurno)).rejects.toThrow('Já no turno da manhã de 15/06/2026: Ana (escala cirurgia)');
+      expect(mockPrisma.horarioTurno.create).not.toHaveBeenCalled();
+    });
   });
 
   // ── gerarEscalaAutomatica() — PROD-17 ───────────────────────────────────────
@@ -175,6 +185,19 @@ describe('HorariosService', () => {
       mockPrisma.horarioTurno.findUnique.mockResolvedValue(null);
 
       await expect(service.editarTurno('turno-x', { tipo: 'tarde' as any })).rejects.toThrow(NotFoundException);
+    });
+
+    it('sem mudar o tipo, só verifica quem entra; ao mudá-lo, verifica todos', async () => {
+      mockPrisma.horarioTurno.findUnique.mockResolvedValue({ id: 't1', escalId: 'esc-1', tipo: 'manha', data: new Date('2026-06-15'), profissionais: [] });
+      mockPrisma.horarioTurno.findFirst.mockResolvedValue(null);
+      const verificados = async (dados: Parameters<typeof service.editarTurno>[1]) => {
+        mockPrisma.horarioTurnoProfissional.findMany.mockReset().mockResolvedValueOnce([{ utilizadorId: 'antigo' }]).mockResolvedValue([]);
+        await service.editarTurno('t1', dados);
+        return mockPrisma.horarioTurnoProfissional.findMany.mock.calls[1]?.[0].where;
+      };
+      expect(await verificados({ profissionaisIds: ['antigo'] })).toBeUndefined();
+      expect(await verificados({ profissionaisIds: ['antigo', 'novo'] })).toMatchObject({ utilizadorId: { in: ['novo'] }, horarioTurno: { tipo: 'manha', id: { not: 't1' } } });
+      expect(await verificados({ tipo: 'tarde' as any })).toMatchObject({ utilizadorId: { in: ['antigo'] }, horarioTurno: { tipo: 'tarde' } });
     });
   });
 });

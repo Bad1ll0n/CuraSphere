@@ -1345,6 +1345,7 @@
     "generateRoster": "Gerar escala {mes}/{ano}",
     "rosterGenerated": "{n, plural, one {# turno criado} other {# turnos criados}}",
     "gaps": "Escala de {servico}: {n, plural, one {# turno não cumpre} other {# turnos não cumprem}} os mínimos ou a competência obrigatória.",
+    "allServices": "todos os serviços",
     "noGaps": "Escala de {servico}: todos os turnos cumprem os mínimos.",
     "history": "Histórico — {servico} (14 dias)",
     "noHistory": "Ainda sem histórico.",
