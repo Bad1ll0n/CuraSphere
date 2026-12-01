@@ -1198,6 +1198,15 @@
     "teachings": "O que lhe ensinámos",
     "noTeachings": "Ainda sem ensinos registados."
   },
+  "rosters": {
+    "choose": "Escala a mostrar",
+    "general": "Geral",
+    "generalMissing": "Geral (por criar)",
+    "option": "{nome} ({n, plural, one {# turno} other {# turnos}})",
+    "none": "Ainda não foi criada uma escala para este mês",
+    "others": "Já existem escalas neste mês: {nomes}. Se criar também uma geral, as mesmas pessoas podem ficar em duas escalas.",
+    "noShifts": "Não há turnos para mostrar neste mês."
+  },
   "staffing": {
     "title": "Dotação segura (turno em curso)",
     "hint": "Horas de cuidados necessárias pela dependência dos doentes vs horas dos enfermeiros escalados.",
