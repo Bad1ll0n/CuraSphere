@@ -10,13 +10,19 @@ import { EscalacaoAlertasService } from '../../src/app/alertas/escalacao-alertas
  */
 describe('integração: destinatários dos alertas clínicos com atribuições só pela escala', () => {
   let ctx: Contexto;
+  const escalas: string[] = [];
 
   beforeAll(async () => {
     ctx = await arrancar();
     // Sem turnos abertos à mão (os outros ficheiros criam os seus).
     await ctx.bd.query(`UPDATE turnos SET "dataFim" = now() - interval '1 minute' WHERE "dataFim" > now()`);
   });
-  afterAll(async () => { await parar(ctx); });
+  afterAll(async () => {
+    // A base é comum a todos os ficheiros e a ordem varia: estas atribuições no turno em curso
+    // contavam na "carga do turno" de outro ficheiro. Apagar a escala apaga os turnos e atribuições.
+    await ctx?.bd.query('DELETE FROM escalas WHERE id = ANY($1)', [escalas]);
+    await parar(ctx);
+  });
 
   /** Doente internado, atribuído a estas contas no turno de escala em curso (mais `dias`). */
   async function doenteNaEscala(contas: string[], dias = 0): Promise<string> {
@@ -31,6 +37,7 @@ describe('integração: destinatários dos alertas clínicos com atribuições s
     const dia = new Date(data.gte.getTime() + dias * 86_400_000);
     const chefe = await idDe(ctx, '00015');
     const escalaId = randomUUID(), horarioId = randomUUID();
+    escalas.push(escalaId);
     await ctx.bd.query(`INSERT INTO escalas (id, mes, ano, servico, "criadaPorId") VALUES ($1, $2, $3, $4, $5)`,
       [escalaId, dia.getUTCMonth() + 1, dia.getUTCFullYear(), `INT-${escalaId.slice(0, 8)}`, chefe]);
     await ctx.bd.query(`INSERT INTO horarios_turno (id, tipo, data, "escalId") VALUES ($1, $2::"TipoTurno", $3, $4)`,
