@@ -16,8 +16,9 @@ overrides:
   brace-expansion@>=5.0.0 <6.0.0: ^5.0.12
   browserslist@>=4.0.0 <5.0.0: ^4.29.4
   compression@>=1.0.0 <2.0.0: ^1.8.2
+  cross-spawn@>=7.0.0 <8.0.0: ^7.1.2
   effect@>=3.0.0 <4.0.0: ^3.22.1
-  engine.io@>=6.0.0 <7.0.0: ^6.6.11
+  engine.io@>=6.0.0 <7.0.0: ^6.6.12
   follow-redirects@>=1.0.0 <2.0.0: ^1.16.2
   http-cache-semantics@>=4.0.0 <5.0.0: ^4.3.0
   image-size@>=2.0.0 <3.0.0: ^2.0.4
@@ -8782,8 +8783,8 @@ packages:
   cross-fetch@3.2.0:
     resolution: {integrity: sha512-Q+xVJLoGOeIMXZmbUK4HYk+69cQH6LudR0Vu/pRm2YlU/hDV9CiS0gKUMaWY5f2NeUH9C1nV3bsTlCo0FsTV1Q==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   css-declaration-sorter@7.4.0:
@@ -9343,8 +9344,8 @@ packages:
     resolution: {integrity: sha512-HqD3yTBfnBxIrbnM1DoD6Pcq8NECnh8d4As1Qgh0z5Gg3jRRIqijury0CL3ghu/edArpUYiYqQiDUQBIs4np3Q==}
     engines: {node: '>=10.0.0'}
 
-  engine.io@6.6.11:
-    resolution: {integrity: sha512-z34mGpLoY/82ZbkX1LqGMIaf3wjVMPL6gVC681QDqnmzJ26synI8qAE32P+a7UazmpJZ8UGrFIeAavgRfXzYrg==}
+  engine.io@6.6.13:
+    resolution: {integrity: sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==}
     engines: {node: '>=10.2.0'}
 
   enhanced-resolve@5.20.1:
@@ -18381,11 +18382,11 @@ snapshots:
 
   '@expo/spawn-async@1.7.2':
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
   '@expo/spawn-async@1.8.0':
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
   '@expo/sudo-prompt@9.3.2': {}
 
@@ -25717,7 +25718,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -26263,7 +26264,7 @@ snapshots:
 
   engine.io-parser@5.2.3: {}
 
-  engine.io@6.6.11:
+  engine.io@6.6.13:
     dependencies:
       '@types/cors': 2.8.19
       '@types/node': 20.19.9
@@ -26818,7 +26819,7 @@ snapshots:
       '@types/estree': 1.0.8
       ajv: 6.14.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -26911,7 +26912,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -26923,7 +26924,7 @@ snapshots:
 
   execa@8.0.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 8.0.1
       human-signals: 5.0.0
       is-stream: 3.0.0
@@ -26936,7 +26937,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1
@@ -27610,7 +27611,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   fork-ts-checker-webpack-plugin@9.1.0(typescript@6.0.3)(webpack@5.112.2):
@@ -32848,7 +32849,7 @@ snapshots:
       accepts: 1.3.8
       cors: 2.8.6
       debug: 4.4.3(supports-color@7.2.0)
-      engine.io: 6.6.11
+      engine.io: 6.6.13
       socket.io-adapter: 2.5.6
       socket.io-parser: 4.2.7
     transitivePeerDependencies:
@@ -34087,7 +34088,7 @@ snapshots:
       '@webpack-cli/serve': 2.0.5(webpack-cli@5.1.4(webpack@5.112.2))(webpack@5.112.2)
       colorette: 2.0.20
       commander: 10.0.1
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       envinfo: 7.21.0
       fastest-levenshtein: 1.0.16
       import-local: 3.2.0
