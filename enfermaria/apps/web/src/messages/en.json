@@ -1234,6 +1234,7 @@
     "generateRoster": "Generate roster {mes}/{ano}",
     "rosterGenerated": "{n, plural, one {# shift created} other {# shifts created}}",
     "gaps": "{servico} roster: {n, plural, one {# shift does not meet} other {# shifts do not meet}} the minimums or the required skill.",
+    "allServices": "All services",
     "noGaps": "{servico} roster: every shift meets the minimums.",
     "history": "History — {servico} (14 days)",
     "noHistory": "No history yet.",
