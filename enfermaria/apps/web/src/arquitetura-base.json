@@ -9,7 +9,7 @@
     "app/(dashboard)/(clinico)/doentes/[id]/page.tsx": 1419,
     "app/(dashboard)/(clinico)/iacs/page.tsx": 638,
     "app/(dashboard)/(clinico)/urgencia/page.tsx": 1132,
-    "app/(dashboard)/(gestao)/horarios/page.tsx": 1401,
+    "app/(dashboard)/(gestao)/horarios/page.tsx": 1400,
     "app/(dashboard)/(suporte)/farmacia/page.tsx": 891,
     "app/(dashboard)/nav-data.tsx": 805,
     "app/quiosque/page.tsx": 1012
@@ -70,7 +70,7 @@
     "app/(dashboard)/(gestao)/auditoria/page.tsx": 2,
     "app/(dashboard)/(gestao)/comunicacao/page.tsx": 5,
     "app/(dashboard)/(gestao)/eventos-adversos/page.tsx": 1,
-    "app/(dashboard)/(gestao)/horarios/page.tsx": 9,
+    "app/(dashboard)/(gestao)/horarios/page.tsx": 8,
     "app/(dashboard)/(gestao)/operacional/page.tsx": 1,
     "app/(dashboard)/(gestao)/relatorios/page.tsx": 3,
     "app/(dashboard)/(gestao)/rh/ausencias/page.tsx": 1,

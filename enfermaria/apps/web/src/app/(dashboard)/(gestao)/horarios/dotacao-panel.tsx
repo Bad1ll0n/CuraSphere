@@ -19,7 +19,7 @@ const campo = 'border border-slate-200 rounded-lg text-sm w-20';
  * serviço; e a escala do serviço, com os mínimos e as regras laborais. Sem LLM: cada número tem
  * a origem à vista.
  */
-export function DotacaoPanel({ mes, ano, podeEditar }: { mes: number; ano: number; podeEditar: boolean }) {
+export function DotacaoPanel({ mes, ano, podeEditar, onGerada }: { mes: number; ano: number; podeEditar: boolean; onGerada: (servico: string) => void }) {
   const t = useTranslations('staffing');
   const toast = useToast();
   const qc = useQueryClient();
@@ -32,6 +32,7 @@ export function DotacaoPanel({ mes, ano, podeEditar }: { mes: number; ano: numbe
     onSuccess: (r: any, servico) => {
       toast.success(t('rosterGenerated', { n: r.turnosCriados }));
       setFaltas({ servico, lista: r.faltas ?? [] });
+      onGerada(servico);
       qc.invalidateQueries({ queryKey: ['dotacoes'] });
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? t('error')),

@@ -51,6 +51,25 @@ export class HorariosService {
     return escala;
   }
 
+  /** Todas as escalas do mês, com os turnos: a geral (`servico` vazio) primeiro e depois as dos serviços. */
+  async escalasDoMes(mes: number, ano: number) {
+    return this.prisma.escala.findMany({
+      where: { mes, ano },
+      select: {
+        id: true, mes: true, ano: true, servico: true,
+        turnos: {
+          include: {
+            profissionais: {
+              include: { utilizador: { select: { id: true, nome: true, role: true, subRole: true, servico: true, ordemExperiencia: true } } },
+            },
+          },
+          orderBy: { data: 'asc' },
+        },
+      },
+      orderBy: { servico: 'asc' },
+    });
+  }
+
   async criar(data: { mes: number; ano: number; servico?: string; criadaPorId: string }) {
     const servico = (data.servico ?? '').trim();
     return this.prisma.$transaction(async (tx) => {
