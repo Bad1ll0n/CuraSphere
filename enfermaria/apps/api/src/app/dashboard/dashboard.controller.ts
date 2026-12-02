@@ -3,12 +3,14 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { DashboardService } from './dashboard.service';
+import { oMeuTurno } from './o-meu-turno';
+import { PrismaService } from '../prisma/prisma.service';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('dashboard')
 export class DashboardController {
-  constructor(private readonly service: DashboardService) {}
+  constructor(private readonly service: DashboardService, private readonly prisma: PrismaService) {}
 
   @Get('analytics')
   analytics() {
@@ -31,6 +33,12 @@ export class DashboardController {
   @Roles('direcao', 'administrativo')
   dashboardPessoal() {
     return this.service.dashboardPessoal();
+  }
+
+  /** O turno de quem pede, pela escala: agora (com a equipa e o chefe) e o próximo. Só os seus turnos. */
+  @Get('o-meu-turno')
+  oMeuTurno(@Request() req: PedidoAutenticado) {
+    return oMeuTurno(this.prisma, req.user.sub);
   }
 
   @Get('workload-turno')

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { StatCard, AtalhoModulo, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardFarmacia({ utilizador }: { utilizador: any }) {
   const { data = {}, isLoading } = useQuery({
@@ -30,6 +31,7 @@ export function DashboardFarmacia({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Alertas de Stock" value={stockMinimo.length} color={stockMinimo.length > 0 ? 'bg-red-500' : 'bg-emerald-500'} />
         <StatCard label="Pedidos Pendentes" value={pedidos.length} color={pedidos.length > 0 ? 'bg-amber-500' : 'bg-slate-400'} />

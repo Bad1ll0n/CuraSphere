@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { StatCard, AtalhoModulo, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardReabilitacao({ utilizador }: { utilizador: any }) {
   const isFisio = ['fisioterapeuta', 'reabilitacao_fisica'].includes(utilizador.subRole ?? utilizador.role);
@@ -24,6 +25,7 @@ export function DashboardReabilitacao({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Sessões Hoje" value={sessoes.length} color="bg-lime-600" />
         <StatCard label="Realizadas" value={realizadas.length} color="bg-emerald-500" />

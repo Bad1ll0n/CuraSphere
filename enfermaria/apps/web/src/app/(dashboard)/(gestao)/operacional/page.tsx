@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
+import { AgoraNoTurno } from '@/components/dashboard/agora';
 
 interface Tarefa {
   id: string;
@@ -139,6 +140,8 @@ export default function OperacionalPage() {
           Resumo das tarefas e pedidos do dia
         </p>
       </div>
+      {/* O resumo comum a todos os papéis: o turno (se estiver na escala) e os pendentes. */}
+      {utilizador && <AgoraNoTurno utilizador={utilizador} />}
 
       {loading ? (
         <div className="flex items-center justify-center" style={{ padding: '60px 0' }}>
