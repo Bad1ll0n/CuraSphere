@@ -5,27 +5,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Avatar, navItems, roleLabel, subRoleLabel, servicoLabel, roleColor } from './nav-data';
-import { ORDEM_POR_PAPEL } from './nav-ordem';
+import { arrumarMenu } from './nav-ordem';
 
-/** UX-09: quantos itens por grupo ficam à vista; os restantes vão para "Mais". */
-const VISIVEIS_POR_GRUPO = 7;
 const CHAVE_FAVORITOS = 'curasphere_favoritos';
 
 function lerFavoritos(): string[] {
   try { return JSON.parse(localStorage.getItem(CHAVE_FAVORITOS) ?? '[]'); } catch { return []; }
-}
-
-/**
- * UX-09 — ordem FIXA por frequência de uso do papel (não alfabética: em EN a ordem mudava e
- * quebrava a memória muscular); o que não está na lista do papel segue a ordem de nav-data.
- */
-function ordenar(items: typeof navItems, role: string) {
-  const prioridade = ORDEM_POR_PAPEL[role] ?? [];
-  const pos = (href: string) => { const i = prioridade.indexOf(href); return i < 0 ? prioridade.length : i; };
-  return items
-    .map((item, i) => ({ item, i }))
-    .sort((a, b) => pos(a.item.href) - pos(b.item.href) || a.i - b.i)
-    .map((x) => x.item);
 }
 
 // Deriva a chave de tradução a partir do href (ex.: '/dashboard-executivo' -> 'dashboardExecutivo').
@@ -52,6 +37,8 @@ interface SidebarNavProps {
   onLogout: () => void;
   onOpenPalette?: () => void;
 }
+
+const ROTULO = 'text-slate-600 text-[10px] font-semibold uppercase tracking-widest md:max-lg:hidden';
 
 export function SidebarNav({
   utilizador,
@@ -165,51 +152,50 @@ export function SidebarNav({
           if (!favs.length) return null;
           return (
             <>
-              <p className="text-slate-600 text-[10px] font-semibold uppercase tracking-widest md:max-lg:hidden" style={{ marginBottom: '8px', paddingLeft: '12px' }}>
-                Favoritos
-              </p>
+              <p className={ROTULO} style={{ marginBottom: '8px', paddingLeft: '12px' }}>{n('groupFavourites')}</p>
               {favs.map((it) => renderItem(it, `fav-${it.href}`))}
               <div className="border-b border-white/5" style={{ margin: '12px 0 16px' }} />
             </>
           );
         })()}
-        {(['A', 'B', 'C', 'D'] as const).reduce<React.ReactNode[]>((acc, grupo) => {
-          const GRUPO_LABELS: Record<string, string> = { A: n('groupDashboards'), B: n('groupWork'), C: n('groupPersonal'), D: n('groupComms') };
-          const items = ordenar(itemsVisiveis.filter(i => i.grupo === grupo && !favoritos.includes(i.href)), utilizador.role);
-          if (items.length === 0) return acc;
-          acc.push(
-            <p
-              key={`label-${grupo}`}
-              className="text-slate-600 text-[10px] font-semibold uppercase tracking-widest md:max-lg:hidden"
-              style={{ marginBottom: '8px', paddingLeft: '12px', marginTop: acc.length > 0 ? '20px' : '0' }}
-            >
-              {GRUPO_LABELS[grupo]}
-            </p>
+        {(() => {
+          // Um Início, o dia a dia do papel, "Mais ferramentas" (fechado) e "Eu" — ver nav-ordem.ts.
+          const m = arrumarMenu(itemsVisiveis, utilizador);
+          const semFav = (l: typeof navItems) => l.filter((it) => !favoritos.includes(it.href));
+          const inicio = m.inicio && !favoritos.includes(m.inicio.href) ? [m.inicio] : [];
+          const mais = semFav(m.mais).sort((a, b) => label(a).localeCompare(label(b)));
+          // Abre sozinho se a página actual estiver lá.
+          const aberto = gruposAbertos.mais ?? mais.some((it) => pathname === it.href || pathname.startsWith(it.href + '/'));
+          const grupo = (chave: string, titulo: string, itens: typeof navItems, primeiro = false) => itens.length > 0 && (
+            <React.Fragment key={chave}>
+              <p className={ROTULO} style={{ marginBottom: '8px', paddingLeft: '12px', marginTop: primeiro ? '0' : '20px' }}>{titulo}</p>
+              {itens.map((it) => renderItem(it, it.href))}
+            </React.Fragment>
           );
-          const visiveis = items.slice(0, VISIVEIS_POR_GRUPO);
-          const mais = items.slice(VISIVEIS_POR_GRUPO);
-          // O grupo abre sozinho se a página actual estiver no "Mais".
-          const aberto = gruposAbertos[grupo] ?? mais.some((it) => it.href === pathname);
-          visiveis.forEach((item) => acc.push(renderItem(item, item.href)));
-          if (mais.length) {
-            acc.push(
-              <button
-                key={`mais-${grupo}`}
-                type="button"
-                onClick={() => setGruposAbertos((g) => ({ ...g, [grupo]: !aberto }))}
-                aria-expanded={aberto}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-white hover:bg-white/5 md:max-lg:justify-center"
-                style={{ marginBottom: '8px' }}
-                title={aberto ? 'Menos' : `Mais (${mais.length})`}
-              >
-                <span aria-hidden="true">{aberto ? '▴' : '▾'}</span>
-                <span className="md:max-lg:sr-only">{aberto ? 'Menos' : `Mais (${mais.length})`}</span>
-              </button>,
-            );
-            if (aberto) mais.forEach((item) => acc.push(renderItem(item, item.href)));
-          }
-          return acc;
-        }, [])}
+          return (
+            <>
+              {grupo('inicio', n('groupHome'), inicio, true)}
+              {grupo('dia', n('groupDaily'), semFav(m.dia), inicio.length === 0)}
+              {mais.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setGruposAbertos((g) => ({ ...g, mais: !aberto }))}
+                    aria-expanded={aberto}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-white hover:bg-white/5 md:max-lg:justify-center"
+                    style={{ marginTop: '8px', marginBottom: '8px' }}
+                    title={aberto ? n('groupLess') : n('groupMore', { n: mais.length })}
+                  >
+                    <span aria-hidden="true">{aberto ? '▴' : '▾'}</span>
+                    <span className="md:max-lg:sr-only">{aberto ? n('groupLess') : n('groupMore', { n: mais.length })}</span>
+                  </button>
+                  {aberto && mais.map((it) => renderItem(it, it.href))}
+                </>
+              )}
+              {grupo('eu', n('groupMe'), semFav(m.eu))}
+            </>
+          );
+        })()}
       </nav>
 
       {/* Perfil */}
