@@ -9,5 +9,6 @@ import { PassagemIsbarService } from './passagem-isbar.service';
   imports: [PrismaModule, VigilanciaModule],
   controllers: [PassagemIsbarController],
   providers: [PassagemIsbarService],
+  exports: [PassagemIsbarService],
 })
 export class PassagemIsbarModule {}
