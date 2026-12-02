@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { roleLabel, StatCard, AtalhoModulo, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardTI({ utilizador }: { utilizador: any }) {
   const { data: utilizadores = [], isLoading } = useQuery<any[]>({
@@ -16,6 +17,7 @@ export function DashboardTI({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Utilizadores Ativos" value={utilizadores.filter((u: any) => u.ativo).length} color="bg-cyan-600" />
         <StatCard label="Utilizadores Inativos" value={utilizadores.filter((u: any) => !u.ativo).length} color="bg-slate-400" />

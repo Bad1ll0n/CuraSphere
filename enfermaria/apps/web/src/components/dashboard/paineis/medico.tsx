@@ -5,23 +5,10 @@ import Link from 'next/link';
 import api from '@/lib/api';
 import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { DraggableDashboard, WidgetDef } from '@/components/draggable-dashboard';
-import { estadoCor, estadoLabel, prioridadeCor, StatCard, CardContainer, CardHeader, Vazio, DashboardHeader, SOSBannerGlobal, Spinner } from '../partilhado';
+import { estadoCor, estadoLabel, CardContainer, CardHeader, Vazio, DashboardHeader, SOSBannerGlobal, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 import { DistribuicaoNews2 } from '../distribuicao-news2';
-import { tarefasPrioritarias, tarefasUrgentes } from '@/lib/prioridade-tarefa';
 import { useTranslations } from 'next-intl';
-
-function MedicoStatsWidget({ totalDoentes, criticos, tarefas, urgentes }: { totalDoentes: number; criticos: any[]; tarefas: any[]; urgentes: any[] }) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 h-full content-start">
-      {/* UX-20: todo o painel conta os mesmos doentes, os atribuídos ao médico neste turno. O NEWS2
-          e a acuidade contavam o hospital inteiro ao lado de "Os Meus Doentes". */}
-      <StatCard label="Os Meus Doentes" value={totalDoentes} sub="internados e atribuídos a si" color="bg-violet-600" />
-      <StatCard label="Críticos/Graves (meus)" value={criticos.length} color={criticos.length > 0 ? 'bg-red-500' : 'bg-emerald-500'} />
-      <StatCard label="Tarefas Pendentes" value={tarefas.length} color="bg-amber-500" />
-      <StatCard label="Urgentes" value={urgentes.length} color={urgentes.length > 0 ? 'bg-orange-500' : 'bg-slate-400'} />
-    </div>
-  );
-}
 
 function MedicoNEWS2Widget({ news2Data }: { news2Data: any }) {
   const t = useTranslations('news2Distribution');
@@ -95,50 +82,6 @@ function MedicoDoentesWidget({ doentes }: { doentes: any[] }) {
   );
 }
 
-function MedicoTarefasWidget({ urgentes, prioritarias }: { urgentes: any[]; prioritarias: any[] }) {
-  return (
-    <CardContainer className="h-full flex flex-col">
-      <CardHeader title="Tarefas Urgentes / Alta Prioridade" count={prioritarias.length} countColor={urgentes.length > 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500'} />
-      {prioritarias.length === 0 ? <Vazio msg="Sem tarefas urgentes ou de prioridade alta" /> : (
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          {prioritarias.map((t: any, i: number) => (
-            <div key={t.id} className="flex items-center justify-between" style={{ padding: '10px 24px', borderBottom: i < prioritarias.length - 1 ? '1px solid #f8fafc' : 'none' }}>
-              <p className="text-sm text-slate-700 truncate">{t.descricao}</p>
-              <span className={`text-xs badge-pad py-0.5 rounded-full font-medium shrink-0 ml-2 ${prioridadeCor[t.prioridade] ?? 'bg-slate-100 text-slate-600'}`}>{t.prioridade}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </CardContainer>
-  );
-}
-
-function MedicoInterconsultasWidget({ interconsultas }: { interconsultas: any[] }) {
-  return (
-    <CardContainer className="h-full flex flex-col">
-      <CardHeader title="Interconsultas Pendentes" count={interconsultas.length} countColor={interconsultas.length > 0 ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-500'} />
-      {interconsultas.length === 0 ? <Vazio msg="Sem interconsultas pendentes" /> : (
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          {interconsultas.slice(0, 6).map((ic: any, i: number) => (
-            <Link key={ic.id} href="/interconsultas">
-              <div className="flex items-center justify-between hover:bg-slate-50 transition-colors" style={{ padding: '10px 24px', borderBottom: i < Math.min(interconsultas.length, 6) - 1 ? '1px solid #f8fafc' : 'none' }}>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-800 truncate">{ic.doente?.nome}</p>
-                  <p className="text-xs text-slate-500 truncate">{ic.motivo}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0 ml-2">
-                  {ic.urgente && <span className="text-xs badge-pad py-0.5 rounded-full font-medium bg-red-100 text-red-700">Urgente</span>}
-                  <span className="text-xs text-slate-500">Cama {ic.doente?.cama?.numero}</span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-    </CardContainer>
-  );
-}
-
 function MedicoExamesWidget({ exames }: { exames: any[] }) {
   return (
     <CardContainer className="h-full flex flex-col">
@@ -169,18 +112,13 @@ export function DashboardMedico({ utilizador }: { utilizador: any }) {
   const { data = {}, isLoading } = useQuery({
     queryKey: ['dash-medico'],
     queryFn: async () => {
-      const [d, t, ic, ex, news2] = await Promise.all([
+      const [d, ex, news2] = await Promise.all([
         api.get('/doentes?todos=true').catch(() => ({ data: [] })),
-        api.get('/tarefas/minhas').catch(() => ({ data: [] })),
-        api.get(`/interconsultas/pendentes?especialidade=${utilizador.subRole ?? ''}`).catch(() => ({ data: [] })),
         api.get('/exames/worklist?estado=resultado_disponivel').catch(() => ({ data: [] })),
         api.get('/dashboard/news2?ambito=meus').catch(() => ({ data: null })),
       ]);
       return {
         doentes: d.data?.data ?? [],
-        totalDoentes: d.data?.total ?? (d.data?.data ?? []).length,
-        tarefas: (t.data ?? []).filter((x: any) => x.estado !== 'concluida' && x.estado !== 'cancelada'),
-        interconsultas: ic.data ?? [],
         exames: ex.data ?? [],
         news2Data: news2.data,
       };
@@ -190,31 +128,23 @@ export function DashboardMedico({ utilizador }: { utilizador: any }) {
   });
 
   const doentes: any[] = (data as any).doentes ?? [];
-  const totalDoentes: number = (data as any).totalDoentes ?? doentes.length;
-  const tarefas: any[] = (data as any).tarefas ?? [];
-  const interconsultas: any[] = (data as any).interconsultas ?? [];
   const exames: any[] = (data as any).exames ?? [];
   const news2Data: any = (data as any).news2Data;
-  const criticos = doentes.filter((d: any) => d.estado === 'critico' || d.estado === 'grave');
-  const urgentes = tarefasUrgentes(tarefas);
-  const prioritarias = tarefasPrioritarias(tarefas);
 
   if (isLoading) return <Spinner />;
 
   const widgets: WidgetDef[] = [
-    { id: 'stats', label: 'Estatísticas', defaultX: 0, defaultY: 0, defaultW: 12, defaultH: 1, component: <MedicoStatsWidget totalDoentes={totalDoentes} criticos={criticos} tarefas={tarefas} urgentes={urgentes} /> },
     { id: 'news2', label: 'NEWS2', defaultX: 0, defaultY: 1, defaultW: 6, defaultH: 2, component: <MedicoNEWS2Widget news2Data={news2Data} /> },
     { id: 'acuidade', label: 'Acuidade', defaultX: 6, defaultY: 1, defaultW: 6, defaultH: 2, component: <MedicoAcuidadeWidget news2Data={news2Data} /> },
     { id: 'doentes', label: 'Doentes', defaultX: 0, defaultY: 3, defaultW: 6, defaultH: 4, component: <MedicoDoentesWidget doentes={doentes} /> },
-    { id: 'tarefas', label: 'Tarefas Urgentes / Alta', defaultX: 6, defaultY: 3, defaultW: 6, defaultH: 2, component: <MedicoTarefasWidget urgentes={urgentes} prioritarias={prioritarias} /> },
-    { id: 'interconsultas', label: 'Interconsultas', defaultX: 6, defaultY: 5, defaultW: 6, defaultH: 2, component: <MedicoInterconsultasWidget interconsultas={interconsultas} /> },
-    { id: 'exames', label: 'Exames', defaultX: 6, defaultY: 7, defaultW: 6, defaultH: 2, component: <MedicoExamesWidget exames={exames} /> },
+    { id: 'exames', label: 'Exames', defaultX: 6, defaultY: 3, defaultW: 6, defaultH: 2, component: <MedicoExamesWidget exames={exames} /> },
   ];
 
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
       <SOSBannerGlobal />
+      <AgoraNoTurno utilizador={utilizador} />
       <DraggableDashboard widgets={widgets} rowHeight={130} />
     </>
   );
