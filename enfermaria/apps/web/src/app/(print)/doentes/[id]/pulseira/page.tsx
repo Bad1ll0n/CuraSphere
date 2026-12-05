@@ -41,7 +41,8 @@ export default function PulseiraPage() {
         .pulseira-pendente { font-size: 10pt; color: #92400e; }
         @media print {
           @page { size: 250mm 30mm; margin: 0; }
-          html, body { margin: 0 !important; padding: 0 !important; background: white !important; color: black !important; }
+          html, html.dark, html.high-contrast { background: white !important; color-scheme: light; }
+          html body, html.dark body, html.high-contrast body { margin: 0 !important; padding: 0 !important; background: white !important; color: black !important; }
           .no-print { display: none !important; }
           .pulseira-pagina { padding: 0 !important; }
           .pulseira { margin: 2mm; border: none; border-radius: 0;
