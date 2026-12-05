@@ -56,6 +56,8 @@ export function DoentesCliente() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isClinico = ROLES_CLINICOS.includes(utilizador?.role ?? '');
+  // API: GET /doentes/:id = medico, enfermeiro, administrativo, direcao, qualidade. Os outros veem a lista, sem ficha.
+  const podeAbrirFicha = ['medico', 'enfermeiro', 'administrativo', 'direcao', 'qualidade'].includes(utilizador?.role ?? '');
   const podeAdmitir = ['administrativo', 'enfermeiro', 'medico'].includes(utilizador?.role ?? '');
 
   useEffect(() => {
@@ -246,6 +248,7 @@ export function DoentesCliente() {
                           </span>
                         </td>
                         <td style={{ padding: '14px 24px' }}>
+                          {podeAbrirFicha && (
                           <Link href={`/doentes/${r.doenteId}`}
                             className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors flex items-center gap-1">
                             {tp('view')}
@@ -253,6 +256,7 @@ export function DoentesCliente() {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
                             </svg>
                           </Link>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -353,6 +357,7 @@ export function DoentesCliente() {
                       </span>
                     </td>
                     <td style={{ padding: '16px 24px' }}>
+                      {podeAbrirFicha && (
                       <Link href={`/doentes/${d.id}`}
                         className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors flex items-center gap-1">
                         Ver
@@ -360,6 +365,7 @@ export function DoentesCliente() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
                         </svg>
                       </Link>
+                      )}
                     </td>
                   </tr>
                 ))}

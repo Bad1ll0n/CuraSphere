@@ -46,7 +46,7 @@ export class PlaneamentoAltaController {
   }
 
   @Get('altas-proteladas')
-  @Roles('chefe_enfermeiros', 'chefe_turno', 'medico', 'direcao')
+  @Roles('chefe_enfermeiros', 'supervisor_enfermagem', 'chefe_turno', 'medico', 'direcao')
   altasProteladas(@Query('servico') servico?: string) {
     return this.service.altasProteladas(servico || undefined);
   }

@@ -21,7 +21,7 @@ export class AlertasController {
   }
 
   @Get()
-  @Roles('medico', 'chefe_enfermeiros', 'direcao', 'qualidade')
+  @Roles('medico', 'chefe_enfermeiros', 'supervisor_enfermagem', 'direcao', 'qualidade')
   listarGlobal(
     @Query('tipo') tipo?: string,
     @Query('lido') lido?: string,
