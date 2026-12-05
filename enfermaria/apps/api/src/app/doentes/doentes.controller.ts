@@ -118,7 +118,7 @@ export class DoenteController {
     return this.doenteService.listarRegistosAdministrativos(search);
   }
 
-  @Roles('medico', 'chefe_enfermeiros', 'direcao', 'qualidade')
+  @Roles('medico', 'chefe_enfermeiros', 'supervisor_enfermagem', 'direcao', 'qualidade')
   @Get('risco-clinico')
   listarRiscoClinoco() {
     return this.doenteService.listarRiscoClinoco();
@@ -378,7 +378,8 @@ export class DoenteController {
     return this.doenteService.criarTarefa(doenteId, req.user.sub, dto as any);
   }
 
-  @Roles('medico', 'enfermeiro', 'chefe_enfermeiros', 'direcao', 'qualidade')
+  // O auxiliar precisa de saber quem está em isolamento (higiene, transporte, precauções).
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'chefe_enfermeiros', 'direcao', 'qualidade')
   @Get('iacs/isolados')
   listarIsolados() {
     return this.doenteService.listarIsolados();
