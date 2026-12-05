@@ -1646,5 +1646,17 @@
     "durationPlaceholder": "Until further notice",
     "forIndication": "For: {indicacao}",
     "until": "Until {data}"
+  },
+  "dueMedication": {
+    "title": "Medication due this shift",
+    "late": "{n, plural, one {# overdue} other {# overdue}}",
+    "summary": "{porFazer} to give · {feitas} given",
+    "openMar": "Open the MAR",
+    "allDone": "All doses for this shift have been given.",
+    "highRisk": "high risk",
+    "bed": "bed {cama}",
+    "stateLate": "Overdue",
+    "stateDue": "Due",
+    "administer": "Administer"
   }
 }
