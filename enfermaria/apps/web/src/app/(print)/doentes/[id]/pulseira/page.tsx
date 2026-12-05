@@ -32,7 +32,7 @@ export default function PulseiraPage() {
       <style>{`
         .pulseira { display: flex; align-items: center; gap: 4mm; height: 26mm; box-sizing: border-box; padding: 2mm 4mm;
           border: 1px dashed #94a3b8; border-radius: 6px; width: fit-content; max-width: 240mm;
-          background: #fff; color: #000; break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+          background: white; color: black; break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
         .pulseira svg { width: 22mm; height: 22mm; flex-shrink: 0; }
         .pulseira-texto { line-height: 1.25; min-width: 0; }
         .pulseira-nome { font-size: 15pt; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -41,7 +41,7 @@ export default function PulseiraPage() {
         .pulseira-pendente { font-size: 10pt; color: #92400e; }
         @media print {
           @page { size: 250mm 30mm; margin: 0; }
-          html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; color: #000 !important; }
+          html, body { margin: 0 !important; padding: 0 !important; background: white !important; color: black !important; }
           .no-print { display: none !important; }
           .pulseira-pagina { padding: 0 !important; }
           .pulseira { margin: 2mm; border: none; border-radius: 0;
@@ -55,7 +55,7 @@ export default function PulseiraPage() {
         <button onClick={() => window.close()} style={{ border: '1px solid #cbd5e1', background: '#fff', borderRadius: 8, padding: '8px 18px', cursor: 'pointer', fontSize: 13 }}>Fechar</button>
       </div>
       <div data-testid="pulseira" className="pulseira">
-        <QRCode value={p.conteudo} size={88} bgColor="#ffffff" fgColor="#000000" />
+        <QRCode value={p.conteudo} size={88} bgColor="white" fgColor="black" />
         <div className="pulseira-texto">
           <div className="pulseira-nome">{p.nome}</div>
           <div className="pulseira-dados">Processo <strong>{p.numeroProcesso}</strong> · Nasc. <strong>{nasc}</strong>{p.sexo ? ` · ${p.sexo}` : ''}</div>
