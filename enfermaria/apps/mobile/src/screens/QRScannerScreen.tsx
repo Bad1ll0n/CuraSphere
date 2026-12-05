@@ -175,7 +175,7 @@ export default function QRScannerScreen({ onScan, onFechar, doenteIdEsperado, on
               <View style={s.cameraBox}>
                 <CameraView
                   onBarcodeScanned={scanned ? undefined : handleScan}
-                  style={StyleSheet.absoluteFillObject}
+                  style={StyleSheet.absoluteFill}
                   barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
                 />
                 <View style={s.frame}>
@@ -370,7 +370,7 @@ const s = estilosTematicos((c) => ({
     overflow: 'hidden',
     backgroundColor: '#1e293b',
   },
-  frame: { ...StyleSheet.absoluteFillObject },
+  frame: { ...StyleSheet.absoluteFill },
   canto: { position: 'absolute', width: CANTO, height: CANTO, borderColor: '#2563eb' },
   cantoTL: { top: 12, left: 12, borderTopWidth: BORDA, borderLeftWidth: BORDA, borderTopLeftRadius: 6 },
   cantoTR: { top: 12, right: 12, borderTopWidth: BORDA, borderRightWidth: BORDA, borderTopRightRadius: 6 },

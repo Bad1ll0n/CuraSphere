@@ -106,7 +106,7 @@ export default function TabMedicacao({ doenteId, medicacoesAtivas, podePrescreve
           <CameraView
             onBarcodeScanned={scanFeito ? undefined : onScan}
             barcodeScannerSettings={{ barcodeTypes: ['qr', 'datamatrix', 'code128', 'ean13'] }}
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
           />
           <View style={s.scanOverlay}>
             <View style={s.scanFrame} />
@@ -135,7 +135,7 @@ const s = estilosTematicos((c) => ({
   scanBotao: { backgroundColor: '#f0fdf4' },
   scanTexto: { fontSize: 16 },
   scanContainer: { flex: 1, backgroundColor: '#000' },
-  scanOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  scanOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   scanFrame: { width: 240, height: 240, borderWidth: 2, borderColor: '#22c55e', borderRadius: 16 },
   scanDica: { color: '#fff', fontSize: 13, marginTop: 20, textAlign: 'center', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
   fecharScan: { position: 'absolute', bottom: 48, alignSelf: 'center', backgroundColor: '#1e293b', paddingHorizontal: 32, paddingVertical: 14, borderRadius: 24 },
