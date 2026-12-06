@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TarefasService } from './tarefas.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
@@ -64,6 +64,12 @@ describe('TarefasService', () => {
     it('lança NotFoundException quando tarefa não existe', async () => {
       mockPrisma.tarefa.findUnique.mockResolvedValue(null);
       await expect(service.atualizarEstado('x', 'concluida' as any)).rejects.toThrow(NotFoundException);
+    });
+
+    it('a tarefa de um pedido interno só anda com o pedido', async () => {
+      mockPrisma.tarefa.findUnique.mockResolvedValue({ ...tarefaBase, pedidoInternoId: 'pi-1' });
+      await expect(service.atualizarEstado('tf-1', 'concluida' as any)).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.tarefa.update).not.toHaveBeenCalled();
     });
   });
 });
