@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
+import { tipoDaFuncao } from '@org/shared';
 
 interface Tarefa {
   id: string;
@@ -12,8 +13,9 @@ interface Tarefa {
   prioridade: string;
   estado: string;
   prazo?: string;
-  doente?: { nome: string; cama?: { numero: string; quarto: string } };
+  doente?: { nome: string; cama?: { numero: string; quarto: string } } | null;
   criadoPor?: { nome: string };
+  pedidoInterno?: { id: string } | null;
 }
 
 interface PedidoInterno {
@@ -46,16 +48,6 @@ const SUBROLE_TITULO: Record<string, string> = {
   seguranca_trabalho: 'Segurança no Trabalho',
 };
 
-const SUBROLE_TIPO_PEDIDO: Record<string, string> = {
-  transporte_interno: 'transporte',
-  cssd: 'esterilizacao',
-  higiene_hospitalar: 'limpeza',
-  gestao_textil: 'outro',
-  equipamentos_medicos: 'equipamento',
-  facilities: 'equipamento',
-  vigilancia: 'outro',
-  seguranca_trabalho: 'outro',
-};
 
 const PRIORIDADE_COR: Record<string, string> = {
   urgente: 'bg-red-50 text-red-700 border-red-200',
@@ -87,7 +79,8 @@ export default function OperacionalPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const subRole = utilizador?.subRole ?? '';
-  const tipoPedido = SUBROLE_TIPO_PEDIDO[subRole];
+  // A mesma regra que a API usa para decidir quem aceita cada tipo de pedido.
+  const tipoPedido = tipoDaFuncao(subRole);
 
   const { data: tarefas = [], isLoading: loadTarefas } = useQuery<Tarefa[]>({
     queryKey: ['tarefas-operacional'],
@@ -97,10 +90,8 @@ export default function OperacionalPage() {
 
   const { data: pedidos = [], isLoading: loadPedidos } = useQuery<PedidoInterno[]>({
     queryKey: ['pedidos-operacional', tipoPedido],
-    queryFn: () => {
-      const url = tipoPedido ? `/pedidos-internos?tipo=${tipoPedido}` : '/pedidos-internos';
-      return api.get(url).then(r => r.data).catch(() => []);
-    },
+    // A API devolve só os pedidos desta pessoa: os que fez, os que executa e os pendentes da sua função.
+    queryFn: () => api.get('/pedidos-internos').then(r => r.data).catch(() => []),
     staleTime: 30_000,
   });
 
@@ -118,12 +109,17 @@ export default function OperacionalPage() {
   });
 
   const mutConcluirPedido = useMutation({
-    mutationFn: (id: string) => api.patch(`/pedidos-internos/${id}/concluir`),
+    // Um pedido ainda pendente é aceite (fica desta pessoa) antes de ser concluído.
+    mutationFn: async (p: PedidoInterno) => {
+      if (p.estado === 'pendente') await api.patch(`/pedidos-internos/${p.id}/aceitar`);
+      return api.patch(`/pedidos-internos/${p.id}/concluir`);
+    },
     onSuccess: () => { toast.success('Pedido concluído'); qc.invalidateQueries({ queryKey: ['pedidos-operacional'] }); },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Erro ao concluir pedido'),
   });
 
-  const tarefasAtivas = tarefas.filter(t => t.estado === 'pendente' || t.estado === 'em_progresso');
+  // As tarefas dos pedidos internos já aparecem na lista de pedidos.
+  const tarefasAtivas = tarefas.filter(t => !t.pedidoInterno && (t.estado === 'pendente' || t.estado === 'em_progresso'));
   const pedidosPendentes = pedidos.filter(p => p.estado === 'pendente' || p.estado === 'em_curso');
 
   const loading = loadTarefas || loadPedidos;
@@ -198,7 +194,7 @@ export default function OperacionalPage() {
                       </p>
                     </div>
                     <button
-                      onClick={() => mutConcluirPedido.mutate(p.id)}
+                      onClick={() => mutConcluirPedido.mutate(p)}
                       className="shrink-0 text-xs font-semibold bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
                       style={{ padding: '7px 14px' }}>
                       Concluído

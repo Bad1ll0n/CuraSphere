@@ -15,3 +15,4 @@ export * from './lib/senhas.js';
 export * from './lib/identificacao.js';
 export * from './lib/dominios.js';
 export * from './lib/modulos.js';
+export * from './lib/pedidos-internos.js';
