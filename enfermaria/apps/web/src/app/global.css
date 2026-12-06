@@ -347,3 +347,5 @@ html .paleta-input, html.dark .paleta-input, html.high-contrast .paleta-input {
   outline: none !important;
   box-shadow: none !important;
 }
+/* Com !important, porque as regras do tema escuro (html.dark .border-slate-*) também o têm. */
+html .paleta-cabecalho:focus-within, html.dark .paleta-cabecalho:focus-within { border-color: rgb(99 102 241) !important; }

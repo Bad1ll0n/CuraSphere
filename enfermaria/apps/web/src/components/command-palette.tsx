@@ -174,7 +174,7 @@ export function CommandPalette({ open, onClose, itens, utilizadorId, podePesquis
           shouldFilter={false}
           onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         >
-          <div className="flex items-center gap-3 border-b-2 border-slate-100 dark:border-slate-800 focus-within:border-indigo-500 dark:focus-within:border-indigo-500 transition-colors px-4">
+          <div className="paleta-cabecalho flex items-center gap-3 border-b-2 border-slate-100 dark:border-slate-800 transition-colors px-4">
             {isNLQ ? (
               <span className="text-sm shrink-0" title={t('aiMode')}>🧠</span>
             ) : (
