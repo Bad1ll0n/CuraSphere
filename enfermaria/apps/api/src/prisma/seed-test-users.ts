@@ -29,17 +29,16 @@ const PASS_HASH = bcrypt.hashSync(PASSWORD, 12);
 // 1 ano no futuro — sem avisos de password expirada
 const EXPIRES = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
 
-// Segredo TOTP fixo para todos os utilizadores clínicos de teste — permite calcular
+// Segredo TOTP fixo para todos os utilizadores de teste — permite calcular
 // o código MFA programaticamente (otplib `generate({ secret })`) em vez de exigir
 // scan de QR code. APENAS para ambientes de teste — nunca usar em produção.
 // segredo TOTP fixo do seed de TESTE (MFA no E2E)
 const TOTP_SECRET_TESTE = 'EWA62CRGBGCMZVKZOEQ7GL2YIMOUSIBV'; // nosemgrep
-const ROLES_CLINICOS = ['medico', 'enfermeiro', 'auxiliar', 'tecnico_saude', 'farmaceutico'];
 
 // Um utilizador por cada role da aplicação, mais os sub-roles privilegiados que
 // mudam guards/permissões reais na API (ver apps/api/src/app/common/infra/enums.ts SUBROLES)
 const UTILIZADORES = [
-  // ── Roles NÃO clínicos — login directo (sem MFA obrigatório) ──────────────
+  // ── Roles NÃO clínicos — também com MFA (obrigatório para todos os perfis) ──
   {
     num: '00001',
     nome: 'Direção (Teste)',
@@ -75,7 +74,7 @@ const UTILIZADORES = [
     subRole: 'quality_manager',
     servico: 'internamento',
   },
-  // ── Roles clínicos — 1.º login requer configurar MFA (TOTP) ──────────────
+  // ── Roles clínicos ────────────────────────────────────────────────────────
   {
     num: '00002',
     nome: 'Médico (Teste)',
@@ -182,7 +181,6 @@ async function main() {
   console.log('► Criar utilizadores de teste...\n');
   let direcaoId = '';
   for (const u of UTILIZADORES) {
-    const isClinico = ROLES_CLINICOS.includes(u.role);
     const criado = await prisma.utilizador.create({
       data: {
         numeroFuncionario: u.num,
@@ -192,10 +190,10 @@ async function main() {
         subRole: u.subRole,
         servico: u.servico as any,
         passwordExpiresAt: EXPIRES,
-        // Roles clínicas ficam com MFA já activo e um segredo TOTP conhecido —
-        // evita ter de fazer scan de QR code manualmente em cada teste automatizado.
-        mfaAtivo: isClinico,
-        mfaSecret: isClinico ? TOTP_SECRET_TESTE : null,
+        // O MFA é obrigatório para todos os perfis: ficam com MFA já ativo e um segredo
+        // TOTP conhecido — evita o scan do QR code em cada teste automatizado.
+        mfaAtivo: true,
+        mfaSecret: TOTP_SECRET_TESTE,
         ativo: true,
       },
     });
@@ -269,13 +267,13 @@ async function main() {
   console.log('\n══════════════════════════════════════════════════');
   console.log(` Password de todos (staff + portal): ${PASSWORD}`);
   console.log('══════════════════════════════════════════════════');
-  console.log('\n  ROLES SEM MFA (login directo):');
+  console.log('\n  ROLES NÃO CLÍNICOS — MFA já ativo, segredo TOTP conhecido (ver abaixo):');
   console.log('  00001  direcao        ceo_hospitalar          — acesso total (oversight)');
   console.log('  00007  administrativo front_desk              — recepção, faturação');
   console.log('  00008  operacional    facilities               — logística, transporte');
   console.log('  00009  ti             it_admin                 — incidentes TI, configurações');
   console.log('  00010  qualidade      quality_manager          — auditoria, conformidade');
-  console.log('\n  ROLES CLÍNICOS — MFA já activo, segredo TOTP conhecido (ver abaixo):');
+  console.log('\n  ROLES CLÍNICOS — MFA já ativo, segredo TOTP conhecido (ver abaixo):');
   console.log('  00002  medico         clinico_geral            — prescrições, consultas, alta');
   console.log('  00003  enfermeiro     generalista              — notas turno, medicação, sinais vitais');
   console.log('  00004  auxiliar       apoio_geral              — apoio geral');
@@ -289,7 +287,7 @@ async function main() {
   console.log('  00015  enfermeiro     chefe_enfermeiros        — chefia de enfermagem');
   console.log('  00016  tecnico_saude  tae                      — técnico ambulância emergência');
   console.log('  00017  tecnico_saude  tec_rad                  — técnico radiologia');
-  console.log('\n  MFA (todas as roles clínicas acima) — segredo TOTP fixo de teste:');
+  console.log('\n  MFA (todas as contas acima) — segredo TOTP fixo de teste:');
   console.log(`  Secret: ${TOTP_SECRET_TESTE}`);
   console.log('  Gerar código válido: cd apps/api && node -e "require(\'otplib\').generate({secret:\'' + TOTP_SECRET_TESTE + '\'}).then(c=>console.log(c))"');
   // PROD-02: os doentes internados do seed ficam com o seu episódio de internamento.

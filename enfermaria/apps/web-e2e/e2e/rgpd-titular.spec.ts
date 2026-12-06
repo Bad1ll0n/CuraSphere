@@ -1,6 +1,6 @@
 import { test, expect, request as pwRequest } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { loginAs } from './helpers';
+import { entrarApi, loginAs } from './helpers';
 
 const API = process.env['API_URL'] ?? 'http://localhost:3333';
 
@@ -11,7 +11,7 @@ const API = process.env['API_URL'] ?? 'http://localhost:3333';
 test('DPO exporta os dados de um titular (art.º 15.º)', async ({ page }) => {
   const adm = await pwRequest.newContext({ baseURL: API });
   await adm.get('/v1/csrf-token');
-  await adm.post('/v1/auth/login', { data: { numeroFuncionario: '00007', password: 'Teste1234!' } });
+  await entrarApi(adm, '00007');
   await adm.get('/v1/csrf-token');
   const h = { 'x-csrf-token': (await adm.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value ?? '' };
   const marca = Date.now().toString(36);
