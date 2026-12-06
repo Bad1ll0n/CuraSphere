@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, Request, ForbiddenException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -11,6 +11,9 @@ import { RealizarConsultaDto } from './dto/realizar-consulta.dto';
 import { AdicionarAtoDto } from './dto/adicionar-ato.dto';
 import { AtualizarEstadoConsultaDto } from './dto/atualizar-estado-consulta.dto';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
+
+/** A4: quem vê a lista geral de consultas (todos os doentes marcados). */
+const PAPEIS_LISTA_CONSULTAS = ['medico', 'administrativo'];
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('consultas')
@@ -68,8 +71,8 @@ export class ConsultasController {
 
   // A4: a lista sem `doenteId` devolve nome, data de nascimento e processo de todos os doentes
   // marcados — estava aberta a qualquer papel (ti, operacional…). Só quem marca e quem consulta.
+  // Com `doenteId` (painel da ficha do doente, que toda a equipa vê) decide o acesso ao doente.
   @Get()
-  @Roles('medico', 'administrativo')
   async listar(
     @Query('medicoId') medicoId?: string,
     @Query('especialidade') especialidade?: string,
@@ -79,6 +82,8 @@ export class ConsultasController {
   ) {
     if (doenteId) {
       await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
+    } else if (!PAPEIS_LISTA_CONSULTAS.includes(req.user.role)) {
+      throw new ForbiddenException('A lista de consultas é da receção e dos médicos');
     }
     return this.service.listar(medicoId, especialidade, data, doenteId);
   }
