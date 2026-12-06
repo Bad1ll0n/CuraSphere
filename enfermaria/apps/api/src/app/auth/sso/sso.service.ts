@@ -1,8 +1,43 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthService } from '../auth.service';
 import { hashPassword } from '../../common/seguranca/password';
 import * as crypto from 'crypto';
+import { cifrarSegredo, decifrarSegredo } from '../../prisma/encryption.middleware';
+
+/** Segredos da configuração: guardados cifrados e nunca devolvidos pela API. */
+export const SEGREDOS_SSO = ['clientSecret'] as const;
+
+/**
+ * A2 — campos que dizem *em quem* o CuraSphere confia: quem emite as identidades, com que chave
+ * as assina e para onde se troca o código. Com contas já ligadas ao fornecedor, mudá-los era
+ * entregar essas contas a outro IdP (quem controla o novo emite o mesmo `sub` e entra nelas).
+ * Para mudar de IdP cria-se outro fornecedor.
+ */
+export const CAMPOS_CONFIANCA_SSO = [
+  'issuer', 'cert', 'jwksUri', 'clientId', 'entryPoint', 'tokenEndpoint', 'authorizationEndpoint',
+] as const;
+
+type ConfigSso = Record<string, unknown>;
+
+/** O que a API devolve: os segredos substituídos por `<campo>Definido: true|false`. */
+function semSegredos<T extends { config: unknown }>(provider: T): T {
+  const config = { ...((provider.config ?? {}) as ConfigSso) };
+  for (const campo of SEGREDOS_SSO) {
+    config[`${campo}Definido`] = !!config[campo];
+    delete config[campo];
+  }
+  return { ...provider, config };
+}
+
+function cifrarSegredosConfig(config: ConfigSso): ConfigSso {
+  const c = { ...config };
+  for (const campo of SEGREDOS_SSO) {
+    if (typeof c[campo] === 'string' && c[campo]) c[campo] = cifrarSegredo(c[campo] as string);
+    delete c[`${campo}Definido`];
+  }
+  return c;
+}
 
 export interface SsoProfile {
   id: string;
@@ -30,21 +65,56 @@ export class SsoService {
   }
 
   async criarProvider(data: { tipo: string; nome: string; config: object }) {
-    return this.prisma.ssoProvider.create({ data });
+    const criado = await this.prisma.ssoProvider.create({
+      data: { ...data, config: cifrarSegredosConfig(data.config as ConfigSso) as object },
+    });
+    return semSegredos(criado);
   }
 
+  /**
+   * A configuração enviada substitui a anterior, com duas exceções:
+   *  - um segredo omitido mantém-se (a API nunca o devolve, por isso o cliente não o tem);
+   *  - com contas ligadas, os campos de confiança (CAMPOS_CONFIANCA_SSO) não mudam → 409.
+   */
   async actualizarProvider(id: string, data: { nome?: string; config?: object; ativo?: boolean }) {
-    return this.prisma.ssoProvider.update({ where: { id }, data });
+    let config: ConfigSso | undefined;
+    if (data.config) {
+      const atual = await this.prisma.ssoProvider.findUnique({ where: { id } });
+      if (!atual) throw new BadRequestException('Provider SSO não encontrado');
+      const anterior = (atual.config ?? {}) as ConfigSso;
+      config = cifrarSegredosConfig(data.config as ConfigSso);
+      for (const campo of SEGREDOS_SSO) {
+        if (!config[campo] && anterior[campo]) config[campo] = anterior[campo];
+      }
+      const mudados = CAMPOS_CONFIANCA_SSO.filter((c) => (config as ConfigSso)[c] !== anterior[c]);
+      if (mudados.length) {
+        const ligadas = await this.prisma.utilizador.count({ where: { ssoProviderId: id } });
+        if (ligadas > 0) {
+          throw new ConflictException(
+            `Há ${ligadas} conta(s) ligadas a este fornecedor: ${mudados.join(', ')} não pode(m) mudar. Para mudar de fornecedor de identidade, crie um novo.`,
+          );
+        }
+      }
+    }
+    const atualizado = await this.prisma.ssoProvider.update({
+      where: { id }, data: { ...data, ...(config ? { config: config as object } : {}) },
+    });
+    return semSegredos(atualizado);
   }
 
   async eliminarProvider(id: string) {
-    return this.prisma.ssoProvider.delete({ where: { id } });
+    return semSegredos(await this.prisma.ssoProvider.delete({ where: { id } }));
   }
 
+  /** Uso interno (fluxos SAML/OIDC): a configuração com os segredos já decifrados. */
   async getProvider(id: string) {
     const provider = await this.prisma.ssoProvider.findUnique({ where: { id } });
     if (!provider) throw new BadRequestException('Provider SSO não encontrado');
-    return provider;
+    const config = { ...((provider.config ?? {}) as ConfigSso) };
+    for (const campo of SEGREDOS_SSO) {
+      if (typeof config[campo] === 'string') config[campo] = decifrarSegredo(config[campo] as string);
+    }
+    return { ...provider, config: config as typeof provider.config };
   }
 
   /**

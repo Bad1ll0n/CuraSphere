@@ -1,5 +1,13 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { SsoService, mfaNoOidc, mfaNoSaml } from './sso.service';
+import { ROLES_KEY, SUB_ROLES_KEY } from '../roles.decorator';
+import { SsoController } from './sso.controller';
+
+// Cifra visível no teste (sem ENCRYPTION_KEY a verdadeira devolve o texto em claro).
+jest.mock('../../prisma/encryption.middleware', () => ({
+  cifrarSegredo: (v: string) => (v.startsWith('enc:') ? v : `enc:${v}`),
+  decifrarSegredo: (v: string) => v.replace(/^enc:/, ''),
+}));
 
 // QA-21 — SSO (0 % de cobertura). A defesa em profundidade que importa: nenhuma claim do IdP
 // auto-provisiona uma conta com privilégios de administração.
@@ -93,5 +101,62 @@ describe('SsoService', () => {
   it('fornecedor inexistente → 400', async () => {
     prisma.ssoProvider.findUnique.mockResolvedValue(null);
     await expect(svc.getProvider('x')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  describe('A2 — configuração do fornecedor', () => {
+    const OIDC = { issuer: 'https://idp.hospital.pt', clientId: 'cura', clientSecret: 'segredo-123' };
+    beforeEach(() => {
+      prisma.ssoProvider.create = jest.fn(async ({ data }) => ({ id: 'p1', ativo: true, ...data }));
+      prisma.ssoProvider.update = jest.fn(async ({ where, data }) => ({ id: where.id, tipo: 'oidc', nome: 'IdP', ativo: true, ...data }));
+      prisma.utilizador.count = jest.fn().mockResolvedValue(0);
+    });
+
+    it('o clientSecret grava-se cifrado e nunca sai na resposta', async () => {
+      const r: any = await svc.criarProvider({ tipo: 'oidc', nome: 'IdP', config: OIDC });
+      expect(prisma.ssoProvider.create.mock.calls[0][0].data.config.clientSecret).toBe('enc:segredo-123');
+      expect(JSON.stringify(r)).not.toMatch(/segredo-123|enc:/);
+      expect(r.config).toMatchObject({ issuer: OIDC.issuer, clientSecretDefinido: true });
+    });
+
+    it('getProvider (uso interno) decifra o segredo', async () => {
+      prisma.ssoProvider.findUnique.mockResolvedValue({ id: 'p1', config: { ...OIDC, clientSecret: 'enc:segredo-123' } });
+      expect(((await svc.getProvider('p1')).config as any).clientSecret).toBe('segredo-123');
+    });
+
+    it('atualizar sem enviar o segredo mantém o que estava', async () => {
+      prisma.ssoProvider.findUnique.mockResolvedValue({ id: 'p1', config: { ...OIDC, clientSecret: 'enc:segredo-123' } });
+      const r: any = await svc.actualizarProvider('p1', { config: { issuer: OIDC.issuer, clientId: 'cura', acrMfa: 'mfa' } });
+      expect(prisma.ssoProvider.update.mock.calls[0][0].data.config).toMatchObject({ clientSecret: 'enc:segredo-123', acrMfa: 'mfa' });
+      expect(JSON.stringify(r)).not.toMatch(/segredo-123/);
+    });
+
+    it('com contas ligadas, mudar o issuer (ou o certificado) → 409 e nada se grava', async () => {
+      prisma.ssoProvider.findUnique.mockResolvedValue({ id: 'p1', config: { ...OIDC, clientSecret: 'enc:x' } });
+      prisma.utilizador.count.mockResolvedValue(3);
+      await expect(svc.actualizarProvider('p1', { config: { ...OIDC, issuer: 'https://idp.atacante.example' } }))
+        .rejects.toBeInstanceOf(ConflictException);
+      await expect(svc.actualizarProvider('p1', { config: { ...OIDC, cert: 'OUTRO' } }))
+        .rejects.toThrow(/cert/);
+      expect(prisma.ssoProvider.update).not.toHaveBeenCalled();
+    });
+
+    it('com contas ligadas, o resto da configuração (e o nome) muda', async () => {
+      prisma.ssoProvider.findUnique.mockResolvedValue({ id: 'p1', config: { ...OIDC, clientSecret: 'enc:x' } });
+      prisma.utilizador.count.mockResolvedValue(3);
+      await svc.actualizarProvider('p1', { nome: 'Novo nome', config: { ...OIDC, acrMfa: 'mfa' } });
+      expect(prisma.ssoProvider.update).toHaveBeenCalled();
+    });
+
+    it('sem contas ligadas, o issuer pode mudar', async () => {
+      prisma.ssoProvider.findUnique.mockResolvedValue({ id: 'p1', config: { ...OIDC, clientSecret: 'enc:x' } });
+      await svc.actualizarProvider('p1', { config: { ...OIDC, issuer: 'https://idp2.hospital.pt' } });
+      expect(prisma.ssoProvider.update).toHaveBeenCalled();
+    });
+
+    it.each(['criarProvider', 'actualizarProvider', 'eliminarProvider'])('%s: só TI com it_admin (a direção já não)', (metodo) => {
+      const handler = (SsoController.prototype as any)[metodo];
+      expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual(['ti']);
+      expect(Reflect.getMetadata(SUB_ROLES_KEY, handler)).toEqual(['it_admin']);
+    });
   });
 });
