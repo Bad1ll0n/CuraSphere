@@ -3,7 +3,11 @@ import { UnauthorizedException, BadRequestException, ConflictException, Forbidde
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
-import { AuthService, hashRefreshToken } from './auth.service';
+import { AuthService, hashRefreshToken, ROLES_MFA_OBRIGATORIO } from './auth.service';
+import { ROLES } from '../common/infra/enums';
+
+/** Um papel que não está em ROLES (só para exercitar o caminho de sessão sem 2.º fator). */
+const PAPEL_FORA_DA_LISTA = 'papel_legado';
 import { decifrarSegredo } from '../prisma/encryption.middleware';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -172,10 +176,31 @@ describe('AuthService', () => {
       });
     });
 
+    it.each(['ti', 'direcao', 'qualidade', 'administrativo', 'operacional', 'medico'])(
+      'o perfil %s sem MFA não recebe sessão — tem de configurar o 2.º fator (A1)', async (role) => {
+        mockPrisma.utilizador.findUnique.mockResolvedValue({
+          id: '1', ativo: true, mfaAtivo: false, mfaSecret: null, passwordHash: hashCorreto,
+          role, nome: 'Teste', numeroFuncionario: '12345', servico: 'ti', passwordExpiresAt: null,
+        });
+
+        const resultado = await service.login('12345', 'passwordCorreta') as any;
+
+        expect(resultado.mfaSetupObrigatorio).toBe(true);
+        expect(resultado.accessToken).toBeUndefined();
+        expect(resultado.refreshToken).toBeUndefined();
+        expect(mockPrisma.refreshToken.create).not.toHaveBeenCalled();
+      });
+
+    it('todos os perfis da aplicação exigem MFA', () => {
+      expect([...ROLES_MFA_OBRIGATORIO].sort()).toEqual(Object.values(ROLES).sort());
+    });
+
+    // Sessão direta só para um papel fora da lista (não existe nenhum hoje: o caminho fica
+    // coberto para não apodrecer, caso um papel novo seja criado sem entrar na lista).
     it('devolve accessToken e refreshToken em login bem sucedido sem MFA', async () => {
       mockPrisma.utilizador.findUnique.mockResolvedValue({
         id: '1', ativo: true, mfaAtivo: false, passwordHash: hashCorreto,
-        role: 'ti', nome: 'Admin TI', numeroFuncionario: '12345',
+        role: PAPEL_FORA_DA_LISTA, nome: 'Admin TI', numeroFuncionario: '12345',
         servico: 'ti', passwordExpiresAt: null,
       });
 
@@ -191,7 +216,7 @@ describe('AuthService', () => {
       const em5Dias = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
       mockPrisma.utilizador.findUnique.mockResolvedValue({
         id: '1', ativo: true, mfaAtivo: false, passwordHash: hashCorreto,
-        role: 'ti', nome: 'Admin TI', numeroFuncionario: '12345',
+        role: PAPEL_FORA_DA_LISTA, nome: 'Admin TI', numeroFuncionario: '12345',
         servico: 'ti', passwordExpiresAt: em5Dias,
       });
 
@@ -276,7 +301,7 @@ describe('AuthService', () => {
       const noPassado = new Date(Date.now() - 24 * 60 * 60 * 1000);
       mockPrisma.utilizador.findUnique.mockResolvedValue({
         id: '1', ativo: true, mfaAtivo: false, passwordHash: hashCorreto,
-        role: 'ti', nome: 'Admin TI', numeroFuncionario: '12345',
+        role: PAPEL_FORA_DA_LISTA, nome: 'Admin TI', numeroFuncionario: '12345',
         servico: 'ti', passwordExpiresAt: noPassado,
       });
 
@@ -624,9 +649,9 @@ describe('AuthService', () => {
       });
     });
 
-    it('SEC-03: recusa desactivar o MFA a um papel clínico', async () => {
+    it.each(['enfermeiro', 'ti', 'direcao'])('SEC-03/A1: recusa desativar o MFA ao perfil %s', async (role) => {
       mockPrisma.utilizador.findUnique.mockResolvedValue({
-        id: '1', mfaAtivo: true, mfaSecret: 'SECRET', role: 'enfermeiro',
+        id: '1', mfaAtivo: true, mfaSecret: 'SECRET', role,
       });
       await expect(service.desativarMfa('user-id-1', '123456')).rejects.toThrow(ForbiddenException);
       expect(mockPrisma.utilizador.update).not.toHaveBeenCalled();
@@ -702,12 +727,12 @@ describe('AuthService', () => {
       });
     });
 
-    it('SEC-03: recusa renovar a sessão de um papel clínico sem MFA', async () => {
+    it.each(['medico', 'ti'])('SEC-03/A1: recusa renovar a sessão do perfil %s sem MFA', async (role) => {
       mockPrisma.refreshToken.findUnique.mockResolvedValue({
         token: 'tok', revogado: false, expiresAt: new Date(Date.now() + 86400000), utilizadorId: '1',
       });
       mockPrisma.utilizador.findUnique.mockResolvedValue({
-        id: '1', ativo: true, mfaAtivo: false, role: 'medico',
+        id: '1', ativo: true, mfaAtivo: false, role,
         nome: 'Dr.', numeroFuncionario: '1', servico: 'medicina', versaoSessao: 0,
       });
       await expect(service.refresh('tok')).rejects.toThrow(/MFA obrigatório/);

@@ -15,13 +15,8 @@ export default function PerfilPage() {
   const [codigoAtivacao, setCodigoAtivacao] = useState('');
   const [loadingSetup, setLoadingSetup] = useState(false);
   const [loadingAtivar, setLoadingAtivar] = useState(false);
-  const [loadingDesativar, setLoadingDesativar] = useState(false);
-  const [codigoDesativacao, setCodigoDesativacao] = useState('');
-  const [confirmarDesativar, setConfirmarDesativar] = useState(false);
   const [mensagem, setMensagem] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
   const [mfaAtivo, setMfaAtivo] = useState(utilizador?.mfaAtivo ?? false);
-  // A API recusa desativar o MFA a papéis clínicos (é obrigatório para eles).
-  const mfaObrigatorio = ['medico', 'enfermeiro', 'farmaceutico', 'tecnico_saude', 'auxiliar'].includes(utilizador?.role ?? '');
 
   // Password
   const [passwordAtual, setPasswordAtual] = useState('');
@@ -59,23 +54,6 @@ export default function PerfilPage() {
       setMensagem({ tipo: 'erro', texto: e.response?.data?.message ?? 'Código inválido' });
     } finally {
       setLoadingAtivar(false);
-    }
-  };
-
-  const desativarMfa = async () => {
-    if (codigoDesativacao.length !== 6) return;
-    setLoadingDesativar(true);
-    setMensagem(null);
-    try {
-      const { data } = await api.post('/auth/mfa/desativar', { code: codigoDesativacao });
-      setMensagem({ tipo: 'ok', texto: data.mensagem });
-      setMfaAtivo(false);
-      setConfirmarDesativar(false);
-      setCodigoDesativacao('');
-    } catch (e: any) {
-      setMensagem({ tipo: 'erro', texto: e.response?.data?.message ?? 'Código inválido' });
-    } finally {
-      setLoadingDesativar(false);
     }
   };
 
@@ -202,17 +180,7 @@ export default function PerfilPage() {
             </div>
 
             {mfaAtivo ? (
-              mfaObrigatorio ? (
-                <span className="shrink-0 text-xs font-semibold text-slate-500">Obrigatório</span>
-              ) : (
-              <button
-                onClick={() => setConfirmarDesativar(true)}
-                className="shrink-0 text-xs font-semibold text-red-500 hover:text-red-600 border border-red-200 hover:border-red-300 rounded-lg transition-colors"
-                style={{ padding: '8px 14px' }}
-              >
-                Desativar
-              </button>
-              )
+              <span className="shrink-0 text-xs font-semibold text-slate-500">Obrigatório</span>
             ) : (
               !qrCode && (
                 <button
@@ -259,44 +227,6 @@ export default function PerfilPage() {
                 </div>
                 <button
                   onClick={() => { setQrCode(null); setSecret(''); setCodigoAtivacao(''); }}
-                  className="text-xs text-slate-500 hover:text-slate-600 transition-colors"
-                  style={{ marginTop: '12px' }}
-                >
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Desativar MFA */}
-          {confirmarDesativar && (
-            <div style={{ marginTop: '24px' }}>
-              <div className="border-t border-slate-100" style={{ paddingTop: '24px' }}>
-                <p className="text-sm font-semibold text-slate-700" style={{ marginBottom: '8px' }}>Confirmar desativação</p>
-                <p className="text-xs text-slate-500" style={{ marginBottom: '16px' }}>
-                  Introduza o código atual da sua aplicação autenticadora para desativar o MFA.
-                </p>
-                <div className="flex gap-3 items-end">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={codigoDesativacao}
-                    onChange={e => setCodigoDesativacao(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xl text-center tracking-[0.5em] font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-400"
-                    placeholder="000000"
-                  />
-                  <button
-                    onClick={desativarMfa}
-                    disabled={loadingDesativar || codigoDesativacao.length !== 6}
-                    className="shrink-0 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors"
-                    style={{ padding: '12px 20px' }}
-                  >
-                    {loadingDesativar ? 'A desativar...' : 'Desativar'}
-                  </button>
-                </div>
-                <button
-                  onClick={() => { setConfirmarDesativar(false); setCodigoDesativacao(''); }}
                   className="text-xs text-slate-500 hover:text-slate-600 transition-colors"
                   style={{ marginTop: '12px' }}
                 >

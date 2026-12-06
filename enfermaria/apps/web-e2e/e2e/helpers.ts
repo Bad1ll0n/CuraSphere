@@ -1,4 +1,4 @@
-import { Page, request as pwRequest, test } from '@playwright/test';
+import { APIRequestContext, APIResponse, Page, request as pwRequest, test } from '@playwright/test';
 import { createHmac } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -41,6 +41,25 @@ function totp(secret: string): string {
 }
 
 /**
+ * Login por API num contexto do Playwright, com o 2.º fator quando a API o pede (o MFA é
+ * obrigatório para todos os perfis). Devolve a resposta final: a do login, ou a do
+ * `/auth/mfa/verificar` — as duas trazem o `utilizador` e deixam o cookie de sessão no contexto.
+ */
+export async function entrarApi(ctx: APIRequestContext, numero: string, password = process.env['TEST_PASSWORD'] ?? 'Teste1234!'): Promise<APIResponse> {
+  const r = await ctx.post('/v1/auth/login', { data: { numeroFuncionario: numero, password } });
+  if (!r.ok()) return r;
+  const body = await r.json();
+  if (!body.mfaPendente) return r;
+  const csrf = async () => (await ctx.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value;
+  if (!(await csrf())) await ctx.get('/v1/csrf-token');
+  await reservarJanelaTotp(numero, (ms) => new Promise((ok) => setTimeout(ok, ms)));
+  return ctx.post('/v1/auth/mfa/verificar', {
+    data: { mfaChallengeToken: body.mfaChallengeToken, code: totp(TOTP_SECRET) },
+    headers: { 'x-csrf-token': (await csrf()) ?? '' },
+  });
+}
+
+/**
  * Faz login pela UI em `/login`.
  *
  * Aceita:
@@ -49,7 +68,7 @@ function totp(secret: string): string {
  *  - um número de funcionário em bruto (ex.: `'00011'`) para qualquer persona da seed —
  *    usado pelo smoke test por persona. Password por omissão: `Teste1234!`.
  *
- * Trata automaticamente o passo de MFA (roles clínicas 00002-00006, 00011-00017) gerando
+ * Trata automaticamente o passo de MFA (obrigatório para todos os perfis) gerando
  * o TOTP a partir do segredo fixo de teste.
  */
 /**
@@ -167,14 +186,12 @@ async function csrfDaPagina(page: Page): Promise<string> {
  * Não faz logins adicionais, evitando a colisão de anti-replay do TOTP (todas as personas de
  * teste partilham o mesmo segredo). Devolve o id do doente já acessível e com sinais vitais.
  *
- * O id do doente é obtido por um contexto de API separado como direção (00001, sem MFA → sem
- * colisão de TOTP), que vê todos os doentes.
+ * O id do doente é obtido por um contexto de API separado como direção (00001), que vê todos os
+ * doentes. O anti-replay do TOTP é por utilizador, por isso o código da direção não colide.
  */
 export async function prepararDoenteClinico(page: Page): Promise<string> {
   const dir = await pwRequest.newContext({ baseURL: API });
-  await dir.post('/v1/auth/login', {
-    data: { numeroFuncionario: process.env['TEST_USER'] ?? '00001', password: process.env['TEST_PASSWORD'] ?? 'Teste1234!' },
-  });
+  await entrarApi(dir, process.env['TEST_USER'] ?? '00001');
   const lista = await (await dir.get('/v1/doentes?limit=50')).json();
   const doentes: Array<{ id: string; camaId?: string | null }> = lista.data ?? [];
   await dir.dispose();

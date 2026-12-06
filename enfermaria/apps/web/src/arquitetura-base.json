@@ -115,7 +115,6 @@
     "app/(dashboard)/(clinico)/doentes/[id]/components/notas-clinicas-panel.tsx": 1,
     "app/(dashboard)/(clinico)/doentes/[id]/components/plano-alta-panel.tsx": 1,
     "app/(dashboard)/(gestao)/horarios/page.tsx": 1,
-    "app/(dashboard)/perfil/page.tsx": 1,
     "components/administrar-medicacao.tsx": 1
   },
   "coresHex": {
