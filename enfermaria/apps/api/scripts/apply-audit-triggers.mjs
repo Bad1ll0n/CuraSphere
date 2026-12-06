@@ -7,6 +7,7 @@
 // em produção: sem superuser, com leitura/escrita nas tabelas de negócio e só INSERT/SELECT no
 // trilho de auditoria. Corre como o dono da BD (o DATABASE_URL deste script), não como a app.
 import { readFileSync } from 'fs';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'crypto';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import pg from 'pg';
@@ -56,6 +57,16 @@ async function main() {
   await pool.end();
 }
 
+/** Verificador SCRAM-SHA-256 no formato do Postgres (RFC 5802/7677): `SCRAM-SHA-256$i:sal$StoredKey:ServerKey`. */
+function verificadorScram(password, iteracoes = 4096) {
+  const sal = randomBytes(16);
+  const salgada = pbkdf2Sync(password, sal, iteracoes, 32, 'sha256');
+  const hmac = (chave, texto) => createHmac('sha256', chave).update(texto).digest();
+  const storedKey = createHash('sha256').update(hmac(salgada, 'Client Key')).digest();
+  const serverKey = hmac(salgada, 'Server Key');
+  return `SCRAM-SHA-256$${iteracoes}:${sal.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
+}
+
 /** Trilho de auditoria: a app só acrescenta e lê. */
 const TRILHO = ['audit_logs', 'audit_checkpoints', 'acessos_leitura'];
 
@@ -67,6 +78,9 @@ async function configurarPapelApp(pool, utilizador, password) {
   if (!utilizador || !password) throw new Error('DB_APP_USER e DB_APP_PASSWORD vêm juntos (falta um).');
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(utilizador)) throw new Error(`DB_APP_USER inválido: ${utilizador}`);
   if (password.length < 16) throw new Error('DB_APP_PASSWORD tem de ter pelo menos 16 caracteres.');
+  // ASCII imprimível: o verificador SCRAM calcula-se aqui, e o Postgres aplica SASLprep (que só
+  // mexe em caracteres fora do ASCII) — assim os dois lados chegam à mesma chave.
+  if (!/^[\x21-\x7e]+$/.test(password)) throw new Error('DB_APP_PASSWORD: só caracteres ASCII imprimíveis, sem espaços.');
   const c = await pool.connect();
   try {
     const dono = (await c.query('SELECT current_user AS u')).rows[0].u;
@@ -75,7 +89,9 @@ async function configurarPapelApp(pool, utilizador, password) {
     const existe = (await c.query('SELECT rolsuper FROM pg_roles WHERE rolname = $1', [utilizador])).rows[0];
     if (!existe) await c.query(`CREATE ROLE ${papel} LOGIN`);
     // Sempre: tira privilégios que alguém lhe tenha dado à mão e roda a password.
-    await c.query(`ALTER ROLE ${papel} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ${c.escapeLiteral(password)}`);
+    // Vai o verificador SCRAM, nunca a password: o Postgres regista o texto das instruções lentas
+    // (log_min_duration_statement) e das que falham — a password ia parar aos logs em claro.
+    await c.query(`ALTER ROLE ${papel} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ${c.escapeLiteral(verificadorScram(password))}`);
     await c.query(`REVOKE curasphere_retencao FROM ${papel}`);
     const bd = (await c.query('SELECT current_database() AS d')).rows[0].d;
     await c.query(`GRANT CONNECT ON DATABASE "${bd}" TO ${papel}`);

@@ -46,6 +46,12 @@ describe('integração: auditoria imutável (A3)', () => {
     expect(r.rows[0]).toEqual({ rolsuper: false, rolcreaterole: false, retencao: false });
   });
 
+  it('a password chega ao Postgres como verificador SCRAM calculado pelo script (e a app entra com ela)', async () => {
+    const r = await dono.query('SELECT rolpassword FROM pg_authid WHERE rolname = $1', [PAPEL]);
+    expect(r.rows[0].rolpassword).toMatch(/^SCRAM-SHA-256\$4096:/);
+    await expect(app.query('SELECT current_user AS u')).resolves.toMatchObject({ rows: [{ u: PAPEL }] });
+  });
+
   it('lê e escreve nas tabelas de negócio, e acrescenta ao trilho', async () => {
     await expect(app.query('SELECT count(*) FROM utilizadores')).resolves.toBeTruthy();
     await expect(app.query(
