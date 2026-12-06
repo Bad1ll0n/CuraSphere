@@ -69,17 +69,21 @@ describe('SsoService', () => {
   });
 
   describe('SEC-05 — o SSO não salta o 2.º fator', () => {
-    const conta = (mfaAtivo: boolean, ativo = true) => ({ id: 'u1', mfaAtivo, ativo });
-    it('MFA no fornecedor → sessão', async () => {
+    const conta = (mfaAtivo: boolean, ativo = true, role = 'enfermeiro') => ({ id: 'u1', mfaAtivo, ativo, role });
+    it('MFA no fornecedor → sessão, marcada como MFA externo (a renovação aceita-a)', async () => {
       expect(await svc.concluirLogin(conta(false), true, {})).toEqual({ tipo: 'sessao', accessToken: 't', refreshToken: 'r' });
+      expect(auth.emitirSessaoExterna).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }), { mfaExterno: true });
     });
     it('sem MFA no fornecedor e com MFA na conta → desafio TOTP, não sessão', async () => {
       expect(await svc.concluirLogin(conta(true), false, {})).toEqual({ tipo: 'mfa', mfaChallengeToken: 'desafio' });
       expect(auth.emitirSessaoExterna).not.toHaveBeenCalled();
     });
-    it('sem MFA em lado nenhum → recusado, salvo configuração explícita do fornecedor', async () => {
+    it('sem MFA em lado nenhum → recusado; permitirSemMfa já não vale para papéis com MFA obrigatório (A1)', async () => {
       await expect(svc.concluirLogin(conta(false), false, {})).rejects.toThrow(/SSO_SEM_MFA/);
-      expect((await svc.concluirLogin(conta(false), false, { permitirSemMfa: 'true' })).tipo).toBe('sessao');
+      await expect(svc.concluirLogin(conta(false, true, 'administrativo'), false, { permitirSemMfa: 'true' })).rejects.toThrow(/SSO_SEM_MFA/);
+      // Só um papel fora da lista (não existe nenhum hoje) aproveitaria a exceção — sem MFA externo.
+      expect((await svc.concluirLogin(conta(false, true, 'papel_legado'), false, { permitirSemMfa: 'true' })).tipo).toBe('sessao');
+      expect(auth.emitirSessaoExterna).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'u1' }), { mfaExterno: false });
     });
     it('conta inativa → recusada', async () => {
       await expect(svc.concluirLogin(conta(false, false), true, {})).rejects.toThrow(/inativo/);
@@ -95,7 +99,7 @@ describe('SsoService', () => {
 
   it('a sessão sai pelo mesmo mecanismo do login (revogável, recusa contas inactivas)', async () => {
     await svc.emitirTokens({ id: 'u1' });
-    expect(auth.emitirSessaoExterna).toHaveBeenCalledWith({ id: 'u1' });
+    expect(auth.emitirSessaoExterna).toHaveBeenCalledWith({ id: 'u1' }, { mfaExterno: false });
   });
 
   it('fornecedor inexistente → 400', async () => {
@@ -145,6 +149,16 @@ describe('SsoService', () => {
       prisma.utilizador.count.mockResolvedValue(3);
       await svc.actualizarProvider('p1', { nome: 'Novo nome', config: { ...OIDC, acrMfa: 'mfa' } });
       expect(prisma.ssoProvider.update).toHaveBeenCalled();
+    });
+
+    it('com contas ligadas não se apaga (ficavam sem forma de entrar) — desativa-se', async () => {
+      prisma.ssoProvider.delete = jest.fn();
+      prisma.utilizador.count.mockResolvedValue(2);
+      await expect(svc.eliminarProvider('p1')).rejects.toThrow(/desative-o/);
+      expect(prisma.ssoProvider.delete).not.toHaveBeenCalled();
+      prisma.utilizador.count.mockResolvedValue(0);
+      prisma.ssoProvider.delete = jest.fn(async () => ({ id: 'p1', config: { clientSecret: 'enc:x' } }));
+      expect(JSON.stringify(await svc.eliminarProvider('p1'))).not.toMatch(/enc:x/);
     });
 
     it('sem contas ligadas, o issuer pode mudar', async () => {

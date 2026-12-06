@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AuthService } from '../auth.service';
+import { AuthService, ROLES_MFA_OBRIGATORIO } from '../auth.service';
 import { hashPassword } from '../../common/seguranca/password';
 import * as crypto from 'crypto';
 import { cifrarSegredo, decifrarSegredo } from '../../prisma/encryption.middleware';
@@ -102,7 +102,12 @@ export class SsoService {
     return semSegredos(atualizado);
   }
 
+  /** Com contas ligadas não se apaga (ficavam sem forma de entrar): desativa-se (`ativo: false`). */
   async eliminarProvider(id: string) {
+    const ligadas = await this.prisma.utilizador.count({ where: { ssoProviderId: id } });
+    if (ligadas > 0) {
+      throw new ConflictException(`Há ${ligadas} conta(s) ligadas a este fornecedor: desative-o em vez de o apagar.`);
+    }
     return semSegredos(await this.prisma.ssoProvider.delete({ where: { id } }));
   }
 
@@ -169,20 +174,23 @@ export class SsoService {
    * SEC-05 — o SSO não salta o 2.º factor. Três casos:
    *  - o fornecedor afirma que houve MFA (OIDC `amr`/`acr`, SAML AuthnContext) → sessão;
    *  - a conta tem MFA ativo no CuraSphere → desafio TOTP (o mesmo do login por password);
-   *  - nem uma coisa nem outra → recusado, salvo se o fornecedor estiver configurado com
-   *    `permitirSemMfa: "true"` (decisão explícita de quem administra o SSO).
+   *  - nem uma coisa nem outra → recusado. `permitirSemMfa: "true"` no fornecedor só vale para
+   *    papéis fora de ROLES_MFA_OBRIGATORIO (hoje nenhum: o MFA é obrigatório para todos — A1).
+   * Com MFA no fornecedor, a sessão fica marcada (`mfaExterno`) para a renovação a aceitar.
    * Conta desativada ou bloqueada nunca recebe sessão (`emitirSessaoExterna` lê-o da BD).
    */
-  async concluirLogin(utilizador: { id: string; mfaAtivo: boolean; ativo: boolean }, mfaNoFornecedor: boolean, config: Record<string, unknown>):
+  async concluirLogin(utilizador: { id: string; mfaAtivo: boolean; ativo: boolean; role?: string }, mfaNoFornecedor: boolean, config: Record<string, unknown>):
     Promise<{ tipo: 'sessao'; accessToken: string; refreshToken: string } | { tipo: 'mfa'; mfaChallengeToken: string }> {
     if (!utilizador.ativo) throw new BadRequestException('Utilizador inativo');
     if (!mfaNoFornecedor && utilizador.mfaAtivo) {
       return { tipo: 'mfa', mfaChallengeToken: await this.authService.criarDesafioMfa(utilizador.id) };
     }
-    if (!mfaNoFornecedor && config['permitirSemMfa'] !== 'true' && config['permitirSemMfa'] !== true) {
+    const permitidoSemMfa = (config['permitirSemMfa'] === 'true' || config['permitirSemMfa'] === true)
+      && !ROLES_MFA_OBRIGATORIO.includes(utilizador.role ?? '');
+    if (!mfaNoFornecedor && !permitidoSemMfa) {
       throw new BadRequestException('SSO_SEM_MFA: o fornecedor de identidade não confirmou o 2.º fator e a conta não tem MFA ativo.');
     }
-    const { accessToken, refreshToken } = await this.emitirTokens(utilizador);
+    const { accessToken, refreshToken } = await this.emitirTokens(utilizador, mfaNoFornecedor);
     return { tipo: 'sessao', accessToken, refreshToken };
   }
 
@@ -191,8 +199,8 @@ export class SsoService {
    * refresh token opaco persistido em BD, revogável) — evita duplicar lógica de
    * emissão de tokens e contornar a infraestrutura de revogação de sessões.
    */
-  emitirTokens(utilizador: { id: string }) {
-    return this.authService.emitirSessaoExterna(utilizador);
+  emitirTokens(utilizador: { id: string }, mfaExterno = false) {
+    return this.authService.emitirSessaoExterna(utilizador, { mfaExterno });
   }
 
   /**
