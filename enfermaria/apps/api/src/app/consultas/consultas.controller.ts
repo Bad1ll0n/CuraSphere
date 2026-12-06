@@ -8,8 +8,7 @@ import { CriarAgendaDto } from './dto/criar-agenda.dto';
 import { AtualizarAgendaDto } from './dto/atualizar-agenda.dto';
 import { AgendarConsultaDto } from './dto/agendar-consulta.dto';
 import { RealizarConsultaDto } from './dto/realizar-consulta.dto';
-import { AdicionarAtoDto } from './dto/adicionar-ato.dto';
-import { AtualizarEstadoConsultaDto } from './dto/atualizar-estado-consulta.dto';
+import { AdicionarAtoDto } from './dto/adicionar-ato.dto';import { AtualizarEstadoConsultaDto } from './dto/atualizar-estado-consulta.dto';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
