@@ -2494,6 +2494,9 @@ model RefreshToken {
   utilizador   Utilizador @relation(fields: [utilizadorId], references: [id], onDelete: Cascade)
   expiresAt    DateTime
   revogado     Boolean    @default(false)
+  // A2/A1: o 2.º fator desta sessão foi confirmado pelo fornecedor de identidade (SSO), não por
+  // TOTP local. Passa de token para token na renovação.
+  mfaExterno   Boolean    @default(false)
   criadoEm     DateTime   @default(now())
 
   @@index([utilizadorId])

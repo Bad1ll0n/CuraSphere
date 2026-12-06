@@ -739,6 +739,18 @@ describe('AuthService', () => {
       expect(mockPrisma.refreshToken.create).not.toHaveBeenCalled();
     });
 
+    it('A2: sessão SSO com MFA confirmado pelo fornecedor renova-se — e o novo token continua marcado', async () => {
+      mockPrisma.refreshToken.findUnique.mockResolvedValue({
+        token: 'tok', revogado: false, expiresAt: new Date(Date.now() + 86400000), utilizadorId: '1', mfaExterno: true,
+      });
+      mockPrisma.utilizador.findUnique.mockResolvedValue({
+        id: '1', ativo: true, mfaAtivo: false, role: 'enfermeiro',
+        nome: 'Ana', numeroFuncionario: 'sso:x', servico: 'internamento', versaoSessao: 0,
+      });
+      await expect(service.refresh('tok')).resolves.toHaveProperty('accessToken');
+      expect(mockPrisma.refreshToken.create).toHaveBeenCalledWith({ data: expect.objectContaining({ mfaExterno: true }) });
+    });
+
     it('lança UnauthorizedException para token expirado', async () => {
       mockPrisma.refreshToken.findUnique.mockResolvedValue({
         token: 'tok', revogado: false, expiresAt: new Date(Date.now() - 1000), utilizadorId: '1',
@@ -851,10 +863,16 @@ describe('AuthService', () => {
       mockPrisma.utilizador.findUnique.mockResolvedValueOnce({ ...base, ativo: true, bloqueadoAte: new Date(Date.now() + 60_000) });
       await expect(service.emitirSessaoExterna({ id: 'u1' })).rejects.toThrow(/bloqueada/);
     });
-    it('conta ativa → sessão', async () => {
+    it('conta ativa → sessão; por omissão o refresh token não fica marcado com MFA externo', async () => {
       mockPrisma.utilizador.findUnique.mockResolvedValueOnce({ ...base, ativo: true, bloqueadoAte: null });
       const r = await service.emitirSessaoExterna({ id: 'u1' });
       expect(r.accessToken).toBeTruthy();
+      expect(mockPrisma.refreshToken.create.mock.calls[0][0].data.mfaExterno).toBeUndefined();
+    });
+    it('A2: com mfaExterno o refresh token fica marcado', async () => {
+      mockPrisma.utilizador.findUnique.mockResolvedValueOnce({ ...base, ativo: true, bloqueadoAte: null });
+      await service.emitirSessaoExterna({ id: 'u1' }, { mfaExterno: true });
+      expect(mockPrisma.refreshToken.create.mock.calls[0][0].data.mfaExterno).toBe(true);
     });
   });
 });
