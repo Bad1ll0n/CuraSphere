@@ -4,6 +4,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { DashboardService } from './dashboard.service';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
+import { ROLES_CHEFIAS } from '@org/shared';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('dashboard')
@@ -39,8 +40,9 @@ export class DashboardController {
     return this.service.workloadTurno(req.user.sub);
   }
 
+  // Só qualidade, direção e chefias (como a rota /dashboard-qualidade da web).
   @Get('qualidade')
-  @Roles('qualidade', 'direcao', 'medico', 'enfermeiro')
+  @Roles('qualidade', 'direcao', ...ROLES_CHEFIAS)
   dashboardQualidade() {
     return this.service.dashboardQualidade();
   }
