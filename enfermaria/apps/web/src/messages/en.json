@@ -658,6 +658,24 @@
     "offlineBody": "SOS alerts, emergency SLA and ambulance pre-notification are not reaching this screen. Confirm alerts through another channel.",
     "retry": "Try connecting again"
   },
+  "ligacao": {
+    "bannerTitle": "No connection to the server since {hora}.",
+    "bannerBody": "The data on screen is from that time and anything you record now is not saved. Follow the downtime procedure (paper records) until the connection is back.",
+    "retry": "Check now",
+    "checking": "Checking…",
+    "screenTitle": "Server unavailable",
+    "screenBody": "CuraSphere could not reach its server. This is not a problem with your session — you do not need to sign in again.",
+    "screenWhat": "While this lasts:",
+    "screenStep1": "Follow the ward's downtime procedure and record on paper.",
+    "screenStep2": "Check medication and allergies on the shift's downtime sheet.",
+    "screenStep3": "Notify IT / the on-call team.",
+    "screenAuto": "This page comes back on its own as soon as the server responds.",
+    "live": "Live",
+    "offline": "Offline",
+    "allergiesLoadError": "⚠️ Could not load allergies — confirm them before prescribing or administering.",
+    "contactsLoadError": "Could not load contacts.",
+    "tryAgain": "Try again"
+  },
   "mar": {
     "title": "MAR — Medication Administration Record",
     "currentShift": "Current shift: {turno}",

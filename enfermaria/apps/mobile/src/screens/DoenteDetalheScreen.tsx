@@ -61,6 +61,8 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
   const [pedidoMotivo, setPedidoMotivo] = useState<null | { tipo: 'descontinuar' | 'primeiraDose'; id: string; corpo?: object }>(null);
   const [loading, setLoading] = useState(true);
   const [alergias, setAlergias] = useState<any[]>([]);
+  // Falha ao carregar ≠ sem alergias: mantém-se o que havia e diz-se que não foi possível carregar.
+  const [erroAlergias, setErroAlergias] = useState(false);
   const [contactos, setContactos] = useState<any[]>([]);
   const [alertas, setAlertas] = useState<any[]>([]);
   const [escalas, setEscalas] = useState<{ braden: any; morse: any }>({ braden: null, morse: null });
@@ -115,7 +117,7 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
   };
 
   const carregarAlergias = async () => {
-    try { const r = await api.get(`/alergias/${doenteId}`); setAlergias(r.data); } catch { setAlergias([]); }
+    try { const r = await api.get(`/alergias/${doenteId}`); setAlergias(r.data); setErroAlergias(false); } catch { setErroAlergias(true); }
   };
 
   const carregarContactos = async () => {
@@ -324,6 +326,11 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
         <Text style={s.headerSub}>Cama {doente.cama?.quarto}/{doente.cama?.numero} · Proc. {doente.numeroProcesso}</Text>
       </View>
 
+      {erroAlergias && (
+        <View style={s.bannerAlergia} accessibilityRole="alert">
+          <Text style={s.bannerAlergiaTexto}>⚠ Não foi possível carregar as alergias — confirme-as antes de administrar.</Text>
+        </View>
+      )}
       {alergias.length > 0 && (
         <View style={s.bannerAlergia}>
           <Text style={s.bannerAlergiaTexto}>⚠ ALERGIA: {alergias.map((a: any) => `${a.alergenio} (${a.severidade})`).join(', ')}</Text>
@@ -347,7 +354,7 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
       <ScrollView style={s.conteudo} refreshControl={<RefreshControl refreshing={false} onRefresh={carregar} />}>
         {abaAtiva === 'info' && (
           <TabInfo
-            doente={doente} alergias={alergias} contactos={contactos}
+            doente={doente} alergias={alergias} erroAlergias={erroAlergias} contactos={contactos}
             podeEditarDoente={podeEditarDoente} podeRegistarVitais={podeRegistarVitais} podeDarAlta={podeDarAlta}
             onEditarDoente={() => setModalEditarDoente(true)}
             onAdicionarAlergia={() => setModalAlergia(true)}

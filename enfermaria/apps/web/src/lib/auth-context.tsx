@@ -1,10 +1,11 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Utilizador } from '@org/shared';
 import api from './api';
+import { useLigacaoServidor } from './estado-ligacao';
 import { definirUtilizadorRascunhos, limparRascunhos } from './rascunhos';
 import { destinoInicial } from '@/app/(dashboard)/nav-data';
 import {
@@ -24,6 +25,11 @@ interface LoginResult {
 interface AuthContextType {
   utilizador: Utilizador | null;
   loading: boolean;
+  /**
+   * Não foi possível confirmar a sessão porque o servidor não responde (rede, 5xx) — não é o
+   * mesmo que não ter sessão: não se manda para o login, mostra-se o aviso de servidor em baixo.
+   */
+  semServidor: boolean;
   login: (numeroFuncionario: string, password: string) => Promise<LoginResult>;
   loginMfa: (mfaChallengeToken: string, code: string) => Promise<void>;
   loginPasskey: (numeroFuncionario?: string) => Promise<void>;
@@ -38,16 +44,35 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [utilizador, setUtilizador] = useState<Utilizador | null>(null);
   const [loading, setLoading] = useState(true);
+  const [semServidor, setSemServidor] = useState(false);
   const [passwordAviso, setPasswordAviso] = useState<{ ativo: boolean; diasRestantes: number | null }>({ ativo: false, diasRestantes: null });
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  useEffect(() => {
+  const confirmarSessao = useCallback(() => {
     api.get('/auth/me')
-      .then(({ data }) => setUtilizador(data))
-      .catch(() => setUtilizador(null))
+      .then(({ data }) => { setUtilizador(data); setSemServidor(false); })
+      .catch((e) => {
+        const status = e?.response?.status;
+        // Só 401/403 querem dizer "sem sessão". Rede ou 5xx: o servidor está em baixo — antes
+        // ia-se para o /login, que devolvia ao dashboard, e ficava "A carregar..." para sempre.
+        const servidor = status === undefined || status >= 500;
+        setSemServidor(servidor);
+        setUtilizador(null);
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { confirmarSessao(); }, [confirmarSessao]);
+
+  // Servidor de volta: confirma-se de novo a sessão, sem o utilizador ter de recarregar.
+  const ligacao = useLigacaoServidor();
+  useEffect(() => {
+    if (!semServidor) return;
+    if (!ligacao.emBaixo) { confirmarSessao(); return; }
+    const t = setInterval(confirmarSessao, 15_000);
+    return () => clearInterval(t);
+  }, [semServidor, ligacao.emBaixo, confirmarSessao]);
 
   useEffect(() => {
     if (!utilizador) return;
@@ -116,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ utilizador, loading, login, loginMfa, loginPasskey, registerPasskey, logout, passwordAviso }}>
+    <AuthContext.Provider value={{ utilizador, loading, semServidor, login, loginMfa, loginPasskey, registerPasskey, logout, passwordAviso }}>
       {children}
     </AuthContext.Provider>
   );

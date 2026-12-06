@@ -658,6 +658,24 @@
     "offlineBody": "Os alertas SOS, o SLA de urgência e a pré-notificação de ambulância não estão a chegar a este ecrã. Confirme os alertas por outra via.",
     "retry": "Tentar ligar de novo"
   },
+  "ligacao": {
+    "bannerTitle": "Sem ligação ao servidor desde as {hora}.",
+    "bannerBody": "Os dados no ecrã são dessa hora e o que registar agora não fica gravado. Siga o procedimento de contingência (registo em papel) até a ligação voltar.",
+    "retry": "Verificar agora",
+    "checking": "A verificar…",
+    "screenTitle": "Servidor indisponível",
+    "screenBody": "Não foi possível ligar ao servidor do CuraSphere. Não é um problema da sua sessão — não precisa de voltar a entrar.",
+    "screenWhat": "Enquanto isto durar:",
+    "screenStep1": "Siga o procedimento de contingência do serviço e registe em papel.",
+    "screenStep2": "Consulte a medicação e as alergias na folha de contingência do turno.",
+    "screenStep3": "Avise a equipa de TI / serviço de piquete.",
+    "screenAuto": "Esta página volta sozinha assim que o servidor responder.",
+    "live": "Em directo",
+    "offline": "Sem ligação",
+    "allergiesLoadError": "⚠️ Não foi possível carregar as alergias — confirme-as antes de prescrever ou administrar.",
+    "contactsLoadError": "Não foi possível carregar os contactos.",
+    "tryAgain": "Tentar novamente"
+  },
   "mar": {
     "title": "MAR — Registo de Administração",
     "currentShift": "Turno atual: {turno}",

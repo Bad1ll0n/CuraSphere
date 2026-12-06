@@ -11,6 +11,7 @@ import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import type { Tarefa as SharedTarefa } from '@org/shared';
 import { SeletorDoente } from '@/components/seletor-doente';
 import { Button } from '@/components/ui';
+import { IndicadorDirecto } from '@/components/servidor-indisponivel';
 
 interface TarefaDoente { id: string; nome: string; estado: string; cama: { numero: string; quarto: string } }
 interface Tarefa extends SharedTarefa {
@@ -214,12 +215,7 @@ export function TarefasCliente() {
                 {totalUrgentes} urgente{totalUrgentes > 1 ? 's' : ''}
               </span>
             )}
-            {sseConectado && (
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Em directo
-              </span>
-            )}
+            <IndicadorDirecto conectado={sseConectado} />
           </div>
           <p className="text-slate-500 text-sm">Tarefas pendentes dos seus doentes neste turno</p>
         </div>

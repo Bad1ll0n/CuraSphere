@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { registarFalha, registarSucesso } from './estado-ligacao';
 
 const API_BASE = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'}/v1`;
 
@@ -45,8 +46,10 @@ function onRefreshed() {
 }
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => { registarSucesso(); return res; },
   async (err) => {
+    // Servidor em baixo? (sem rede, 5xx) — a barra de aviso global decide com o /health.
+    if (!axios.isCancel(err)) registarFalha(err);
     const original = err.config;
     if (
       err.response?.status !== 401 ||

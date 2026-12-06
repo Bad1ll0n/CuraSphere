@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
 import { ConfirmModal } from '@/components/confirm-modal';
@@ -88,6 +89,12 @@ function ModalFooter({ onCancel, onConfirm, loading, disabled, labelConfirm }: {
 }
 
 export function AlergiasContactosPanel({ doenteId, utilizador }: Props) {
+  const tL = useTranslations('ligacao');
+  // Falha ao carregar ≠ "sem alergias": antes, um erro esvaziava a lista e mostrava "Alergias não
+  // avaliadas" com o botão "Sem alergias conhecidas" — uma falha de rede convidava a registar um
+  // dado clínico errado. Agora fica o que já estava no ecrã e diz-se que não foi possível carregar.
+  const [erroAlergias, setErroAlergias] = useState(false);
+  const [erroContactos, setErroContactos] = useState(false);
   const toast = useToast();
 
   // Alergias state
@@ -120,8 +127,9 @@ export function AlergiasContactosPanel({ doenteId, utilizador }: Props) {
   } | null>(null);
 
   const carregarAlergias = useCallback(() => {
-    api.get(`/alergias/${doenteId}`).then(r => setAlergias(r.data)).catch(() => setAlergias([]));
-    api.get(`/alergias/${doenteId}/avaliacao`).then(r => setAvaliacao(r.data)).catch(() => setAvaliacao(null));
+    setErroAlergias(false);
+    api.get(`/alergias/${doenteId}`).then(r => setAlergias(r.data)).catch(() => setErroAlergias(true));
+    api.get(`/alergias/${doenteId}/avaliacao`).then(r => setAvaliacao(r.data)).catch(() => setErroAlergias(true));
   }, [doenteId]);
 
   const podeRegistarAlergias = utilizador?.role === 'medico' || utilizador?.role === 'enfermeiro';
@@ -137,7 +145,8 @@ export function AlergiasContactosPanel({ doenteId, utilizador }: Props) {
   };
 
   const carregarContactos = useCallback(() => {
-    api.get(`/contactos/${doenteId}`).then(r => setContactos(r.data)).catch(() => setContactos([]));
+    setErroContactos(false);
+    api.get(`/contactos/${doenteId}`).then(r => setContactos(r.data)).catch(() => setErroContactos(true));
   }, [doenteId]);
 
   useEffect(() => {
@@ -232,8 +241,18 @@ export function AlergiasContactosPanel({ doenteId, utilizador }: Props) {
             <span className="text-sm font-semibold text-slate-700">Alergias</span>
             <BtnAdd label="Registar alergia" onClick={() => { setAlergenio(''); setAlergiaNotas(''); setModalAlergia(true); }} />
           </div>
+          {erroAlergias && (
+            <div role="alert" className="rounded-lg border border-slate-300 bg-slate-50 text-center" style={{ padding: '12px', marginBottom: alergias.length ? '8px' : 0 }}>
+              <p className="text-sm font-semibold text-slate-800">{tL('allergiesLoadError')}</p>
+              <button onClick={carregarAlergias}
+                className="text-xs font-semibold bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
+                style={{ padding: '6px 12px', marginTop: '8px' }}>
+                {tL('tryAgain')}
+              </button>
+            </div>
+          )}
           {alergias.length === 0 ? (
-            avaliacao?.estado === 'sem_alergias_conhecidas' ? (
+            erroAlergias ? null : avaliacao?.estado === 'sem_alergias_conhecidas' ? (
               <p className="text-sm text-green-700 bg-green-50 rounded-lg text-center" style={{ padding: '12px' }}>
                 Sem alergias conhecidas
                 {avaliacao.em && <span className="block text-xs text-green-600">avaliado em {new Date(avaliacao.em).toLocaleDateString('pt-PT')}</span>}
@@ -285,8 +304,13 @@ export function AlergiasContactosPanel({ doenteId, utilizador }: Props) {
             <span className="text-sm font-semibold text-slate-700">Contactos de Emergência</span>
             <BtnAdd label="Adicionar contacto de emergência" onClick={() => { setCtNome(''); setCtTel(''); setCtRelacao('cônjuge'); setCtPrincipal(false); setModalContacto(true); }} />
           </div>
+          {erroContactos && (
+            <p role="alert" className="text-sm text-slate-700 bg-slate-50 border border-slate-300 rounded-lg text-center" style={{ padding: '10px', marginBottom: contactos.length ? '8px' : 0 }}>
+              {tL('contactsLoadError')}
+            </p>
+          )}
           {contactos.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center" style={{ padding: '16px 0' }}>Sem contactos registados</p>
+            erroContactos ? null : <p className="text-sm text-slate-500 text-center" style={{ padding: '16px 0' }}>Sem contactos registados</p>
           ) : (
             <div className="flex flex-col gap-2">
               {contactos.map((c: any) => (
