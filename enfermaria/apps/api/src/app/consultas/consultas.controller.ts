@@ -8,7 +8,8 @@ import { CriarAgendaDto } from './dto/criar-agenda.dto';
 import { AtualizarAgendaDto } from './dto/atualizar-agenda.dto';
 import { AgendarConsultaDto } from './dto/agendar-consulta.dto';
 import { RealizarConsultaDto } from './dto/realizar-consulta.dto';
-import { AdicionarAtoDto } from './dto/adicionar-ato.dto';
+import { AdicionarAtoDto } from './dto/adicionar-ato.dto';
+import { AtualizarEstadoConsultaDto } from './dto/atualizar-estado-consulta.dto';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -65,7 +66,10 @@ export class ConsultasController {
     return this.service.agendar(dto);
   }
 
+  // A4: a lista sem `doenteId` devolve nome, data de nascimento e processo de todos os doentes
+  // marcados — estava aberta a qualquer papel (ti, operacional…). Só quem marca e quem consulta.
   @Get()
+  @Roles('medico', 'administrativo')
   async listar(
     @Query('medicoId') medicoId?: string,
     @Query('especialidade') especialidade?: string,
@@ -80,6 +84,7 @@ export class ConsultasController {
   }
 
   @Get('medico/:medicoId')
+  @Roles('medico', 'administrativo')
   agendaMedico(@Param('medicoId') medicoId: string) {
     return this.service.agendaMedico(medicoId);
   }
@@ -98,11 +103,12 @@ export class ConsultasController {
 
   @Patch(':id/estado')
   @Roles('medico', 'administrativo')
-  atualizarEstado(@Param('id') id: string, @Body('estado') estado: string) {
-    return this.service.atualizarEstado(id, estado);
+  atualizarEstado(@Param('id') id: string, @Body() dto: AtualizarEstadoConsultaDto, @Request() req: PedidoAutenticado) {
+    return this.service.atualizarEstado(id, dto.estado, { id: req.user.sub, role: req.user.role });
   }
 
   @Get(':id/atos')
+  @Roles('medico', 'enfermeiro', 'tecnico_saude', 'administrativo')
   listarAtos(@Param('id') id: string) {
     return this.service.listarAtos(id);
   }

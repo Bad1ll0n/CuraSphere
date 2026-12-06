@@ -11,6 +11,8 @@ const mockTx = {
     findFirst: jest.fn(),
     findUnique: jest.fn().mockResolvedValue(null), // null = código único disponível
     create: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   },
   episodioFaturacao: {
     findUnique: jest.fn().mockResolvedValue(null),
@@ -309,6 +311,53 @@ describe('ConsultasService', () => {
       // Deve haver pelo menos um slot marcado como ocupado
       const temOcupado = slots.some((s: any) => !s.disponivel);
       expect(temOcupado).toBe(true);
+    });
+  });
+
+  describe('realizar() — A5: só o médico da consulta, e só uma vez', () => {
+    it('outro médico → 403, sem tocar na consulta', async () => {
+      mockTx.consulta.findUnique.mockResolvedValueOnce({ medicoId: 'medico-1', estado: 'agendada' });
+      await expect(service.realizar('consulta-1', { notas: 'x' }, 'medico-2')).rejects.toThrow(ForbiddenException);
+      expect(mockTx.consulta.updateMany).not.toHaveBeenCalled();
+      expect(mockTx.consulta.update).not.toHaveBeenCalled();
+    });
+
+    it('consulta já realizada → 409: as notas e o diagnóstico não se reescrevem', async () => {
+      mockTx.consulta.findUnique.mockResolvedValueOnce({ medicoId: 'medico-1', estado: 'realizada' });
+      await expect(service.realizar('consulta-1', { notas: 'outra' }, 'medico-1')).rejects.toThrow(ConflictException);
+      expect(mockTx.consulta.update).not.toHaveBeenCalled();
+    });
+
+    it('dois pedidos ao mesmo tempo: o segundo perde na passagem condicional a realizada', async () => {
+      mockTx.consulta.findUnique.mockResolvedValueOnce({ medicoId: 'medico-1', estado: 'agendada' });
+      mockTx.consulta.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(service.realizar('consulta-1', {}, 'medico-1')).rejects.toThrow(ConflictException);
+      expect(mockTx.consulta.updateMany).toHaveBeenCalledWith({ where: { id: 'consulta-1', estado: 'agendada' }, data: { estado: 'realizada' } });
+      expect(mockTx.consulta.update).not.toHaveBeenCalled();
+    });
+
+    it('o médico da consulta, agendada → realiza', async () => {
+      mockTx.consulta.findUnique.mockResolvedValueOnce({ medicoId: 'medico-1', estado: 'agendada' });
+      mockTx.consulta.updateMany.mockResolvedValueOnce({ count: 1 });
+      mockTx.consulta.update.mockResolvedValueOnce({ ...consultaBase, estado: 'realizada', doenteId: null });
+      const r = await service.realizar('consulta-1', { notas: 'ok' }, 'medico-1');
+      expect(r.estado).toBe('realizada');
+    });
+  });
+
+  describe('atualizarEstado() — A5', () => {
+    it('uma consulta realizada não muda de estado', async () => {
+      mockPrisma.consulta.findUnique.mockResolvedValueOnce({ ...consultaBase, estado: 'realizada' });
+      await expect(service.atualizarEstado('consulta-1', 'agendada', { id: 'adm-1', role: 'administrativo' })).rejects.toThrow(ConflictException);
+      expect(mockPrisma.consulta.update).not.toHaveBeenCalled();
+    });
+
+    it('um médico só muda o estado das suas consultas; o administrativo muda qualquer uma', async () => {
+      mockPrisma.consulta.findUnique.mockResolvedValue(consultaBase);
+      await expect(service.atualizarEstado('consulta-1', 'faltou', { id: 'medico-2', role: 'medico' })).rejects.toThrow(ForbiddenException);
+      mockPrisma.consulta.update.mockResolvedValue({ ...consultaBase, estado: 'faltou' });
+      await expect(service.atualizarEstado('consulta-1', 'faltou', { id: 'adm-1', role: 'administrativo' })).resolves.toMatchObject({ estado: 'faltou' });
+      await expect(service.atualizarEstado('consulta-1', 'faltou', { id: 'medico-1', role: 'medico' })).resolves.toMatchObject({ estado: 'faltou' });
     });
   });
 

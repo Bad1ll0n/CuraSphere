@@ -181,6 +181,15 @@ export class ConsultasService {
 
   async realizar(id: string, dto: { notas?: string; diagnostico?: string; proximaConsulta?: string }, userId: string) {
     return this.prisma.$transaction(async (tx) => {
+      // A5: qualquer médico reescrevia as notas e o diagnóstico de qualquer consulta, mesmo já
+      // realizada. Só o médico da consulta, e só uma vez (a passagem a realizada é condicional ao
+      // estado, para que dois pedidos ao mesmo tempo não passem os dois).
+      const atual = await tx.consulta.findUnique({ where: { id }, select: { medicoId: true, estado: true } });
+      if (!atual) throw new NotFoundException(`Consulta (ID ${id}) não encontrada`);
+      if (atual.medicoId !== userId) throw new ForbiddenException('Só o médico da consulta a pode dar como realizada');
+      if (atual.estado !== 'agendada') throw new ConflictException(`A consulta já está ${atual.estado}: não pode ser realizada de novo`);
+      const { count } = await tx.consulta.updateMany({ where: { id, estado: 'agendada' }, data: { estado: 'realizada' } });
+      if (count !== 1) throw new ConflictException('A consulta foi alterada entretanto');
       const consulta = await tx.consulta.update({
         where: { id },
         data: {
@@ -269,9 +278,12 @@ export class ConsultasService {
     });
   }
 
-  async atualizarEstado(id: string, estado: string) {
-    await this.buscar(id);
-    return this.prisma.consulta.update({ where: { id }, data: { estado: estado as any } });
+  async atualizarEstado(id: string, estado: 'agendada' | 'faltou' | 'cancelada', por: { id: string; role: string }) {
+    const c = await this.buscar(id);
+    // A5: uma consulta realizada é registo clínico — não volta a agendada nem passa a falta.
+    if (c.estado === 'realizada') throw new ConflictException('Uma consulta realizada não muda de estado');
+    if (por.role === 'medico' && c.medicoId !== por.id) throw new ForbiddenException('Só o médico da consulta lhe muda o estado');
+    return this.prisma.consulta.update({ where: { id }, data: { estado } });
   }
 
   async checkin(id: string) {
