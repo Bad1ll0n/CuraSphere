@@ -46,21 +46,19 @@ async function cookie(ctx: APIRequestContext, name: string): Promise<string | un
 }
 
 interface Session { ctx: APIRequestContext; loginBody: any; }
-async function login(numeroFuncionario: string, clinico: boolean): Promise<Session> {
+async function login(numeroFuncionario: string): Promise<Session> {
   const ctx = await pwRequest.newContext({ baseURL: API });
   const res = await ctx.post('/v1/auth/login', { data: { numeroFuncionario, password: PASS } });
   expect(res.ok(), `login ${numeroFuncionario} status ${res.status()} (rate-limit 5/10min? reinicie a API)`).toBeTruthy();
   const loginBody = await res.json();
-  if (clinico) {
-    expect(loginBody.mfaPendente, `role clínica ${numeroFuncionario} deve exigir MFA`).toBeTruthy();
-    const csrf = await cookie(ctx, 'csrf-token');
-    await reservarJanelaTotp(numeroFuncionario, (ms) => new Promise((ok) => setTimeout(ok, ms)));
-    const v = await ctx.post('/v1/auth/mfa/verificar', {
-      data: { mfaChallengeToken: loginBody.mfaChallengeToken, code: totp(TOTP_SECRET) },
-      headers: csrf ? { 'x-csrf-token': csrf } : {},
-    });
-    expect(v.ok(), `mfa/verificar ${numeroFuncionario} status ${v.status()}`).toBeTruthy();
-  }
+  expect(loginBody.mfaPendente, `${numeroFuncionario} deve exigir MFA (obrigatório para todos os perfis)`).toBeTruthy();
+  const csrf = await cookie(ctx, 'csrf-token');
+  await reservarJanelaTotp(numeroFuncionario, (ms) => new Promise((ok) => setTimeout(ok, ms)));
+  const v = await ctx.post('/v1/auth/mfa/verificar', {
+    data: { mfaChallengeToken: loginBody.mfaChallengeToken, code: totp(TOTP_SECRET) },
+    headers: csrf ? { 'x-csrf-token': csrf } : {},
+  });
+  expect(v.ok(), `mfa/verificar ${numeroFuncionario} status ${v.status()}`).toBeTruthy();
   return { ctx, loginBody };
 }
 
@@ -70,10 +68,10 @@ test.describe.configure({ mode: 'serial' });
 test.describe('Regressão de persona — invariantes sistémicos', () => {
   test.beforeAll(async () => {
     // 4 logins (dentro do limite de 5/10min). Reutilizados por todos os testes.
-    direcao = await login('00001', false);      // oversight, sem MFA
-    medico = await login('00002', true);         // clínico, com MFA
-    enfermeiro = await login('00003', true);     // clínico simples
-    chefe = await login('00015', true);          // sub-papel chefe_enfermeiros
+    direcao = await login('00001');      // oversight
+    medico = await login('00002');         // clínico, com MFA
+    enfermeiro = await login('00003');     // clínico simples
+    chefe = await login('00015');          // sub-papel chefe_enfermeiros
   });
   test.afterAll(async () => {
     await Promise.all([direcao?.ctx.dispose(), medico?.ctx.dispose(), enfermeiro?.ctx.dispose(), chefe?.ctx.dispose()]);
@@ -86,9 +84,11 @@ test.describe('Regressão de persona — invariantes sistémicos', () => {
     await anon.dispose();
   });
 
-  test('login direção (00001) não exige MFA e devolve o utilizador', async () => {
-    expect(direcao.loginBody.mfaPendente).toBeFalsy();
-    expect(direcao.loginBody.utilizador?.numeroFuncionario).toBe('00001');
+  test('login direção (00001) também exige MFA (obrigatório para todos os perfis)', async () => {
+    expect(direcao.loginBody.mfaPendente).toBeTruthy();
+    const me = await direcao.ctx.get('/v1/auth/me');
+    expect(me.status()).toBe(200);
+    expect((await me.json()).numeroFuncionario).toBe('00001');
   });
 
   test('login role clínica (00002) exige MFA estruturado; req.user.sub resolve o próprio user', async () => {

@@ -15,13 +15,18 @@ import {
 import { generateSecret, generateURI, verify } from 'otplib';
 import { toDataURL } from 'qrcode';
 import { invalidarCacheSessao } from './sessao-cache';
+import { ROLES } from '../common/infra/enums';
 
 // Hash bcrypt fixo (cost 12) usado para equalizar o tempo de resposta
 // quando o utilizador não existe. Evita user-enumeration timing attack.
 const DUMMY_BCRYPT_HASH = '$2a$12$CwTycUXWue0Thq9StjUM0uJ8L1z/Bm5wQq6zP2N5p8m7rUcD3xK2C';
 
-/** Papéis que não podem ter sessão sem 2.º factor (login, refresh e desactivação do MFA). */
-export const ROLES_CLINICOS_MFA = ['medico', 'enfermeiro', 'farmaceutico', 'tecnico_saude', 'auxiliar'];
+/**
+ * Papéis que não podem ter sessão sem 2.º fator (login, refresh e desativação do MFA).
+ * Todos: as contas administrativas (TI, direção, qualidade) têm mais poder que as clínicas
+ * — gerem utilizadores, permissões e auditoria — e a receção vê dados de doentes.
+ */
+export const ROLES_MFA_OBRIGATORIO: readonly string[] = Object.values(ROLES);
 
 // QA-19: tentativas de código por desafio MFA, e falhas por conta numa janela.
 export const MAX_TENTATIVAS_DESAFIO_MFA = 5;
@@ -189,7 +194,7 @@ export class AuthService {
       return { mfaPendente: true as const, mfaChallengeToken: await this.criarDesafioMfa(utilizador.id) };
     }
 
-    if (ROLES_CLINICOS_MFA.includes(utilizador.role) && !utilizador.mfaAtivo) {
+    if (ROLES_MFA_OBRIGATORIO.includes(utilizador.role) && !utilizador.mfaAtivo) {
       // SEC-03: só aceite em GET /auth/mfa/setup e POST /auth/mfa/ativar
       // (ver `@TiposToken('pessoal', 'mfa_setup')` no AuthController).
       const mfaSetupToken = this.jwtService.sign(
@@ -390,7 +395,7 @@ export class AuthService {
     if (!utilizador?.mfaAtivo || !utilizador?.mfaSecret) {
       throw new BadRequestException('MFA não está ativo');
     }
-    if (ROLES_CLINICOS_MFA.includes(utilizador.role)) {
+    if (ROLES_MFA_OBRIGATORIO.includes(utilizador.role)) {
       throw new ForbiddenException('O MFA é obrigatório para o seu perfil e não pode ser desativado.');
     }
     const segredoMfa = decifrarSegredo(utilizador.mfaSecret);
@@ -428,8 +433,8 @@ export class AuthService {
 
     const utilizador = await this.prisma.utilizador.findUnique({ where: { id: registro.utilizadorId } });
     if (!utilizador || !utilizador.ativo) throw new UnauthorizedException('Utilizador inativo');
-    // SEC-03: a renovação não pode manter viva uma sessão clínica sem 2.º factor.
-    if (ROLES_CLINICOS_MFA.includes(utilizador.role) && !utilizador.mfaAtivo) {
+    // SEC-03: a renovação não pode manter viva uma sessão sem 2.º fator.
+    if (ROLES_MFA_OBRIGATORIO.includes(utilizador.role) && !utilizador.mfaAtivo) {
       await this.prisma.refreshToken.update({ where: { token: hashRefreshToken(token) }, data: { revogado: true } });
       throw new UnauthorizedException('MFA obrigatório. Faça login novamente.');
     }

@@ -15,7 +15,11 @@ describe('integração: sessão do cliente nativo (mobile)', () => {
     fetch(ctx.url + caminho, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cliente': 'mobile', ...extra }, body: JSON.stringify(corpo) });
 
   it('login → Bearer → refresh pelo corpo (roda o token) → logout', async () => {
-    const r = await post('/auth/login', { numeroFuncionario: '00008', password: PASSWORD });
+    // O MFA é obrigatório para todos os perfis: a sessão sai do /auth/mfa/verificar.
+    const desafio: any = await (await post('/auth/login', { numeroFuncionario: '00008', password: PASSWORD })).json();
+    expect(desafio.mfaPendente).toBe(true);
+    await reservarJanela('00008');
+    const r = await post('/auth/mfa/verificar', { mfaChallengeToken: desafio.mfaChallengeToken, code: await generate({ secret: SEGREDO_TOTP }) });
     expect(r.status).toBe(201);
     expect(r.headers.getSetCookie?.() ?? []).toEqual([]);
     const sessao: any = await r.json();

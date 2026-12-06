@@ -1,5 +1,5 @@
 import { test, expect, request as pwRequest } from '@playwright/test';
-import { loginAs, prepararDoenteClinico } from './helpers';
+import { entrarApi, loginAs, prepararDoenteClinico } from './helpers';
 
 const API = process.env['API_URL'] ?? 'http://localhost:3333';
 
@@ -16,7 +16,7 @@ test.describe('Leituras do monitor por validar', () => {
     // Um monitor ligado ao doente (registado pela direção) envia duas leituras. O seed E2E não tem
     // doentes em cama; a ligação pela cama (o doente é quem a ocupa) está na integração.
     const dir = await pwRequest.newContext({ baseURL: API });
-    await dir.post('/v1/auth/login', { data: { numeroFuncionario: '00001', password: process.env['TEST_PASSWORD'] ?? 'Teste1234!' } });
+    await entrarApi(dir, '00001');
     const csrf = (await (await dir.get('/v1/csrf-token')).json()).token;
     const responsavel = (await (await dir.get('/v1/auth/me')).json()).id;
     const disp = await dir.post('/v1/monitorizacao/dispositivos', {
