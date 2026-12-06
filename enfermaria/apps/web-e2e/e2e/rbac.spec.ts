@@ -1,5 +1,5 @@
 import { test, expect, request as pwRequest } from '@playwright/test';
-import { loginAs } from './helpers';
+import { entrarApi, loginAs } from './helpers';
 
 const API = process.env['API_URL'] ?? 'http://localhost:3333';
 const PASS = process.env['TEST_PASSWORD'] ?? 'Teste1234!';
@@ -71,12 +71,10 @@ test.describe('RBAC — Controlo de Acesso por Role', () => {
     });
 
     test('API aceita uma sessão válida (cookie) em endpoint protegido', async () => {
-      // A app é cookie-based: o login (direção 00001, sem MFA) grava o cookie de sessão no
-      // contexto; a mesma instância acede depois ao endpoint protegido.
+      // A app é cookie-based: o login (direção 00001, com o 2.º fator) grava o cookie de sessão
+      // no contexto; a mesma instância acede depois ao endpoint protegido.
       const ctx = await pwRequest.newContext({ baseURL: API });
-      const loginResponse = await ctx.post('/v1/auth/login', {
-        data: { numeroFuncionario: process.env['TEST_USER'] ?? '00001', password: PASS },
-      });
+      const loginResponse = await entrarApi(ctx, process.env['TEST_USER'] ?? '00001', PASS);
       expect(loginResponse.ok(), `login: ${loginResponse.status()}`).toBeTruthy();
 
       const doenteResponse = await ctx.get('/v1/doentes');

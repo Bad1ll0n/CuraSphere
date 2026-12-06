@@ -32,12 +32,12 @@ function totp(secret: string): string {
 }
 async function csrf(ctx: APIRequestContext) { return (await ctx.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value; }
 
-async function login(num: string, clinico: boolean): Promise<{ ctx: APIRequestContext; user: any }> {
+async function login(num: string): Promise<{ ctx: APIRequestContext; user: any }> {
   const ctx = await pwRequest.newContext({ baseURL: API });
   const r = await ctx.post('/v1/auth/login', { data: { numeroFuncionario: num, password: PASS } });
   expect(r.ok(), `login ${num}: ${r.status()}`).toBeTruthy();
   let body = await r.json();
-  if (clinico) {
+  if (body.mfaPendente) { // o MFA é obrigatório para todos os perfis
     const csrfAtual = await csrf(ctx);
     const verificar = () => ctx.post('/v1/auth/mfa/verificar', {
       data: { mfaChallengeToken: body.mfaChallengeToken, code: totp(TOTP_SECRET) },
@@ -63,8 +63,8 @@ test.describe('Módulos de especialidade — wiring E2E', () => {
   let doenteId: string;
 
   test.beforeAll(async () => {
-    medico = await login('00002', true);
-    const dir = await login('00001', false); // direção (oversight) vê todos os doentes
+    medico = await login('00002');
+    const dir = await login('00001'); // direção (oversight) vê todos os doentes
     const lista = await dir.ctx.get('/v1/doentes?limit=1');
     doenteId = (await lista.json()).data?.[0]?.id;
     await dir.ctx.dispose();

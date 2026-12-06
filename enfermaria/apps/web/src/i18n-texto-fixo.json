@@ -97,7 +97,7 @@
   "app/(dashboard)/guidelines/page.tsx": 16,
   "app/(dashboard)/modal-alterar-password.tsx": 8,
   "app/(dashboard)/modal-configuracoes.tsx": 5,
-  "app/(dashboard)/perfil/page.tsx": 23,
+  "app/(dashboard)/perfil/page.tsx": 19,
   "app/(dashboard)/risco-clinico/page.tsx": 19,
   "app/(dashboard)/sidebar-nav.tsx": 5,
   "app/(dashboard)/sistemas-externos/page.tsx": 18,
