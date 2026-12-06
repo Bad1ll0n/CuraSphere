@@ -338,3 +338,12 @@ main :is(button, [role="button"]):not([role="switch"]) { min-width: 24px; min-he
   main :is(button, [role="button"]):not([role="switch"]) { min-width: 44px; min-height: 44px; }
   #sidebar-nav :is(a, button) { min-height: 44px; }
 }
+
+/* Paleta de comandos (Ctrl+K): o campo ocupa a linha toda sem caixa própria — o foco vê-se na
+   linha inferior do cabeçalho (focus-within), em vez de um contorno desalinhado só à volta do campo. */
+html .paleta-input, html.dark .paleta-input, html.high-contrast .paleta-input {
+  background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
