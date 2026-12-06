@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   generateRegistrationOptions,
@@ -13,6 +13,7 @@ import type {
 } from '@simplewebauthn/server';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
+import { ROLES_MFA_OBRIGATORIO } from '../auth.service';
 
 @Injectable()
 export class WebAuthnService {
@@ -172,6 +173,11 @@ export class WebAuthnService {
     });
 
     await this.redis.del(challengeKey);
+    // A1: sem o 2.º fator configurado, a sessão morria na primeira renovação (o refresh recusa-a)
+    // — melhor dizer já porquê. Entrar com a password leva ao ecrã de configuração do MFA.
+    if (ROLES_MFA_OBRIGATORIO.includes(cred.utilizador.role) && !cred.utilizador.mfaAtivo) {
+      throw new ForbiddenException('MFA_OBRIGATORIO: configure primeiro o 2.º fator — entre com o número e a password.');
+    }
     return cred.utilizador;
   }
 
