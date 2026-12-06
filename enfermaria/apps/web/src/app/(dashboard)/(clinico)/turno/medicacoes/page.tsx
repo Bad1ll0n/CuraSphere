@@ -226,14 +226,14 @@ export default function TimelineMedicacoesPage() {
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
           {/* Indicador de densidade */}
           <div className="grid border-b border-slate-100" style={{ gridTemplateColumns: `160px repeat(${horas.length}, 1fr)` }}>
-            <div className="border-r border-slate-100 bg-slate-50" style={{ padding: '10px 16px' }}>
+            <div className="border-r border-slate-200 bg-slate-50" style={{ padding: '10px 16px' }}>
               <span className="text-xs font-semibold text-slate-500">Doente / Cama</span>
             </div>
             {horas.map(h => {
               const meds = slotMap.get(h) ?? [];
               const isNow = h === horaAtual;
               return (
-                <div key={h} className={`border-r border-slate-100 text-center ${isNow ? 'bg-blue-50' : 'bg-slate-50'}`} style={{ padding: '6px 4px' }}>
+                <div key={h} className={`border-r last:border-r-0 border-slate-200 text-center ${isNow ? 'bg-blue-50' : 'bg-slate-50'}`} style={{ padding: '6px 4px' }}>
                   <div className={`text-xs font-bold ${isNow ? 'text-blue-600' : 'text-slate-600'}`}>{h}</div>
                   {meds.length > 0 && (
                     <div className="flex items-center justify-center gap-0.5" style={{ marginTop: '2px' }}>
@@ -251,7 +251,7 @@ export default function TimelineMedicacoesPage() {
           {/* Linhas por doente */}
           {timeline.doentes.map(d => (
             <div key={d.id} className="grid border-b border-slate-50 hover:bg-slate-50/50 transition-colors" style={{ gridTemplateColumns: `160px repeat(${horas.length}, 1fr)` }}>
-              <div className="border-r border-slate-100" style={{ padding: '10px 16px' }}>
+              <div className="border-r border-slate-200" style={{ padding: '10px 16px' }}>
                 {/* UX-06: identificação do doente legível à cabeceira (≥ 14 px, contraste AA). */}
                 <div className="text-sm font-semibold text-slate-800 truncate" title={d.nome}>{d.nome}</div>
                 <div className="text-sm text-slate-600">
@@ -266,7 +266,7 @@ export default function TimelineMedicacoesPage() {
               {horas.map(h => {
                 const meds = (slotMap.get(h) ?? []).filter(m => m.doenteId === d.id);
                 return (
-                  <div key={h} className="border-r border-slate-100 flex items-center justify-center flex-wrap gap-1" style={{ padding: '6px 4px', minHeight: '48px' }}>
+                  <div key={h} className={`border-r last:border-r-0 border-slate-200 flex items-center justify-center flex-wrap gap-1 ${h === horaAtual ? 'bg-blue-50' : ''}`} style={{ padding: '6px 4px', minHeight: '48px' }}>
                     {meds.map(m => {
                       const est = ESTADO_TOMA[m.estado ?? (m.administrada ? 'administrada' : 'devida')];
                       return (
