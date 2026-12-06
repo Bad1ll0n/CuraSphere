@@ -114,8 +114,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // real desistiu durante a falha e ficava desligado até alguém carregar em "Tentar ligar de novo".
   useEffect(() => {
     if (!ligacao.emBaixo && utilizador && estadoTempoReal === 'falhou') reconectarTempoReal();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só nas transições, não a cada mudança do estado do canal
-  }, [ligacao.emBaixo, utilizador?.id]);
+  }, [ligacao.emBaixo, utilizador?.id]); // só nas transições, não a cada mudança do estado do canal
 
   // UX-21: aviso aos 13 min, fim aos 15 (os rascunhos ficam para o mesmo profissional) e bloqueio
   // rápido do posto. Antes: `api.post('/auth/logout')` em silêncio, sem limpar a cache de dados.
