@@ -604,10 +604,12 @@
     "route": "Via",
     "freq": "Frequência",
     "last": "Última adm.",
-    "doses": "Tomas (assinalar e rubricar)",
+    "doses": "Tomas das últimas 8 h e próximas 24 h (assinalar e rubricar)",
     "highRisk": "alto risco — dupla verificação",
     "noMeds": "Sem medicação ativa.",
     "noDoses": "SOS / sem horário fixo",
+    "doseGiven": "dada",
+    "doseLate": "EM ATRASO",
     "signature": "Enfermeiro(a) responsável: ______________________   Rubrica: ________   Passado para o sistema em ____/____ às ____:____ por ______________"
   },
   "navItems": {

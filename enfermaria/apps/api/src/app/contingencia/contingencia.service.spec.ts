@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
-import { ContingenciaService, HORAS_FOLHA } from './contingencia.service';
+import { ContingenciaService, HORAS_FOLHA, HORAS_PASSADAS } from './contingencia.service';
 import type { UtilizadorAutenticado } from '../auth/pedido-autenticado';
+import { tomasPlaneadas } from '../medicacao/posologia';
 
 const enfermeiro: UtilizadorAutenticado = {
   sub: 'enf-1', nome: 'Enf. Teste', role: 'enfermeiro', subRole: 'generalista', servico: 'internamento', tenantId: 't1', tipoToken: 'pessoal',
@@ -25,6 +26,7 @@ function montar() {
     atribuicaoHorarioTurno: { findMany: jest.fn().mockResolvedValue([{ doenteId: 'd1' }, { doenteId: 'd1' }]) },
     doente: { findMany: jest.fn().mockResolvedValue([doente()]) },
     cama: { findMany: jest.fn().mockResolvedValue([{ servico: 'Cardiologia' }, { servico: 'Medicina' }]) },
+    registoMedicacao: { groupBy: jest.fn().mockResolvedValue([{ medicacaoId: 'm2', _max: { administradoEm: new Date('2026-12-05T20:00:00Z') } }]) },
   };
   const leituras = { registar: jest.fn() };
   const svc = new ContingenciaService(prisma as any, { tenantId: 't1' } as any, leituras as any);
@@ -42,7 +44,7 @@ describe('ContingenciaService', () => {
     expect(f.doentes).toHaveLength(1);
   });
 
-  it('o que vai na folha: identificação, alergias, NEWS2, alto risco e tomas das próximas 24 h', async () => {
+  it('o que vai na folha: identificação, alergias, NEWS2, alto risco e tomas das últimas 8 h e das próximas 24 h', async () => {
     const { svc } = montar();
     const f = await svc.folha(enfermeiro);
     const d = f.doentes[0];
@@ -52,16 +54,22 @@ describe('ContingenciaService', () => {
     const [para, hep] = d.medicacao;
     expect(para.altoRisco).toBe(false);
     expect(hep.altoRisco).toBe(true);
-    expect(hep.ultimaAdministracao).toBe('2026-12-06T08:00:00.000Z');
-    // 8/8h em 24 h → 3 tomas; 12/12h → 2. Todas dentro da janela da folha.
-    expect(para.tomas).toHaveLength(3);
-    expect(hep.tomas).toHaveLength(2);
-    const ini = new Date(f.geradaEm).getTime();
-    expect(new Date(f.validaAte).getTime() - ini).toBe(HORAS_FOLHA * 3_600_000);
+    // A última de sempre, não só a da janela.
+    expect(hep.ultimaAdministracao).toBe('2026-12-05T20:00:00.000Z');
+    expect(para.ultimaAdministracao).toBeNull();
+    // 8/8h numa janela de 32 h → 4 tomas; 12/12h → 2 ou 3. Todas dentro da janela.
+    expect(para.tomas).toHaveLength(4);
+    expect(hep.tomas.length).toBeGreaterThanOrEqual(2);
+    const agora = new Date(f.geradaEm).getTime();
+    expect(new Date(f.validaAte).getTime() - agora).toBe(HORAS_FOLHA * 3_600_000);
     for (const t of [...para.tomas, ...hep.tomas]) {
       const h = new Date(t.hora).getTime();
-      expect(h).toBeGreaterThanOrEqual(ini);
-      expect(h).toBeLessThan(ini + HORAS_FOLHA * 3_600_000);
+      expect(h).toBeGreaterThanOrEqual(agora - HORAS_PASSADAS * 3_600_000);
+      expect(h).toBeLessThan(agora + HORAS_FOLHA * 3_600_000);
+    }
+    // Sem registos: as tomas passadas há mais de 1 h estão em atraso, as outras por dar.
+    for (const t of para.tomas) {
+      expect(t.estado).toBe(new Date(t.hora).getTime() < agora - 3_600_000 ? 'em_atraso' : 'devida');
     }
   });
 
@@ -95,5 +103,22 @@ describe('ContingenciaService', () => {
     ]);
     const f = await svc.folha(enfermeiro);
     expect(f.doentes.map((d) => d.id)).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('ContingenciaService — tomas já dadas', () => {
+  it('uma toma com administração registada na janela vem como dada', async () => {
+    const agora = Date.now();
+    // Regista-se uma administração à hora de cada toma planeada das últimas horas.
+    const { svc, prisma } = montar();
+    prisma.doente.findMany.mockImplementation(async () => {
+      const planeadas = tomasPlaneadas('8/8h', new Date(agora - HORAS_PASSADAS * 3_600_000), new Date(agora), new Date('2026-01-01'));
+      return [doente({ medicacoes: [{ id: 'm1', nome: 'Paracetamol', dose: '1 g', via: 'oral', frequencia: '8/8h', indicacao: null,
+        iniciadoEm: new Date('2026-01-01'), registos: planeadas.map((h) => ({ administradoEm: h })) }] })];
+    });
+    const f = await svc.folha(enfermeiro);
+    const passadas = f.doentes[0].medicacao[0].tomas.filter((t) => new Date(t.hora).getTime() < agora);
+    expect(passadas.length).toBeGreaterThan(0);
+    expect(passadas.every((t) => t.estado === 'administrada')).toBe(true);
   });
 });

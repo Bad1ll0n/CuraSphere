@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TenantContextService } from '../prisma/tenant-context.service';
 import { AcessoLeituraService } from '../common/auditoria/acesso-leitura.service';
 import { chaveDiaClinico } from '../common/clinico/dia-clinico.helper';
-import { tomasPlaneadas } from '../medicacao/posologia';
+import { classificarTomas, JANELA_ANTES_MS, tomasPlaneadas, type EstadoToma } from '../medicacao/posologia';
 import { eAltoRisco } from '../medicacao/alto-risco';
 import type { UtilizadorAutenticado } from '../auth/pedido-autenticado';
 
@@ -19,8 +19,13 @@ export const CHEFIAS_FOLHA = [
 
 /** Horas cobertas pela folha: o turno actual e o seguinte, com folga. */
 export const HORAS_FOLHA = 24;
+/**
+ * E as últimas horas: uma falha a meio do turno apanha tomas já em atraso, que são as que mais
+ * importam — vêm marcadas como dadas ou em atraso.
+ */
+export const HORAS_PASSADAS = 8;
 
-export interface TomaFolha { hora: string }
+export interface TomaFolha { hora: string; estado: EstadoToma }
 export interface MedicacaoFolha {
   id: string; nome: string; dose: string; via: string; frequencia: string;
   indicacao: string | null; altoRisco: boolean; ultimaAdministracao: string | null; tomas: TomaFolha[];
@@ -77,6 +82,7 @@ export class ContingenciaService {
   async folha(u: UtilizadorAutenticado, servico?: string, ip?: string | null): Promise<FolhaContingencia> {
     const agora = new Date();
     const fim = new Date(agora.getTime() + HORAS_FOLHA * 3_600_000);
+    const inicio = new Date(agora.getTime() - HORAS_PASSADAS * 3_600_000);
 
     let filtro: Prisma.DoenteWhereInput;
     if (servico) {
@@ -109,8 +115,8 @@ export class ContingenciaService {
           select: {
             id: true, nome: true, dose: true, via: true, frequencia: true, indicacao: true, iniciadoEm: true,
             registos: {
-              where: { naoAdministrada: false, deletedAt: null },
-              orderBy: { administradoEm: 'desc' }, take: 1, select: { administradoEm: true },
+              where: { naoAdministrada: false, deletedAt: null, administradoEm: { gte: new Date(inicio.getTime() - JANELA_ANTES_MS) } },
+              orderBy: { administradoEm: 'desc' }, take: 50, select: { administradoEm: true },
             },
           },
         },
@@ -118,6 +124,15 @@ export class ContingenciaService {
       orderBy: { nome: 'asc' },
       take: 200,
     });
+
+    // A última administração de sempre (uma toma diária dada ontem não está na janela acima).
+    const ids = doentes.flatMap((d) => d.medicacoes.map((m) => m.id));
+    const ultimas = ids.length === 0 ? [] : await this.prisma.registoMedicacao.groupBy({
+      by: ['medicacaoId'],
+      where: { medicacaoId: { in: ids }, naoAdministrada: false, deletedAt: null },
+      _max: { administradoEm: true },
+    });
+    const ultimaDe = new Map(ultimas.map((x) => [x.medicacaoId, x._max.administradoEm]));
 
     const linhas: DoenteFolha[] = doentes
       .map((d) => ({
@@ -136,8 +151,9 @@ export class ContingenciaService {
           id: m.id, nome: m.nome, dose: m.dose, via: m.via, frequencia: m.frequencia,
           indicacao: m.indicacao ?? null,
           altoRisco: eAltoRisco(m.nome),
-          ultimaAdministracao: m.registos?.[0] ? new Date(m.registos[0].administradoEm).toISOString() : null,
-          tomas: tomasPlaneadas(m.frequencia, agora, fim, m.iniciadoEm).map((t) => ({ hora: t.toISOString() })),
+          ultimaAdministracao: ultimaDe.get(m.id) ? new Date(ultimaDe.get(m.id) as Date).toISOString() : null,
+          tomas: classificarTomas(tomasPlaneadas(m.frequencia, inicio, fim, m.iniciadoEm), m.registos.map((r) => r.administradoEm), agora)
+            .map((t) => ({ hora: t.hora.toISOString(), estado: t.estado })),
         })),
       }))
       // Ordem da enfermaria: por cama.

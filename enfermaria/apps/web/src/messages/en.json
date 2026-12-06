@@ -604,10 +604,12 @@
     "route": "Route",
     "freq": "Frequency",
     "last": "Last given",
-    "doses": "Doses (tick and initial)",
+    "doses": "Doses, last 8 h and next 24 h (tick and initial)",
     "highRisk": "high risk — double check",
     "noMeds": "No active medication.",
     "noDoses": "PRN / no fixed time",
+    "doseGiven": "given",
+    "doseLate": "OVERDUE",
     "signature": "Responsible nurse: ______________________   Initials: ________   Entered into the system on ____/____ at ____:____ by ______________"
   },
   "navItems": {

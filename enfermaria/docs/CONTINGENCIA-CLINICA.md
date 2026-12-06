@@ -32,8 +32,9 @@ A folha tem, por doente e por cama:
 - identificação: nome, n.º de processo, data de nascimento, idade, cama/quarto, isolamento;
 - **alergias**, ou "sem alergias conhecidas (avaliado)", ou "NÃO AVALIADAS";
 - último NEWS2 e hora;
-- medicação activa: dose, via, frequência, última administração, medicamentos de **alto risco**
-  marcados, e as **tomas das próximas 24 h** com espaço para assinalar e rubricar.
+- medicação ativa: dose, via, frequência, última administração, medicamentos de **alto risco**
+  marcados, e as **tomas das últimas 8 h** (dadas ou EM ATRASO) **e das próximas 24 h**, com espaço
+  para assinalar e rubricar.
 
 Regras:
 

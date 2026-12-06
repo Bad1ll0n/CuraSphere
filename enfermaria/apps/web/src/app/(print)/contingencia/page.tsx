@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { Button } from '@/components/ui';
 
-interface Toma { hora: string }
+interface Toma { hora: string; estado: 'administrada' | 'em_atraso' | 'devida' }
 interface Med {
   id: string; nome: string; dose: string; via: string; frequencia: string; indicacao: string | null;
   altoRisco: boolean; ultimaAdministracao: string | null; tomas: Toma[];
@@ -142,8 +142,11 @@ export default function FolhaContingenciaPage() {
                           {m.tomas.length === 0 ? t('noDoses') : (
                             <div className="flex flex-wrap" style={{ gap: '4px 10px' }}>
                               {m.tomas.map((x) => (
-                                <span key={x.hora} style={{ whiteSpace: 'nowrap' }}>
-                                  {dia(x.hora) !== dia(folha.geradaEm) ? `${dia(x.hora)} ` : ''}{hora(x.hora)} ☐ <span style={{ display: 'inline-block', width: '48px', borderBottom: '1px solid black' }} />
+                                <span key={x.hora} data-estado={x.estado} style={{ whiteSpace: 'nowrap', fontWeight: x.estado === 'em_atraso' ? 700 : 400, textDecoration: x.estado === 'administrada' ? 'line-through' : 'none' }}>
+                                  {dia(x.hora) !== dia(folha.geradaEm) ? `${dia(x.hora)} ` : ''}{hora(x.hora)}
+                                  {x.estado === 'administrada' ? ` ✓ ${t('doseGiven')}` : (
+                                    <>{x.estado === 'em_atraso' && ` ⚠️ ${t('doseLate')}`} ☐ <span style={{ display: 'inline-block', width: '48px', borderBottom: '1px solid black' }} /></>
+                                  )}
                                 </span>
                               ))}
                             </div>
