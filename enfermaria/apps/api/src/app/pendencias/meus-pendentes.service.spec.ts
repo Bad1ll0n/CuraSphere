@@ -83,14 +83,25 @@ describe('MeusPendentesService', () => {
     expect(itens.map((i) => i.id)).toEqual(['responder', 'aprovar']);
   });
 
-  it('pedidos internos: os da função e os que a pessoa aceitou', async () => {
+  it('pedidos internos: os da função, os que a pessoa aceitou e os que pediu (em aberto)', async () => {
     const onde = async (u: object) => {
       prisma.pedidoInterno.findMany.mockClear();
       await tipos(u);
       return prisma.pedidoInterno.findMany.mock.calls[0][0].where.OR;
     };
-    expect(await onde({ role: 'operacional', subRole: 'higiene_hospitalar' })).toEqual([{ estado: 'pendente', tipo: 'limpeza' }, { estado: 'em_curso', executadoPorId: 'eu' }]);
-    expect(await onde({ role: 'enfermeiro', subRole: 'generalista' })).toEqual([{ estado: 'em_curso', executadoPorId: 'eu' }]);
+    const meus = { solicitadoPorId: 'eu', estado: { in: ['pendente', 'em_curso'] } };
+    expect(await onde({ role: 'operacional', subRole: 'higiene_hospitalar' })).toEqual([{ estado: 'pendente', tipo: 'limpeza' }, { estado: 'em_curso', executadoPorId: 'eu' }, meus]);
+    expect(await onde({ role: 'enfermeiro', subRole: 'generalista' })).toEqual([{ estado: 'em_curso', executadoPorId: 'eu' }, meus]);
+  });
+
+  it('pedidos internos: o pedido que fiz diz se está à espera ou a cargo de quem', async () => {
+    prisma.pedidoInterno.findMany.mockResolvedValueOnce([
+      { id: 'p1', descricao: 'Maca para TAC', prioridade: 'alta', localDestino: 'Imagiologia', estado: 'pendente', solicitadoPorId: 'eu', executadoPorId: null, executadoPor: null, doente: { nome: 'Duarte' } },
+      { id: 'p2', descricao: 'Bomba', prioridade: 'urgente', localDestino: null, estado: 'em_curso', solicitadoPorId: 'eu', executadoPorId: 'op', executadoPor: { nome: 'Operacional' }, doente: null },
+    ]);
+    const r = await service.listar({ sub: 'eu', role: 'enfermeiro', subRole: 'generalista' });
+    const det = Object.fromEntries(r.itens.filter((i) => i.tipo === 'pedidoInterno').map((i) => [i.id, i.detalhe]));
+    expect(det).toEqual({ p1: 'Duarte · o seu pedido, à espera de ser aceite', p2: 'o seu pedido, a cargo de Operacional' });
   });
 
   it('propostas de prescrição: só dos doentes atribuídos ao médico no turno', async () => {

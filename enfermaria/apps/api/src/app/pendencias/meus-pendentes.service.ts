@@ -138,12 +138,21 @@ export class MeusPendentesService {
         where: { estado: { in: ['solicitado', 'em_progresso'] }, tipo: { in: ['rx', 'eco', 'tc', 'rmn'] } },
         select: { id: true, descricao: true, urgente: true, doente }, orderBy: [{ urgente: 'desc' }, { criadoEm: 'asc' }], take,
       })).map((e) => ({ id: e.id, titulo: e.descricao, detalhe: e.doente.nome, prioridade: e.urgente ? 'urgente' : 'media' })) },
+      // Os da função (por aceitar), os que a pessoa aceitou e os que ela pediu e ainda estão em aberto
+      // (o enfermeiro pede o transporte e acompanha-o até ser feito).
       { tipo: 'pedidoInterno', rota: '/pedidos-internos', obter: async (u) => {
         const tipo = PEDIDOS_DA_FUNCAO[u.subRole ?? ''];
         return (await p.pedidoInterno.findMany({
-          where: { OR: [...(tipo ? [{ estado: 'pendente' as const, tipo }] : []), { estado: 'em_curso', executadoPorId: u.sub }] },
-          select: { id: true, descricao: true, prioridade: true, localDestino: true, doente }, orderBy: [{ prioridade: 'desc' }, { criadoEm: 'asc' }], take,
-        })).map((x) => ({ id: x.id, titulo: x.descricao, detalhe: x.doente?.nome ?? x.localDestino, prioridade: x.prioridade }));
+          where: { OR: [...(tipo ? [{ estado: 'pendente' as const, tipo }] : []), { estado: 'em_curso', executadoPorId: u.sub },
+            { solicitadoPorId: u.sub, estado: { in: ['pendente' as const, 'em_curso' as const] } }] },
+          select: { id: true, descricao: true, prioridade: true, localDestino: true, estado: true, solicitadoPorId: true, executadoPorId: true,
+            executadoPor: { select: { nome: true } }, doente }, orderBy: [{ prioridade: 'desc' }, { criadoEm: 'asc' }], take,
+        })).map((x) => {
+          const onde = x.doente?.nome ?? x.localDestino;
+          const meuPedido = x.solicitadoPorId === u.sub && x.executadoPorId !== u.sub;
+          const estado = x.estado === 'pendente' ? 'o seu pedido, à espera de ser aceite' : `o seu pedido, a cargo de ${x.executadoPor?.nome ?? '—'}`;
+          return { id: x.id, titulo: x.descricao, detalhe: meuPedido ? [onde, estado].filter(Boolean).join(' · ') : onde, prioridade: x.prioridade };
+        });
       } },
       { tipo: 'pedidoCama', rota: '/camas', para: papel('administrativo', 'chefe_enfermeiros', 'supervisor_enfermagem'), obter: async () => (await p.pedidoCama.findMany({
         where: { estado: 'pedido' },
