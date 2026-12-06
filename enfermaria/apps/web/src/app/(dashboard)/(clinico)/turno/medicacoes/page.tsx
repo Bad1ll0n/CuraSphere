@@ -225,7 +225,7 @@ export default function TimelineMedicacoesPage() {
       {!erroCarga && timeline && (
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
           {/* Indicador de densidade */}
-          <div className="grid border-b border-slate-100" style={{ gridTemplateColumns: `160px repeat(${horas.length}, 1fr)` }}>
+          <div className="grid border-b border-slate-100" style={{ gridTemplateColumns: `160px repeat(${horas.length}, minmax(0, 1fr))` }}>
             <div className="border-r border-slate-200 bg-slate-50" style={{ padding: '10px 16px' }}>
               <span className="text-xs font-semibold text-slate-500">Doente / Cama</span>
             </div>
@@ -250,7 +250,7 @@ export default function TimelineMedicacoesPage() {
 
           {/* Linhas por doente */}
           {timeline.doentes.map(d => (
-            <div key={d.id} className="grid border-b border-slate-50 hover:bg-slate-50/50 transition-colors" style={{ gridTemplateColumns: `160px repeat(${horas.length}, 1fr)` }}>
+            <div key={d.id} className="grid border-b border-slate-50 hover:bg-slate-50/50 transition-colors" style={{ gridTemplateColumns: `160px repeat(${horas.length}, minmax(0, 1fr))` }}>
               <div className="border-r border-slate-200" style={{ padding: '10px 16px' }}>
                 {/* UX-06: identificação do doente legível à cabeceira (≥ 14 px, contraste AA). */}
                 <div className="text-sm font-semibold text-slate-800 truncate" title={d.nome}>{d.nome}</div>
