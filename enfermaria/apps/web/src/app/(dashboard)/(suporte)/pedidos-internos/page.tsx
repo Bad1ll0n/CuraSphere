@@ -146,8 +146,9 @@ export default function PedidosInternosPage() {
                     )}
                     <div className="flex items-center gap-2" style={{ marginTop: '8px' }}>
                       <span className={`text-xs font-medium badge-pad py-1 rounded-full ${est.bg} ${est.text}`}>{est.label}</span>
-                      <span className="text-xs text-slate-500">por {p.solicitadoPor?.nome}</span>
-                      {p.executadoPor && <span className="text-xs text-slate-500">· {p.executadoPor.nome}</span>}
+                      {/* Quem pediu e quem executa, ditos por extenso: "por X" lia-se como "atribuído a X". */}
+                      <span className="text-xs text-slate-500">Pedido por {p.solicitadoPor?.nome}</span>
+                      <span className="text-xs text-slate-500">· {p.executadoPor ? `A cargo de ${p.executadoPor.nome}` : p.estado === 'pendente' ? `À espera de ${(TIPO_LABELS[p.tipo] ?? p.tipo).toLowerCase()}` : ''}</span>
                     </div>
                   </div>
                 </div>
