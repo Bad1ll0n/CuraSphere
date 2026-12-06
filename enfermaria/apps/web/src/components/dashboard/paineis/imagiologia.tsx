@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
 import { StatCard, SecaoTitulo, CardContainer, Vazio, DashboardHeader, TIPO_EXAME_LABELS, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 import { Button } from '@/components/ui';
 
 export function DashboardImagiologia({ utilizador }: { utilizador: any }) {
@@ -39,6 +40,7 @@ export function DashboardImagiologia({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Exames Pendentes" value={worklist.length} color="bg-sky-500" sub={`${emProgresso} em progresso`} />
         <StatCard label="Urgentes" value={urgentes} color={urgentes > 0 ? 'bg-red-500' : 'bg-slate-400'} />

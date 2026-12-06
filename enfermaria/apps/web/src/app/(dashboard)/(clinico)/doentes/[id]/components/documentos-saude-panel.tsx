@@ -231,7 +231,7 @@ export function DocumentosSaudePanel({ doenteId, utilizador }: Props) {
             <button
               key={t.key}
               onClick={() => setTabAtiva(t.key)}
-              className={`text-xs font-medium rounded-lg px-3 py-1.5 whitespace-nowrap transition-colors ${
+              className={`shrink-0 text-xs font-medium rounded-lg px-3 py-1.5 whitespace-nowrap transition-colors ${
                 tabAtiva === t.key
                   ? 'bg-blue-600 text-white'
                   : 'bg-slate-100 text-slate-500 hover:bg-slate-200'

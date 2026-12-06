@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { DotacaoTurno, ParametrosDotacao, RegistoDotacaoHistorico } from '@org/shared';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
+import { FaltasEscala, type Falta } from './faltas-escala';
 import { Button } from '@/components/ui';
 
 const COR: Record<string, string> = {
@@ -19,12 +20,12 @@ const campo = 'border border-slate-200 rounded-lg text-sm w-20';
  * serviço; e a escala do serviço, com os mínimos e as regras laborais. Sem LLM: cada número tem
  * a origem à vista.
  */
-export function DotacaoPanel({ mes, ano, podeEditar }: { mes: number; ano: number; podeEditar: boolean }) {
+export function DotacaoPanel({ mes, ano, podeEditar, onGerada }: { mes: number; ano: number; podeEditar: boolean; onGerada: (servico: string) => void }) {
   const t = useTranslations('staffing');
   const toast = useToast();
   const qc = useQueryClient();
   const [aberto, setAberto] = useState<string | null>(null);
-  const [faltas, setFaltas] = useState<{ servico: string; lista: { data: string; tipo: string; motivo: string }[] } | null>(null);
+  const [faltas, setFaltas] = useState<{ servico: string; lista: Falta[] } | null>(null);
   const resumo = useQuery<DotacaoTurno[]>({ queryKey: ['dotacoes'], queryFn: () => api.get('/dotacoes').then((r) => r.data), staleTime: 60_000 });
 
   const gerar = useMutation({
@@ -32,6 +33,7 @@ export function DotacaoPanel({ mes, ano, podeEditar }: { mes: number; ano: numbe
     onSuccess: (r: any, servico) => {
       toast.success(t('rosterGenerated', { n: r.turnosCriados }));
       setFaltas({ servico, lista: r.faltas ?? [] });
+      onGerada(servico);
       qc.invalidateQueries({ queryKey: ['dotacoes'] });
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? t('error')),
@@ -90,16 +92,7 @@ export function DotacaoPanel({ mes, ano, podeEditar }: { mes: number; ano: numbe
             </table>
           </div>
         )}
-      {faltas && (
-        <div role="status" className={`rounded-xl text-sm ${faltas.lista.length ? 'bg-amber-50 border border-amber-200 text-amber-900' : 'bg-green-50 border border-green-200 text-green-800'}`} style={{ padding: '10px 14px', marginTop: '10px' }}>
-          {faltas.lista.length ? t('gaps', { servico: faltas.servico, n: faltas.lista.length }) : t('noGaps', { servico: faltas.servico })}
-          {faltas.lista.length > 0 && (
-            <ul className="text-xs" style={{ marginTop: '4px' }}>
-              {faltas.lista.slice(0, 12).map((f) => <li key={`${f.data}-${f.tipo}-${f.motivo}`}>{f.data} · {t(`shift.${f.tipo}`)} — {f.motivo}</li>)}
-            </ul>
-          )}
-        </div>
-      )}
+      {faltas && <FaltasEscala servico={faltas.servico} lista={faltas.lista} />}
       {aberto && <DetalheServico servico={aberto} podeEditar={podeEditar} />}
     </section>
   );

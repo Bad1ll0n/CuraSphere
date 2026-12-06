@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, BarChart, Bar } from 'recharts';
 import { AltasProteladasCard } from './altas-proteladas';
 import { estadoCor, estadoLabel, StatCard, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardChefeEnfermagem({ utilizador }: { utilizador: any }) {
   const { data = {}, isLoading } = useQuery({
@@ -39,6 +40,7 @@ export function DashboardChefeEnfermagem({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Camas Ocupadas" value={ocupacao?.ocupadas ?? 0} sub={`de ${ocupacao?.total ?? 0} total · ${ocupacao?.total ? Math.round((ocupacao.ocupadas / ocupacao.total) * 100) : 0}%`} color="bg-slate-700" />
         <StatCard label="Camas Livres" value={ocupacao?.livres ?? 0} color="bg-emerald-500" />
