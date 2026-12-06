@@ -60,6 +60,7 @@ import { StewardshipModule } from './stewardship/stewardship.module';
 import { ConsentimentosTratamentoModule } from './consentimentos-tratamento/consentimentos-tratamento.module';
 import { VigilanciaModule } from './vigilancia/vigilancia.module';
 import { ProcessoEnfermagemModule } from './processo-enfermagem/processo-enfermagem.module';
+import { ContingenciaModule } from './contingencia/contingencia.module';
 
 const clinicalModules = [
   // Doente & Cama
@@ -68,7 +69,7 @@ const clinicalModules = [
   DispositivosInvasivosModule, AtosClinicosModule,
   BreakGlassModule, ConsentimentosModule, ConsentimentosTratamentoModule, VigilanciaModule, ProcessoEnfermagemModule, EventosAdversosModule, IndicadoresModule,
   // Terapêutica & Diagnóstico
-  MedicacaoModule, FarmaciaModule, PendenciasModule, EscalasModule, ExamesModule,
+  MedicacaoModule, FarmaciaModule, PendenciasModule, EscalasModule, ExamesModule, ContingenciaModule,
   ProtocolosModule, DietasModule,
   // Serviços Especializados
   ConsultasModule, InterconsultasModule, UrgenciaModule, BlocoModule,

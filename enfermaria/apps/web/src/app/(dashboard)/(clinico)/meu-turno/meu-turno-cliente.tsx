@@ -63,6 +63,11 @@ export function MeuTurnoCliente() {
             <option value="automatico">{t('night.automatico')}</option>
             <option value="ligado">{t('night.ligado')}</option>
           </select>
+          {/* A folha a imprimir no início do turno, para usar se o sistema cair (docs/CONTINGENCIA-CLINICA.md). */}
+          <Link href="/contingencia" title={t('downtimeSheetHint')}
+            className="text-sm font-semibold text-blue-700 border border-slate-200 rounded-lg bg-white hover:bg-slate-50" style={{ padding: '6px 10px' }}>
+            {t('downtimeSheet')}
+          </Link>
         </div>
       </div>
 
