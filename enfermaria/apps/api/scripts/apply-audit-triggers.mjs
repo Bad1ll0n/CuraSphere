@@ -2,6 +2,10 @@
 // Aplica a auditoria por triggers a TODAS as tabelas base (menos a deny-list de infra).
 // Idempotente — re-executar após cada `prisma db push`. Uso:
 //   DATABASE_URL=postgresql://... node apps/api/scripts/apply-audit-triggers.mjs
+//
+// A3 — com DB_APP_USER e DB_APP_PASSWORD, cria/atualiza também o papel com que a app se liga
+// em produção: sem superuser, com leitura/escrita nas tabelas de negócio e só INSERT/SELECT no
+// trilho de auditoria. Corre como o dono da BD (o DATABASE_URL deste script), não como a app.
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -41,10 +45,50 @@ async function main() {
     aplicadas++;
   }
 
+  if (process.env.DB_APP_USER || process.env.DB_APP_PASSWORD) {
+    await configurarPapelApp(pool, process.env.DB_APP_USER, process.env.DB_APP_PASSWORD);
+  }
+
   const total = (await pool.query("SELECT count(*) FROM information_schema.triggers WHERE trigger_name='curasphere_audit'")).rows[0].count;
   console.log(`Triggers de auditoria aplicados a ${aplicadas} tabelas (deny-list: ${[...DENY].join(', ')}).`);
   console.log(`Total de triggers curasphere_audit na BD: ${total}`);
-  console.log('Trilho de auditoria imutável (audit_logs, audit_checkpoints): UPDATE/DELETE/TRUNCATE recusados.');
+  console.log('Trilho de auditoria imutável (audit_logs, audit_checkpoints, acessos_leitura): UPDATE/DELETE/TRUNCATE recusados.');
   await pool.end();
+}
+
+/** Trilho de auditoria: a app só acrescenta e lê. */
+const TRILHO = ['audit_logs', 'audit_checkpoints', 'acessos_leitura'];
+
+/**
+ * A3 — o papel da app. Um superuser ignora grants e pode desligar triggers, e é membro de
+ * `curasphere_retencao`: com a app ligada como superuser a imutabilidade era só nominal.
+ */
+async function configurarPapelApp(pool, utilizador, password) {
+  if (!utilizador || !password) throw new Error('DB_APP_USER e DB_APP_PASSWORD vêm juntos (falta um).');
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(utilizador)) throw new Error(`DB_APP_USER inválido: ${utilizador}`);
+  if (password.length < 16) throw new Error('DB_APP_PASSWORD tem de ter pelo menos 16 caracteres.');
+  const c = await pool.connect();
+  try {
+    const dono = (await c.query('SELECT current_user AS u')).rows[0].u;
+    if (dono === utilizador) throw new Error('DB_APP_USER tem de ser diferente do dono da BD (DB_USER).');
+    const papel = `"${utilizador}"`;
+    const existe = (await c.query('SELECT rolsuper FROM pg_roles WHERE rolname = $1', [utilizador])).rows[0];
+    if (!existe) await c.query(`CREATE ROLE ${papel} LOGIN`);
+    // Sempre: tira privilégios que alguém lhe tenha dado à mão e roda a password.
+    await c.query(`ALTER ROLE ${papel} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ${c.escapeLiteral(password)}`);
+    await c.query(`REVOKE curasphere_retencao FROM ${papel}`);
+    const bd = (await c.query('SELECT current_database() AS d')).rows[0].d;
+    await c.query(`GRANT CONNECT ON DATABASE "${bd}" TO ${papel}`);
+    await c.query(`GRANT USAGE ON SCHEMA public TO ${papel}`);
+    await c.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${papel}`);
+    await c.query(`GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO ${papel}`);
+    await c.query(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ${papel}`);
+    for (const t of TRILHO) {
+      await c.query(`REVOKE UPDATE, DELETE, TRUNCATE ON "${t}" FROM ${papel}`);
+    }
+    console.log(`Papel da app ${utilizador}: sem superuser; DML nas tabelas; trilho de auditoria só INSERT/SELECT.`);
+  } finally {
+    c.release();
+  }
 }
 main().catch((e) => { console.error(e); process.exit(1); });

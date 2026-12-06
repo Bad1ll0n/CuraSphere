@@ -44,7 +44,7 @@ A recuperação **completa** exige TRÊS coisas independentes. Faltar uma torna 
    | `ENCRYPTION_KEY` (64-hex) | **PII dos doentes (nome/contacto/morada) fica ilegível para sempre** — encriptada em repouso. Irrecuperável mesmo com o dump. |
    | `AUDIT_SIGNING_KEY` | Checkpoints de auditoria antigos deixam de ser verificáveis (perde-se a prova de integridade). |
    | `JWT_SECRET` | Todas as sessões/refresh tokens invalidam (utilizadores voltam a autenticar — aceitável). |
-   | `DB_PASSWORD`, `S3_*` | Sem acesso à BD / object storage restaurados. |
+   | `DB_PASSWORD`, `DB_APP_PASSWORD`, `S3_*` | Sem acesso à BD / object storage restaurados (o `DB_APP_PASSWORD` volta a definir-se no deploy seguinte: o `migrate` roda-o). |
 
    **Guardar os segredos num gestor de segredos (Vault/AWS Secrets Manager/1Password), fora da BD
    e fora do repositório, com o seu próprio backup.** A `ENCRYPTION_KEY` é o item mais crítico do
