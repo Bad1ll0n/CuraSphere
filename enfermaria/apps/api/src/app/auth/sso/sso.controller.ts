@@ -11,7 +11,7 @@ import * as jwksRsa from 'jwks-rsa';
 import * as jwt from 'jsonwebtoken';
 import { SsoService, mfaNoOidc, mfaNoSaml } from './sso.service';
 import { JwtAuthGuard } from '../jwt-auth.guard';
-import { Roles } from '../roles.decorator';
+import { Roles, SubRoles } from '../roles.decorator';
 import { RolesGuard } from '../roles.guard';
 import { RedisService } from '../../redis/redis.service';
 import { CacheSamlRedis } from './saml-cache';
@@ -50,23 +50,28 @@ export class SsoController {
   }
 
   // ─── Gestão de providers (admin) ─────────────────────────────────────────
+  // A2: quem configura o SSO decide em quem a aplicação confia para abrir contas — fica com a
+  // administração de sistemas (TI + it_admin), como os papéis e permissões. A direção já não.
 
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ti', 'direcao')
+  @Roles('ti')
+  @SubRoles('it_admin')
   @Post('providers')
   criarProvider(@Body() dto: CriarProviderDto) {
     return this.sso.criarProvider(dto);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ti', 'direcao')
+  @Roles('ti')
+  @SubRoles('it_admin')
   @Put('providers/:id')
   actualizarProvider(@Param('id') id: string, @Body() dto: ActualizarProviderDto) {
     return this.sso.actualizarProvider(id, dto);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ti', 'direcao')
+  @Roles('ti')
+  @SubRoles('it_admin')
   @Delete('providers/:id')
   eliminarProvider(@Param('id') id: string) {
     return this.sso.eliminarProvider(id);

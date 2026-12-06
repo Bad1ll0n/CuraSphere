@@ -1,5 +1,5 @@
 import { test, expect, request as pwRequest } from '@playwright/test';
-import { loginAs } from './helpers';
+import { entrarApi, loginAs } from './helpers';
 
 const API = process.env['API_URL'] ?? 'http://localhost:3333';
 
@@ -12,7 +12,7 @@ test.describe('Ficha sem atribuição', () => {
   test('ecrã de acesso: pedir atribuição e acesso de emergência', async ({ page }) => {
     const adm = await pwRequest.newContext({ baseURL: API });
     await adm.get('/v1/csrf-token');
-    await adm.post('/v1/auth/login', { data: { numeroFuncionario: '00007', password: 'Teste1234!' } });
+    await entrarApi(adm, '00007');
     await adm.get('/v1/csrf-token');
     const h = { 'x-csrf-token': (await adm.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value ?? '' };
     const marca = Date.now().toString().slice(-6);
@@ -54,7 +54,7 @@ test.describe('Ficha sem atribuição', () => {
   test('justificação curta é recusada pela API (SEC-14)', async () => {
     const dir = await pwRequest.newContext({ baseURL: API });
     await dir.get('/v1/csrf-token');
-    await dir.post('/v1/auth/login', { data: { numeroFuncionario: '00001', password: 'Teste1234!' } });
+    await entrarApi(dir, '00001');
     await dir.get('/v1/csrf-token');
     const h = { 'x-csrf-token': (await dir.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value ?? '' };
     const lista = await (await dir.get('/v1/doentes?todos=true&limit=1')).json();
