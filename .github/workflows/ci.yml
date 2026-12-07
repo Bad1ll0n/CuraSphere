@@ -225,6 +225,7 @@ jobs:
         env:
           DB_USER: ci
           DB_PASSWORD: ci
+          DB_APP_PASSWORD: ci-placeholder-papel-app  # A3: papel da app sem superuser
           DB_NAME: enfermaria
           JWT_SECRET: ci-placeholder-secret-32-chars-minimo!!
           JWT_PRIVATE_KEY: ci-placeholder

@@ -276,7 +276,9 @@ services:
     # desenvolvimento, em produção, sem ninguém dar por isso.
     # ─────────────────────────────────────────────────────────────────────────
     environment:
-      DATABASE_URL:            "postgresql://${DB_USER:?DB_USER em falta no .env.prod}:${DB_PASSWORD:?DB_PASSWORD em falta no .env.prod}@postgres:5432/${DB_NAME:-enfermaria}?schema=public"
+      # A3: a app liga-se com um papel próprio, sem superuser (criado pelo serviço `migrate`):
+      # um superuser ignora os grants e pode desligar os triggers do trilho de auditoria.
+      DATABASE_URL:            "postgresql://${DB_APP_USER:-curasphere_app}:${DB_APP_PASSWORD:?DB_APP_PASSWORD em falta no .env.prod (papel da app sem superuser — A3)}@postgres:5432/${DB_NAME:-enfermaria}?schema=public"
       # PERF-01: pool do `pg` (ver .env.example).
       DB_POOL_MAX:             ${DB_POOL_MAX:-20}
       DB_POOL_TIMEOUT_MS:      ${DB_POOL_TIMEOUT_MS:-10000}
@@ -478,6 +480,9 @@ services:
     working_dir: /workspace/apps/api
     environment:
       DATABASE_URL: "postgresql://${DB_USER:?DB_USER em falta no .env.prod}:${DB_PASSWORD:?DB_PASSWORD em falta no .env.prod}@postgres:5432/${DB_NAME:-enfermaria}?schema=public"
+      # A3: o script de triggers cria/atualiza o papel da app (sem superuser) com que o `api` se liga.
+      DB_APP_USER:     ${DB_APP_USER:-curasphere_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD em falta no .env.prod (papel da app sem superuser — A3)}
     command: ["sh", "-c", "pnpm exec prisma migrate deploy && node scripts/apply-audit-triggers.mjs"]
     depends_on:
       postgres:
