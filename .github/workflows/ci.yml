@@ -222,6 +222,9 @@ jobs:
         run: |
           docker compose -f docker-compose.yml config -q
           docker compose -f docker-compose.prod.yml config -q
+          # Ponto 5: primário com a porta para a réplica, e o compose do host da réplica.
+          DB_REPLICACAO_IP=10.0.0.10 docker compose -f docker-compose.prod.yml -f docker-compose.primario.yml config -q
+          PRIMARIO_HOST=10.0.0.10 DB_REPLICACAO_PASSWORD=ci-placeholder-replicacao docker compose -f docker-compose.replica.yml config -q
         env:
           DB_USER: ci
           DB_PASSWORD: ci
