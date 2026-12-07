@@ -7,7 +7,7 @@ import api from '@/lib/api';
 
 
 interface Consulta {
-  id: string;
+  id: string; medicoId: string;
   especialidade: string;
   dataHora: string;
   duracao: number;
@@ -331,7 +331,7 @@ export default function ConsultasPage() {
                             Check-in
                           </button>
                         )}
-                        {utilizador?.role === 'medico' && (
+                        {utilizador?.role === 'medico' && c.medicoId === utilizador.id && (
                         <button
                           onClick={async () => {
   setRealizarModal(c);
@@ -352,12 +352,12 @@ export default function ConsultasPage() {
                           Realizar
                         </button>
                         )}
-                        <button
+                        {(utilizador?.role === 'administrativo' || c.medicoId === utilizador?.id) && <button
                           onClick={() => api.patch(`/consultas/${c.id}/estado`, { estado: 'faltou' }).then(carregar)}
                           style={{ background: 'transparent', color: '#ef4444', border: '1px solid #fecaca', borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
                         >
                           Faltou
-                        </button>
+                        </button>}
                       </div>
                     )}
                   </div>
