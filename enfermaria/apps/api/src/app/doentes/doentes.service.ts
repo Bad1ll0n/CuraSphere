@@ -130,12 +130,12 @@ export class DoenteService {
           include: { enfermeiro: { select: { id: true, nome: true, role: true } } },
         },
         atribuicoesHorario: {
+          where: { horarioTurno: filtroHorarioTurnoAtivo() }, // só a equipa atual; o resto está no histórico
           include: {
             utilizador: { select: { id: true, nome: true, role: true } },
             horarioTurno: { select: { tipo: true, data: true } },
           },
-          orderBy: { horarioTurno: { data: 'desc' } },
-          take: 10,
+          orderBy: [{ horarioTurno: { data: 'desc' } }, { horarioTurno: { tipo: 'desc' } }],
         },
         tarefas: {
           where: { estado: { not: 'concluida' } },

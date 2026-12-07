@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import api from '@/lib/api';
 import { StatCard, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 import { Button } from '@/components/ui';
 
 export function DashboardRececao({ utilizador }: { utilizador: any }) {
@@ -67,6 +68,7 @@ export function DashboardRececao({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Consultas Hoje" value={consultas.length} color="bg-pink-600" />
         <StatCard label="Realizadas" value={realizadas.length} color="bg-emerald-500" />

@@ -94,5 +94,33 @@ describe('dotação segura — regras (PROD-17)', () => {
       expect(turnos.map((t) => t.tipo)).toEqual(['manha', 'tarde']);
       expect(turnos.flatMap((t) => t.ids)).not.toContain('e0');
     });
+
+    describe('conta os turnos que a pessoa já tem noutra escala', () => {
+      const so1 = (tipo: 'manha' | 'tarde' | 'noite') => {
+        const zero = { enfermeiro: 0, auxiliar: 0, medico: 0 };
+        return { ...so(1), minimos: { manha: zero, tarde: zero, noite: zero, [tipo]: { ...zero, enfermeiro: 1 } } };
+      };
+      const gerar = (dia: string, tipo: 'manha' | 'tarde' | 'noite', ...ja: [string, 'manha' | 'tarde' | 'noite'][]) =>
+        gerarEscala({ ...base, dias: [dia], profissionais: enf(1), p: so1(tipo), jaEscalados: ja.map(([data, t]) => ({ id: 'e0', data, tipo: t })) });
+
+      it('ocupada nesse dia: fica de fora e o turno vem em faltas', () => {
+        expect(gerar('2026-12-08', 'manha', ['2026-12-08', 'manha'])).toEqual({ turnos: [], faltas: [{ data: '2026-12-08', tipo: 'manha', motivo: 'enfermeiro: 0 de 1' }] });
+        expect(gerar('2026-12-08', 'manha').turnos).toHaveLength(1);
+      });
+      it('descanso: nem depois de uma noite, nem com uma noite antes de uma manhã já marcada', () => {
+        expect(gerar('2026-12-08', 'manha', ['2026-12-07', 'noite']).turnos).toEqual([]);
+        expect(gerar('2026-12-08', 'noite', ['2026-12-09', 'manha']).turnos).toEqual([]);
+      });
+      it('no máximo duas noites seguidas, também com as que já estão marcadas depois', () => {
+        expect(gerar('2026-12-08', 'noite', ['2026-12-07', 'noite'], ['2026-12-09', 'noite']).turnos).toEqual([]);
+        expect(gerar('2026-12-08', 'noite', ['2026-12-09', 'noite'], ['2026-12-10', 'noite']).turnos).toEqual([]);
+        expect(gerar('2026-12-08', 'noite', ['2026-12-09', 'noite']).turnos).toHaveLength(1);
+      });
+      it('soma as horas da semana, e um turno repetido conta uma vez', () => {
+        const semana: [string, 'manha'][] = ['07', '08', '09', '10'].map((d) => [`2026-12-${d}`, 'manha']);
+        expect(gerar('2026-12-12', 'manha', ...semana, ['2026-12-10', 'manha']).turnos).toHaveLength(1);
+        expect(gerar('2026-12-12', 'manha', ...semana, ['2026-12-11', 'manha']).turnos).toEqual([]);
+      });
+    });
   });
 });

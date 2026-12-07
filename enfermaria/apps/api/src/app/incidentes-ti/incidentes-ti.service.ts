@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { ROLES_TI } from '@org/shared'; // a mesma regra da web: o papel é 'ti' (it_admin e os outros são sub-papéis)
 import { PrismaService } from '../prisma/prisma.service';
 import { TipoIncidenteTI } from '../../generated/prisma';
 import { CriarIncidenteDto } from './dto/criar-incidente.dto';
@@ -13,8 +14,6 @@ const TIPO_PARA_SUBROLE: Partial<Record<TipoIncidenteTI, string>> = {
   [TipoIncidenteTI.seguranca]:      'security_officer',
   [TipoIncidenteTI.dados_clinicos]: 'dados_clinicos',
 };
-
-const ROLES_TI = ['it_admin', 'diretor_ti', 'analista_sistemas', 'dba', 'ciberseguranca', 'bi_analyst'];
 
 @Injectable()
 export class IncidentesTIService {

@@ -15,7 +15,7 @@ export class VigilanciaController {
   @Get('em-atraso')
   @Roles('enfermeiro', 'medico', 'chefe_enfermeiros', 'chefe_turno', 'chefe_medicos', 'direcao', 'qualidade')
   emAtraso(@Request() req: PedidoAutenticado, @Query('servico') servico?: string) {
-    return this.service.doServico(req.user, servico, true);
+    return this.service.emAtraso(req.user, servico);
   }
 
   /** Próximas observações devidas de um doente (atrasadas ou não). */

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { AlertasService } from './alertas.service';
+import { chefiaDeServico } from '../common/clinico/equipa-alerta';
 
 /**
  * ARQ-06 — escalação de alertas urgentes sem resposta há mais de 30 min ao chefe de turno.
@@ -44,11 +45,9 @@ export class EscalacaoAlertasService {
 
     if (alertas.length === 0) return;
 
-    const turnoAtivo = await this.prisma.turno.findFirst({
-      where: { dataInicio: { lte: new Date() }, dataFim: { gte: new Date() } },
-      select: { chefeTurnoId: true },
-      orderBy: { dataInicio: 'desc' },
-    });
+    // Sem turno aberto à mão (hospitais que só usam a escala), ninguém da chefia era avisado.
+    const chefia = await chefiaDeServico(this.prisma);
+    if (chefia.length === 0) this.logger.error('Escalação de alertas sem chefia para avisar');
 
     for (const alerta of alertas) {
       await this.prisma.alertaClinico.update({
@@ -62,15 +61,15 @@ export class EscalacaoAlertasService {
 
       await this.alertasService.criarAlerta(d.id, 'escalacao_automatica', mensagem);
 
-      if (turnoAtivo?.chefeTurnoId) {
+      for (const utilizadorId of chefia) {
         await this.prisma.notificacaoInApp.create({
           data: {
-            utilizadorId: turnoAtivo.chefeTurnoId,
+            utilizadorId,
             titulo: '⬆️ Escalação Automática',
             corpo: mensagem,
             dadosExtra: { tipo: 'escalacao' },
           },
-        }).catch(() => { /* notificacaoInApp pode não existir — ignorar */ });
+        }).catch((err) => this.logger.error('Aviso de escalação à chefia falhou', err?.message ?? String(err)));
       }
 
       this.logger.warn(`Escalação automática: doente ${d?.id}, alerta ${alerta.id}`);

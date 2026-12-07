@@ -99,7 +99,7 @@ describe('UX-10 — estados vazios com saída', () => {
   it.each([
     'app/(dashboard)/(clinico)/mar/mar-cliente.tsx',
     'app/(dashboard)/(clinico)/atribuicoes/page.tsx',
-    'components/dashboard/paineis/enfermeiro.tsx',
+    'components/dashboard/agora.tsx', // o "sem doentes" do turno, comum aos dashboards
   ])('%s usa o EmptyState com ações', (f) => {
     const src = readFileSync(join(__dirname, f), 'utf8');
     expect(src).toMatch(/<EmptyState[\s\S]{0,400}acoes=\{\[/);

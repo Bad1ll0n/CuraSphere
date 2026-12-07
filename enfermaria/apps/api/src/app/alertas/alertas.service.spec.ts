@@ -17,7 +17,8 @@ const mockPrisma = {
   atribuicaoHorarioTurno: { findMany: jest.fn() },
   horarioTurnoProfissional: { findMany: jest.fn() },
   utilizador: { findMany: jest.fn() },
-  turno: { findFirst: jest.fn() },
+  atribuicaoDoente: { findMany: jest.fn() },
+  turno: { findMany: jest.fn() },
 };
 
 const mockNotificacoes = {
@@ -128,7 +129,8 @@ describe('AlertasService', () => {
       mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([]);
       mockPrisma.horarioTurnoProfissional.findMany.mockResolvedValue([]);
       mockPrisma.utilizador.findMany.mockResolvedValue([]);
-      mockPrisma.turno.findFirst.mockResolvedValue(null);
+      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([]);
+      mockPrisma.turno.findMany.mockResolvedValue([]);
     });
 
     it('cria alerta SOS com urgencia=true', async () => {
@@ -161,6 +163,33 @@ describe('AlertasService', () => {
         expect.any(String),
         expect.any(Object),
       );
+    });
+
+    const avisados = () => mockNotificacoes.enviarParaUtilizadores.mock.calls.flatMap((c: [string[]]) => c[0]).sort();
+
+    it('avisa também os enfermeiros do doente e a chefia, sem turno aberto à mão', async () => {
+      mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([
+        { utilizador: { id: 'med1', role: 'medico', subRole: null } },
+        { utilizador: { id: 'enf1', role: 'enfermeiro', subRole: null } },
+      ]);
+      mockPrisma.utilizador.findMany.mockResolvedValue([{ id: 'chefe1' }]);
+
+      await service.acionarSOS('d1', 'u1');
+
+      expect(avisados()).toEqual(['chefe1', 'enf1', 'med1']);
+    });
+
+    it('não avisa, como enfermeiro do doente, quem acionou o SOS; e ninguém recebe duas vezes', async () => {
+      mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([
+        { utilizador: { id: 'med1', role: 'medico', subRole: null } },
+        { utilizador: { id: 'enf1', role: 'enfermeiro', subRole: null } },
+        { utilizador: { id: 'chefe1', role: 'enfermeiro', subRole: 'chefe_enfermeiros' } },
+      ]);
+      mockPrisma.utilizador.findMany.mockResolvedValue([{ id: 'chefe1' }, { id: 'med1' }]);
+
+      await service.acionarSOS('d1', 'enf1');
+
+      expect(avisados()).toEqual(['chefe1', 'med1']);
     });
 
     it('usa fallback para todos os médicos activos quando sem atribuição e sem turno', async () => {
