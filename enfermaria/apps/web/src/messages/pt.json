@@ -1646,5 +1646,15 @@
     "durationPlaceholder": "Até nova ordem",
     "forIndication": "Para: {indicacao}",
     "until": "Até {data}"
+  },
+  "pendingRecords": {
+    "title": "{n, plural, one {# registo por enviar.} other {# registos por enviar.}}",
+    "body": "O servidor não respondeu; o envio é repetido automaticamente. Não feche esta página.",
+    "sending": "A enviar…",
+    "retryNow": "Tentar agora",
+    "refusedTitle": "Não registado: {descricao}.",
+    "dismiss": "Visto",
+    "queued": "Sem resposta do servidor: o registo ficou por enviar e segue automaticamente.",
+    "vitals": "Sinais vitais das {hora}"
   }
 }
