@@ -139,7 +139,7 @@
     "app/(dashboard)/(clinico)/doentes/[id]/page.tsx": 2,
     "app/(dashboard)/(clinico)/doentes/doentes-cliente.tsx": 2,
     "app/(dashboard)/(gestao)/auditoria/page.tsx": 1,
-    "app/(dashboard)/(gestao)/dashboard-executivo/page.tsx": 10,
+    "app/(dashboard)/(gestao)/dashboard-executivo/graficos.tsx": 10,
     "app/(dashboard)/(gestao)/dashboard-qualidade/page.tsx": 3,
     "app/(dashboard)/(gestao)/horarios/page.tsx": 2,
     "app/(dashboard)/(gestao)/trocas/page.tsx": 1,

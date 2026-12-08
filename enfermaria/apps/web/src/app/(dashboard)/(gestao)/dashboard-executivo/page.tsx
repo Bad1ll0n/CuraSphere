@@ -1,15 +1,16 @@
 'use client';
 
-import { formatarDiaMes } from '@/lib/formatar';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { SkeletonCard } from '@/components/skeleton';
-import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, CartesianGrid,
-} from 'recharts';
+
+// O recharts só se descarrega quando os gráficos aparecem (orçamento de 400 KB gzip por rota).
+const carregarGraficos = () => import('./graficos');
+const GraficoOcupacao = dynamic(() => carregarGraficos().then((m) => m.GraficoOcupacao), { ssr: false, loading: () => <div style={{ height: 200 }} /> });
+const GraficoFaturacao = dynamic(() => carregarGraficos().then((m) => m.GraficoFaturacao), { ssr: false, loading: () => <div style={{ height: 200 }} /> });
 
 interface DashExec {
   doentes: { internados: number; ambulatorio: number; pendenteCama: number; mediaInternamento: number };
@@ -27,11 +28,6 @@ interface DashExec {
 
 function fmt(v: number) {
   return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v);
-}
-
-function fmtK(v: number) {
-  if (v >= 1000) return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 0 }).format(v);
-  return fmt(v);
 }
 
 function BigStat({ label, value, sub, cor }: { label: string; value: string | number; sub?: string; cor: string }) {
@@ -91,27 +87,6 @@ const ROLE_LABEL: Record<string, string> = {
   tecnico_saude: 'Técnicos de Saúde', operacional: 'Operacionais',
   ti: 'TI', qualidade: 'Qualidade', direcao: 'Direção',
 };
-
-function CustomTooltipOcupacao({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-white border border-slate-200 rounded-xl shadow-md text-xs" style={{ padding: '10px 14px' }}>
-      <p className="font-semibold text-slate-700" style={{ marginBottom: '4px' }}>{label}</p>
-      <p className="text-indigo-600">Ocupadas: <strong>{payload[0]?.value}</strong></p>
-      <p className="text-slate-500">Taxa: <strong>{payload[0]?.payload?.taxa}%</strong></p>
-    </div>
-  );
-}
-
-function CustomTooltipFaturacao({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-white border border-slate-200 rounded-xl shadow-md text-xs" style={{ padding: '10px 14px' }}>
-      <p className="font-semibold text-slate-700" style={{ marginBottom: '4px' }}>{label}</p>
-      <p className="text-green-600">Total: <strong>{fmt(payload[0]?.value ?? 0)}</strong></p>
-    </div>
-  );
-}
 
 export default function DashboardExecutivo() {
   const tA11y = useTranslations('a11y'); // UX-15: nomes acessíveis traduzidos
@@ -200,21 +175,7 @@ export default function DashboardExecutivo() {
           {dados.tendenciaOcupacao?.length > 0 && (
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm" style={{ padding: '24px' }}>
               <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '20px' }}>Tendência de Ocupação — 14 dias</h2>
-              <ResponsiveContainer width="100%" height={200}>
-                <AreaChart data={dados.tendenciaOcupacao} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="gradOcup" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#6366f1" stopOpacity={0.2} />
-                      <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="data" tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={formatarDiaMes} />
-                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <Tooltip content={<CustomTooltipOcupacao />} />
-                  <Area type="monotone" dataKey="ocupadas" stroke="#6366f1" strokeWidth={2} fill="url(#gradOcup)" dot={false} activeDot={{ r: 4 }} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <GraficoOcupacao dados={dados.tendenciaOcupacao} />
             </div>
           )}
 
@@ -246,15 +207,7 @@ export default function DashboardExecutivo() {
           {dados.tendenciaFaturacao?.length > 0 && (
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm" style={{ padding: '24px' }}>
               <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '20px' }}>Faturação — 6 Meses</h2>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={dados.tendenciaFaturacao} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={v => fmtK(v)} width={72} />
-                  <Tooltip content={<CustomTooltipFaturacao />} />
-                  <Bar dataKey="total" fill="#22c55e" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <GraficoFaturacao dados={dados.tendenciaFaturacao} />
             </div>
           )}
 
