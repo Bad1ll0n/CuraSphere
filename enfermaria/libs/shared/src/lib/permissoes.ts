@@ -104,6 +104,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   '/atribuicoes': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
   '/passagem-turno': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
   '/turno/medicacoes': { roles: [...ROLES_MEDICO, 'enfermeiro', ...ROLES_FARMACIA] },
+  // API: GET /contingencia/folha = medico, enfermeiro (o serviço inteiro só às chefias).
+  '/contingencia': { roles: [...ROLES_MEDICO, 'enfermeiro'] },
   '/farmacia-clinica': { roles: [...ROLES_FARMACIA, ...ROLES_MEDICO] },
   // API: trocas sem @Roles — qualquer profissional com turnos.
   '/trocas': { roles: [...ROLES_CLINICO] },
