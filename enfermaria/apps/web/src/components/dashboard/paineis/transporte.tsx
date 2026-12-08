@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { prioridadeCor, StatCard, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardTransporte({ utilizador }: { utilizador: any }) {
   const { data: pedidos = [], isLoading } = useQuery<any[]>({
@@ -23,6 +24,7 @@ export function DashboardTransporte({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Pedidos Pendentes" value={pendentes.length} color={pendentes.length > 0 ? 'bg-amber-500' : 'bg-slate-400'} />
         <StatCard label="Em Curso" value={emCurso.length} color={emCurso.length > 0 ? 'bg-blue-600' : 'bg-slate-400'} />

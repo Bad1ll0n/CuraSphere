@@ -42,7 +42,7 @@ describe('ResumoDoenteService', () => {
     prisma.doente.findMany.mockResolvedValue([{
       id: 'd1', nome: 'Ana', numeroProcesso: 'P1', dataNascimento: null, estado: 'estavel', emIsolamento: false, avaliacaoAlergias: 'nao_avaliado',
       decisaoNaoReanimar: false, cama: null, alergias: [], sinaisVitais: [],
-      tarefas: [{ prioridade: 'urgente' }, { prioridade: 'normal' }],
+      tarefas: [{ prioridade: 'urgente' }, { prioridade: 'alta' }], // a alta não conta como urgente
       // De hora a hora, iniciada há 6 h, sem administrações: há tomas em atraso e uma devida agora.
       medicacoes: [{ id: 'm1', nome: 'X', frequencia: '1/1h', iniciadoEm: new Date(agora - 6 * 3_600_000), registos: [] }],
     }]);
