@@ -21,6 +21,8 @@ export const ROLES_TI         = ['ti'];
 export const ROLES_QUALIDADE  = ['qualidade'];
 export const ROLES_DIRECAO    = ['direcao'];
 export const ROLES_CLINICO    = [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_SAUDE, ...ROLES_FARMACIA];
+/** Chefias (sub-papéis): quem gere a equipa de enfermagem ou o serviço médico. */
+export const ROLES_CHEFIAS    = ['supervisor_enfermagem', 'chefe_enfermeiros', 'head_nurse', 'chefe_medicos', 'diretor_medico', 'medico_gestor'];
 
 /**
  *  - `roles`          → papel OU sub-papel (espelha o RolesGuard da API).
@@ -52,7 +54,9 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   '/dashboard': { roles: [...ROLES_CLINICO, ...ROLES_ADMIN] },
   '/dashboard-executivo': { roles: [...ROLES_DIRECAO] },
   '/dashboard-ti': { roles: [...ROLES_TI, ...ROLES_DIRECAO] },
-  '/dashboard-qualidade': { roles: [...ROLES_QUALIDADE, ...ROLES_DIRECAO, ...ROLES_MEDICO, 'enfermeiro'] },
+  // Indicadores do serviço para quem gere e decide (API: GET /dashboard/qualidade). Os profissionais
+  // vêem os do seu trabalho nos ecrãs do dia a dia.
+  '/dashboard-qualidade': { roles: [...ROLES_QUALIDADE, ...ROLES_DIRECAO, ...ROLES_CHEFIAS] },
   '/dashboard-qualidade/ia-insights': { roles: [...ROLES_QUALIDADE, ...ROLES_DIRECAO, 'supervisor_enfermagem'] },
   '/risco-clinico': { roles: [...ROLES_MEDICO, 'supervisor_enfermagem', ...ROLES_DIRECAO] },
   '/doentes': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_SAUDE, ...ROLES_FARMACIA] },
