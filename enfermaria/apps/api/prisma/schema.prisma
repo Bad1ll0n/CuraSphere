@@ -155,6 +155,8 @@ model Utilizador {
   agendas                            AgendaMedico[]              @relation("AgendaMedico")
   problemasRegistados                ProblemaClinico[]           @relation("ProblemaRegistado")
   manutencoesReportadas              Manutencao[]                @relation("ManutencaoReportada")
+  instrucoesEquipamentos             Equipamento[]               @relation("InstrucoesEquipamentoAutor")
+  videosEquipamento                  VideoEquipamento[]          @relation("VideoEquipamentoAutor")
   manutencoesTecnico                 Manutencao[]                @relation("ManutencaoTecnico")
   alertasAcusados                    AlertaClinico[]             @relation("AlertaAcusador")
   // RH
@@ -2537,8 +2539,34 @@ model Equipamento {
   criadoEm          DateTime     @default(now())
   manutencoes       Manutencao[]
 
+  // Como se utiliza: texto simples e vídeos, no popup "Instruções".
+  instrucoes                 String?            @db.VarChar(10000)
+  instrucoesAtualizadasEm    DateTime?
+  instrucoesAtualizadasPorId String?
+  instrucoesAtualizadasPor   Utilizador?        @relation("InstrucoesEquipamentoAutor", fields: [instrucoesAtualizadasPorId], references: [id], onDelete: SetNull)
+  videos                     VideoEquipamento[]
+
   @@index([estado])
+  @@index([instrucoesAtualizadasPorId])
   @@map("equipamentos")
+}
+
+/// Vídeo de instruções. O ficheiro está no StorageService e só é servido pela API.
+model VideoEquipamento {
+  id            String      @id @default(uuid())
+  equipamentoId String
+  equipamento   Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
+  titulo        String      @db.VarChar(150)
+  mimeType      String // 'video/mp4' | 'video/webm' (detetado pelo conteúdo)
+  tamanhoBytes  Int
+  storageKey    String      @unique
+  criadoPorId   String?
+  criadoPor     Utilizador? @relation("VideoEquipamentoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  criadoEm      DateTime    @default(now())
+
+  @@index([equipamentoId])
+  @@index([criadoPorId])
+  @@map("videos_equipamento")
 }
 
 model Manutencao {
