@@ -41,7 +41,7 @@ describe('arrumarMenu() — o menu de cada papel', () => {
     const m = menu('enfermeiro', 'generalista');
     expect(hrefs(m.eu).sort()).toEqual(['/comunicacao', '/ferias', '/horarios', '/trocas']);
     expect(hrefs(m.mais)).toContain('/turno/medicacoes');
-    expect(hrefs(m.mais)).toContain('/dashboard-qualidade');
+    expect(hrefs(m.mais)).not.toContain('/dashboard-qualidade');
   });
 
   it('papel sem configuração: Início = 1.º dashboard visível, o resto em "Mais"', () => {

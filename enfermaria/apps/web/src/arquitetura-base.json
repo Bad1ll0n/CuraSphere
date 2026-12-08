@@ -71,7 +71,6 @@
     "app/(dashboard)/(gestao)/comunicacao/page.tsx": 5,
     "app/(dashboard)/(gestao)/eventos-adversos/page.tsx": 1,
     "app/(dashboard)/(gestao)/horarios/page.tsx": 8,
-    "app/(dashboard)/(gestao)/operacional/page.tsx": 1,
     "app/(dashboard)/(gestao)/relatorios/page.tsx": 3,
     "app/(dashboard)/(gestao)/rh/ausencias/page.tsx": 1,
     "app/(dashboard)/(gestao)/rh/avaliacoes/page.tsx": 1,

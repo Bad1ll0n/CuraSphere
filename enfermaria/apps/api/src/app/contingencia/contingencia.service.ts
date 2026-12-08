@@ -5,17 +5,15 @@ import { TenantContextService } from '../prisma/tenant-context.service';
 import { AcessoLeituraService } from '../common/auditoria/acesso-leitura.service';
 import { chaveDiaClinico } from '../common/clinico/dia-clinico.helper';
 import { classificarTomas, JANELA_ANTES_MS, tomasPlaneadas, type EstadoToma } from '../medicacao/posologia';
+import { ROLES_CHEFIAS } from '@org/shared';
 import { eAltoRisco } from '../medicacao/alto-risco';
 import type { UtilizadorAutenticado } from '../auth/pedido-autenticado';
 
 /**
  * Chefias que podem tirar a folha de um serviço inteiro (o enfermeiro/médico tira a dos seus doentes
- * do turno). Igual a `ROLES_CHEFIAS` de `@org/shared` (PR #189) — trocar por essa constante quando
- * entrar.
+ * do turno): as mesmas de `ROLES_CHEFIAS`.
  */
-export const CHEFIAS_FOLHA = [
-  'supervisor_enfermagem', 'chefe_enfermeiros', 'head_nurse', 'chefe_medicos', 'diretor_medico', 'medico_gestor',
-];
+export const CHEFIAS_FOLHA: readonly string[] = ROLES_CHEFIAS;
 
 /** Horas cobertas pela folha: o turno actual e o seguinte, com folga. */
 export const HORAS_FOLHA = 24;
