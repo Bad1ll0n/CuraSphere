@@ -9,6 +9,7 @@ import { ErroCarregamento } from '@/components/erro-carregamento';
 import type { Cama as SharedCama } from '@org/shared';
 import { PedidosCamaPainel } from './pedidos-cama-painel';
 import { Button } from '@/components/ui';
+import { IndicadorDirecto } from '@/components/servidor-indisponivel';
 
 interface Cama extends SharedCama {
   // PROD-03: atributos reais da cama e alta prevista do doente.
@@ -147,12 +148,7 @@ export default function CamasPagina() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-bold text-slate-900">Mapa de Camas</h1>
-            {sseConectado && (
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Em directo
-              </span>
-            )}
+            <IndicadorDirecto conectado={sseConectado} />
           </div>
           <p className="text-slate-500 text-sm" style={{ marginTop: '6px' }}>
             {ocupadas} de {camas.length} camas ocupadas

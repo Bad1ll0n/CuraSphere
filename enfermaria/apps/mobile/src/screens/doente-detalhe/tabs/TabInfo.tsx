@@ -7,6 +7,8 @@ import { estilosTematicos, LETRA, useEsquema } from '../../../lib/tema';
 interface Props {
   doente: any;
   alergias: any[];
+  /** A leitura das alergias falhou: não se pode dizer "sem alergias". */
+  erroAlergias?: boolean;
   contactos: any[];
   podeEditarDoente: boolean;
   podeRegistarVitais: boolean;
@@ -19,7 +21,7 @@ interface Props {
   onDarAlta: () => void;
 }
 
-export default function TabInfo({ doente, alergias, contactos, podeEditarDoente, podeRegistarVitais, podeDarAlta, onEditarDoente, onAdicionarAlergia, onRemoverAlergia, onAdicionarContacto, onRemoverContacto, onDarAlta }: Props) {
+export default function TabInfo({ doente, alergias, erroAlergias, contactos, podeEditarDoente, podeRegistarVitais, podeDarAlta, onEditarDoente, onAdicionarAlergia, onRemoverAlergia, onAdicionarContacto, onRemoverContacto, onDarAlta }: Props) {
   useEsquema(); // UX-24: volta a desenhar quando o telemóvel muda de claro para escuro
   return (
     <View style={s.secao}>
@@ -67,7 +69,7 @@ export default function TabInfo({ doente, alergias, contactos, podeEditarDoente,
             </TouchableOpacity>
           )}
         </View>
-        {alergias.length === 0 ? <EmptyState text="Sem alergias registadas" /> : alergias.map((a: any) => {
+        {alergias.length === 0 ? <EmptyState text={erroAlergias ? 'Não foi possível carregar as alergias' : 'Sem alergias registadas'} /> : alergias.map((a: any) => {
           const cor = a.severidade === 'anafilaxia' ? '#ef4444' : a.severidade === 'grave' ? '#f97316' : a.severidade === 'moderada' ? '#f59e0b' : '#64748b';
           return (
             <View key={a.id} style={s.alergiaRow}>

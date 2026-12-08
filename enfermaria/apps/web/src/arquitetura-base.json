@@ -8,7 +8,7 @@
     "app/(dashboard)/(clinico)/doentes/[id]/components/medicacao-panel.tsx": 859,
     "app/(dashboard)/(clinico)/doentes/[id]/page.tsx": 1451,
     "app/(dashboard)/(clinico)/iacs/page.tsx": 638,
-    "app/(dashboard)/(clinico)/urgencia/page.tsx": 1132,
+    "app/(dashboard)/(clinico)/urgencia/page.tsx": 1128,
     "app/(dashboard)/(gestao)/horarios/page.tsx": 1401,
     "app/(dashboard)/(suporte)/farmacia/page.tsx": 891,
     "app/(dashboard)/nav-data.tsx": 805,

@@ -11,6 +11,7 @@ import { RoleGuard } from '@/components/role-guard';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { ErroCarregamento } from '@/components/erro-carregamento';
 import { Button } from '@/components/ui';
+import { IndicadorDirecto } from '@/components/servidor-indisponivel';
 
 const ROLES_CLINICOS_URGENCIA = ['medico', 'enfermeiro', 'auxiliar', 'tecnico_saude', 'farmaceutico'];
 
@@ -356,12 +357,7 @@ function UrgenciaPageInner() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-slate-900">Urgência</h1>
-            {sseConectado && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-full" style={{ padding: '3px 10px' }}>
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                Em directo
-              </span>
-            )}
+            <IndicadorDirecto conectado={sseConectado} />
           </div>
           <p className="text-slate-500 text-sm" style={{ marginTop: '4px' }}>Lista de espera e triagem de Manchester</p>
         </div>

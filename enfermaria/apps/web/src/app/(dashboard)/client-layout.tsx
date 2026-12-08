@@ -14,6 +14,8 @@ import { filtrarMenus, rotaPermitida } from './nav-data';
 import { FilaAlertasCriticos, chaveAlerta, type AlertaCritico } from './sos-banner';
 import { useAlertaSonoro } from '@/lib/alerta-sonoro';
 import { SocketStatusBanner } from '@/components/socket-status-banner';
+import { EcraServidorIndisponivel, ServidorIndisponivelBanner } from '@/components/servidor-indisponivel';
+import { useLigacaoServidor } from '@/lib/estado-ligacao';
 import { FilaRegistos } from '@/components/fila-registos';
 import { SidebarNav } from './sidebar-nav';
 import { RouteGuard } from './route-guard';
@@ -37,7 +39,8 @@ import { NOVIDADE_MAIS_RECENTE } from '@/lib/novidades';
 import { Button } from '@/components/ui';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { utilizador, loading, logout, passwordAviso } = useAuth();
+  const { utilizador, loading, semServidor, logout, passwordAviso } = useAuth();
+  const ligacao = useLigacaoServidor();
   const modulosDesligados = useModulosDesligados();
   const tCommon = useTranslations('common');
   const tLayout = useTranslations('layout');
@@ -108,12 +111,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     },
   });
 
+  // O servidor voltou (ou a sessão acabou de ser confirmada depois de uma falha): o canal em tempo
+  // real desistiu durante a falha e ficava desligado até alguém carregar em "Tentar ligar de novo".
+  useEffect(() => {
+    if (!ligacao.emBaixo && utilizador && estadoTempoReal === 'falhou') reconectarTempoReal();
+  }, [ligacao.emBaixo, utilizador?.id]); // só nas transições, não a cada mudança do estado do canal
+
   // UX-21: aviso aos 13 min, fim aos 15 (os rascunhos ficam para o mesmo profissional) e bloqueio
   // rápido do posto. Antes: `api.post('/auth/logout')` em silêncio, sem limpar a cache de dados.
   const sessao = useSessaoPosto(utilizador?.id ?? null, () => logout({ manterRascunhos: true, motivo: 'inatividade' }));
 
   useEffect(() => {
-    if (!loading && !utilizador) { router.push('/login'); return; }
+    // Servidor em baixo não é falta de sessão: fica o ecrã de servidor indisponível.
+    if (!loading && !utilizador) { if (!semServidor) router.push('/login'); return; }
     if (!loading && utilizador && pathname === '/dashboard') {
       if (utilizador.role === 'ti') router.replace('/dashboard-ti');
       else if (utilizador.role === 'operacional') router.replace('/operacional');
@@ -122,7 +132,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       const chave = `curasphere_tour_${utilizador.id}`;
       if (!localStorage.getItem(chave)) setMostrarTour(true);
     }
-  }, [utilizador, loading, router, pathname]);
+  }, [utilizador, loading, semServidor, router, pathname]);
+
+  if (!loading && !utilizador && semServidor) return <EcraServidorIndisponivel />;
 
   if (loading || !utilizador) return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -235,7 +247,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <DarkModeToggle />
         </div>
         <ToastProvider>
-          <SocketStatusBanner estado={estadoTempoReal} onReconectar={reconectarTempoReal} />
+          <ServidorIndisponivelBanner />
+          {/* Com o servidor em baixo, o aviso de cima já cobre o tempo real. */}
+          {!ligacao.emBaixo && <SocketStatusBanner estado={estadoTempoReal} onReconectar={reconectarTempoReal} />}
           <FilaRegistos />
           {passwordAviso.ativo && (
             <div className="bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-4" style={{ padding: '10px 24px' }}>
