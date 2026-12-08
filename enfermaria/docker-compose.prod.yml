@@ -48,6 +48,7 @@ services:
           -c archive_timeout=300 \
           -c 'archive_command=/scripts/arquivar-wal.sh %p %f' \
           -c max_wal_senders=3 \
+          -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP:-10GB} \
           -c shared_preload_libraries=pg_stat_statements \
           -c pg_stat_statements.track=top \
           -c pg_stat_statements.max=5000 \
@@ -278,7 +279,7 @@ services:
     environment:
       # A3: a app liga-se com um papel próprio, sem superuser (criado pelo serviço `migrate`):
       # um superuser ignora os grants e pode desligar os triggers do trilho de auditoria.
-      DATABASE_URL:            "postgresql://${DB_APP_USER:-curasphere_app}:${DB_APP_PASSWORD:?DB_APP_PASSWORD em falta no .env.prod (papel da app sem superuser — A3)}@postgres:5432/${DB_NAME:-enfermaria}?schema=public"
+      DATABASE_URL:            "postgresql://${DB_APP_USER:-curasphere_app}:${DB_APP_PASSWORD:?DB_APP_PASSWORD em falta no .env.prod (papel da app sem superuser — A3)}@${DB_HOST:-postgres}:${DB_PORT:-5432}/${DB_NAME:-enfermaria}?schema=public"
       # PERF-01: pool do `pg` (ver .env.example).
       DB_POOL_MAX:             ${DB_POOL_MAX:-20}
       DB_POOL_TIMEOUT_MS:      ${DB_POOL_TIMEOUT_MS:-10000}
@@ -479,10 +480,12 @@ services:
     tmpfs: ["/tmp:size=64m,noexec,nosuid"]
     working_dir: /workspace/apps/api
     environment:
-      DATABASE_URL: "postgresql://${DB_USER:?DB_USER em falta no .env.prod}:${DB_PASSWORD:?DB_PASSWORD em falta no .env.prod}@postgres:5432/${DB_NAME:-enfermaria}?schema=public"
+      DATABASE_URL: "postgresql://${DB_USER:?DB_USER em falta no .env.prod}:${DB_PASSWORD:?DB_PASSWORD em falta no .env.prod}@${DB_HOST:-postgres}:${DB_PORT:-5432}/${DB_NAME:-enfermaria}?schema=public"
       # A3: o script de triggers cria/atualiza o papel da app (sem superuser) com que o `api` se liga.
       DB_APP_USER:     ${DB_APP_USER:-curasphere_app}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD em falta no .env.prod (papel da app sem superuser — A3)}
+      # Ponto 5: com réplica em espera noutro host, o script cria o papel de replicação (só REPLICATION).
+      DB_REPLICACAO_PASSWORD: ${DB_REPLICACAO_PASSWORD:-}
     command: ["sh", "-c", "pnpm exec prisma migrate deploy && node scripts/apply-audit-triggers.mjs"]
     depends_on:
       postgres:
@@ -710,7 +713,8 @@ services:
     container_name: curasphere-alertmanager
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]  # OPS-17: nenhum processo ganha privilégios (setuid)
-    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    # Ponto 5: o arrancar.sh junta PagerDuty/SMS ao on-call quando há segredos (ver o script).
+    entrypoint: ["sh", "/etc/alertmanager/arrancar.sh"]
     volumes:
       - ./monitoring/alertmanager:/etc/alertmanager:ro
       - alertmanager_data:/alertmanager

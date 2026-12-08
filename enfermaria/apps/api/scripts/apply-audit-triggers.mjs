@@ -49,6 +49,9 @@ async function main() {
   if (process.env.DB_APP_USER || process.env.DB_APP_PASSWORD) {
     await configurarPapelApp(pool, process.env.DB_APP_USER, process.env.DB_APP_PASSWORD);
   }
+  if (process.env.DB_REPLICACAO_PASSWORD) {
+    await configurarPapelReplicacao(pool, process.env.DB_REPLICACAO_PASSWORD);
+  }
 
   const total = (await pool.query("SELECT count(*) FROM information_schema.triggers WHERE trigger_name='curasphere_audit'")).rows[0].count;
   console.log(`Triggers de auditoria aplicados a ${aplicadas} tabelas (deny-list: ${[...DENY].join(', ')}).`);
@@ -103,6 +106,32 @@ async function configurarPapelApp(pool, utilizador, password) {
       await c.query(`REVOKE UPDATE, DELETE, TRUNCATE ON "${t}" FROM ${papel}`);
     }
     console.log(`Papel da app ${utilizador}: sem superuser; DML nas tabelas; trilho de auditoria só INSERT/SELECT.`);
+  } finally {
+    c.release();
+  }
+}
+/** Mesmas regras da password do papel da app: o verificador SCRAM calcula-se aqui. */
+function validarPassword(nome, password) {
+  if (password.length < 16) throw new Error(`${nome} tem de ter pelo menos 16 caracteres.`);
+  if (!/^[\x21-\x7e]+$/.test(password)) throw new Error(`${nome}: só caracteres ASCII imprimíveis, sem espaços.`);
+}
+
+/**
+ * Ponto 5 — o papel com que a réplica em espera (docker-compose.replica.yml) copia a base e
+ * recebe o WAL. Só REPLICATION, sem privilégios nas tabelas. ATENÇÃO: a replicação física copia
+ * a base inteira — quem tem esta password e chega à porta do primário leva todos os dados. Guarda-se
+ * como a DB_PASSWORD, e a porta só se publica na rede privada entre os hosts (DB_REPLICACAO_IP).
+ */
+const PAPEL_REPLICACAO = 'curasphere_replicacao';
+async function configurarPapelReplicacao(pool, password) {
+  validarPassword('DB_REPLICACAO_PASSWORD', password);
+  const c = await pool.connect();
+  try {
+    const existe = (await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [PAPEL_REPLICACAO])).rows[0];
+    if (!existe) await c.query(`CREATE ROLE ${PAPEL_REPLICACAO} LOGIN REPLICATION`);
+    // Sempre: repõe os atributos e roda a password (verificador SCRAM, nunca o texto — ver o papel da app).
+    await c.query(`ALTER ROLE ${PAPEL_REPLICACAO} LOGIN REPLICATION NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD ${c.escapeLiteral(verificadorScram(password))}`);
+    console.log(`Papel de replicação ${PAPEL_REPLICACAO}: só REPLICATION (para a réplica em espera).`);
   } finally {
     c.release();
   }

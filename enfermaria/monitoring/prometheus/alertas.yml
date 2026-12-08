@@ -32,6 +32,15 @@ groups:
         annotations:
           resumo: "O Prometheus não consegue recolher {{ $labels.job }} ({{ $labels.instance }})."
 
+      # Ponto 5: um canal de alerta que não entrega (PagerDuty, SMS, email) é um on-call surdo.
+      # Este alerta segue pelos canais que ainda funcionam.
+      - alert: AlertasNaoEntregues
+        expr: increase(alertmanager_notifications_failed_total[15m]) > 0
+        for: 0m
+        labels: { severidade: critico }
+        annotations:
+          resumo: "O Alertmanager não conseguiu entregar alertas por {{ $labels.integration }} nos últimos 15 min — verificar o segredo e o serviço."
+
       - alert: PostgresEmBaixo
         expr: pg_up == 0
         for: 1m
