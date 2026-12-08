@@ -16,14 +16,17 @@ import { EpisodiosModule } from '../episodios/episodios.module';
 import { AltaService } from './alta.service';
 import { ListagemDoentesService } from './listagem-doentes.service';
 import { RegistoUtenteService } from './registo-utente.service';
+import { EquipaDoenteController } from './equipa-doente.controller';
+import { EquipaDoenteService } from './equipa-doente.service';
 
 @Module({
   imports: [PrismaModule, NotificacoesModule, AiClinicoModule, WebhooksModule, BreakGlassModule, EpisodiosModule],
-  controllers: [DoenteController, QuiosqueController],
+  controllers: [DoenteController, EquipaDoenteController, QuiosqueController],
   providers: [
     RegistoUtenteService,
     DoenteService,
     ListagemDoentesService,
+    EquipaDoenteService,
     AltaService,
     CartaAltaService,
     PdfService,
