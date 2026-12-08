@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { HORAS_TURNO } from '@org/shared';
+import { HORAS_TURNO, escalaEscolhida, turnosDoProfissional } from '@org/shared';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { DotacaoPanel } from './dotacao-panel';
+import { AvisoSemEscala, EscolhaEscala, SemTurnos } from './escolha-escala';
 import { Button } from '@/components/ui';
 
 interface HorarioTurno {
@@ -19,6 +20,7 @@ interface Escala {
   id: string;
   mes: number;
   ano: number;
+  servico: string;
   turnos: HorarioTurno[];
 }
 
@@ -63,8 +65,9 @@ export default function HorariosPagina() {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth() + 1);
   const [ano, setAno] = useState(hoje.getFullYear());
-  const [escala, setEscala] = useState<Escala | null>(null);
-  const [, setMeuHorario] = useState<any[]>([]);
+  const [escalas, setEscalas] = useState<Escala[]>([]);
+  const [servicoEscolhido, setServicoEscolhido] = useState<string | null>(null);
+  const escala = escalaEscolhida<HorarioTurno, Escala>(escalas, servicoEscolhido);
   const [profissionais, setProfissionais] = useState<Utilizador[]>([]);
   const [ausencias, setAusencias] = useState<Ausencia[]>([]);
   const [loading, setLoading] = useState(true);
@@ -128,15 +131,13 @@ export default function HorariosPagina() {
     setLoading(true);
     setErro('');
     try {
-      const [escalR, meuR, ausenciasR, minhasFolgasR, minhasTrocasR] = await Promise.all([
-        api.get(`/horarios/mes?mes=${mes}&ano=${ano}`).catch(() => ({ data: null })),
-        api.get(`/horarios/meu?mes=${mes}&ano=${ano}`),
+      const [escalasR, ausenciasR, minhasFolgasR, minhasTrocasR] = await Promise.all([
+        api.get(`/horarios/escalas?mes=${mes}&ano=${ano}`), // se falhar, é erro: não pode parecer que não há escala
         api.get(`/horarios/ausencias?mes=${mes}&ano=${ano}`).catch(() => ({ data: [] })),
         api.get('/rh/ausencias/minhas').catch(() => ({ data: [] })),
         api.get('/rh/trocas-folga/minhas').catch(() => ({ data: [] })),
       ]);
-      setEscala(escalR.data);
-      setMeuHorario(meuR.data);
+      setEscalas(escalasR.data ?? []);
       setAusencias(ausenciasR.data ?? []);
       setMinhasFolgas((minhasFolgasR.data ?? []).filter((a: any) => a.tipo === 'folga'));
       setMinhasTrocas(minhasTrocasR.data ?? []);
@@ -147,7 +148,7 @@ export default function HorariosPagina() {
     }
   };
 
-  useEffect(() => { carregar(); }, [mes, ano]);
+  useEffect(() => { setServicoEscolhido(null); carregar(); }, [mes, ano]);
 
   useEffect(() => {
     if (!diaSelecionado || utilizador?.role !== 'medico') { setConsultasDia([]); return; }
@@ -187,7 +188,7 @@ export default function HorariosPagina() {
     tecnico_saude: 'O seu horário depende das sessões agendadas.',
   };
 
-  const turnosPorDia = escala?.turnos.reduce<Record<string, HorarioTurno[]>>((acc, t) => {
+  const turnosPorDia = (verApenasSeus ? turnosDoProfissional(escalas, utilizador?.id) : escala?.turnos ?? []).reduce<Record<string, HorarioTurno[]>>((acc, t) => {
     // Não-chefes: ver turnos do seu role+serviço OU turnos onde está pessoalmente (fallback)
     if (verApenasSeus) {
       const euEstou = t.profissionais.some((p) => p.utilizador.id === utilizador?.id);
@@ -211,7 +212,7 @@ export default function HorariosPagina() {
     if (!acc[dia]) acc[dia] = [];
     acc[dia].push(t);
     return acc;
-  }, {}) ?? {};
+  }, {});
 
   const diasDoMes = Array.from({ length: new Date(ano, mes, 0).getDate() }, (_, i) => {
     const d = new Date(ano, mes - 1, i + 1);
@@ -302,7 +303,7 @@ export default function HorariosPagina() {
     setGerandoAuto(true);
     setResultadoAuto(null);
     try {
-      const r = await api.post('/horarios/gerar-automatico', { mes, ano });
+      const r = await api.post('/horarios/gerar-automatico', { mes, ano, ...(escala?.servico ? { servico: escala.servico } : {}) });
       setResultadoAuto(r.data);
       await carregar();
     } catch (err: any) {
@@ -437,12 +438,13 @@ export default function HorariosPagina() {
     <div style={{ padding: '40px 48px', maxWidth: '1280px', margin: '0 auto' }}>
 
       {/* Header */}
-      <div className="flex items-start justify-between" style={{ marginBottom: '32px' }}>
+      <div className="flex flex-wrap gap-4 items-start justify-between" style={{ marginBottom: '32px' }}>
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Horários</h1>
           <p className="text-slate-500 text-sm" style={{ marginTop: '6px' }}>Escala de {meses[mes - 1]} {ano}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {isChefe && <EscolhaEscala escalas={escalas} servico={servicoEscolhido ?? escala?.servico ?? ''} onEscolher={setServicoEscolhido} />}
           <select value={mes} onChange={(e) => setMes(Number(e.target.value))}
             className="bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 shadow-sm"
             style={{ padding: '10px 14px' }}>
@@ -456,9 +458,8 @@ export default function HorariosPagina() {
         </div>
       </div>
 
-
       {/* PROD-17: dotação segura por serviço (cálculo determinístico, sem LLM) — apenas chefes */}
-      {(['chefe_enfermeiros', 'chefe_turno'].includes(utilizador?.subRole ?? '') || utilizador?.role === 'direcao') && <DotacaoPanel mes={mes} ano={ano} podeEditar={utilizador?.subRole === 'chefe_enfermeiros'} />}
+      {(['chefe_enfermeiros', 'chefe_turno'].includes(utilizador?.subRole ?? '') || utilizador?.role === 'direcao') && <DotacaoPanel mes={mes} ano={ano} onGerada={(s) => { setServicoEscolhido(s); carregar(); }} podeEditar={utilizador?.subRole === 'chefe_enfermeiros'} />}
 
       {loading ? (
         <div className="flex items-center justify-center gap-3 text-slate-500" style={{ paddingTop: '60px' }}>
@@ -477,31 +478,30 @@ export default function HorariosPagina() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
           </div>
-          <p className="text-slate-500 font-medium" style={{ marginBottom: '6px' }}>Sem escala para {meses[mes - 1]} {ano}</p>
-          <p className="text-slate-500 text-sm" style={{ marginBottom: '24px' }}>Ainda não foi criada uma escala para este mês</p>
-          {isChefe && (
-            <div className="flex gap-3">
-              <Button variant="secondary" onClick={async () => { await api.post('/horarios', { mes, ano }); carregar(); }}
-                style={{ padding: '10px 24px', fontSize: '14px' }}>
-                Criar Escala Vazia
-              </Button>
-              <Button variant="primary" className="flex gap-2" onClick={gerarAutomatico} disabled={gerandoAuto}
-                style={{ padding: '10px 24px', fontSize: '14px' }}>
-                {gerandoAuto ? (
-                  <>
-                    <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    A gerar...
-                  </>
-                ) : 'Gerar Automaticamente'}
-              </Button>
-            </div>
-          )}
+          <p className="text-slate-500 font-medium" style={{ marginBottom: '6px' }}>Sem escala {escalas.length > 0 && 'geral '}para {meses[mes - 1]} {ano}</p>
+          <AvisoSemEscala escalas={escalas} />
+          <div className="flex gap-3">
+            <Button variant="secondary" onClick={async () => { await api.post('/horarios', { mes, ano }); carregar(); }}
+              style={{ padding: '10px 24px', fontSize: '14px' }}>
+              Criar Escala Vazia
+            </Button>
+            <Button variant="primary" className="flex gap-2" onClick={gerarAutomatico} disabled={gerandoAuto}
+              style={{ padding: '10px 24px', fontSize: '14px' }}>
+              {gerandoAuto ? (
+                <>
+                  <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  A gerar...
+                </>
+              ) : 'Gerar Automaticamente'}
+            </Button>
+          </div>
         </div>
       ) : (
         <>
+          {verApenasSeus && !mensagemSemTurnos[utilizador?.role ?? ''] && Object.keys(turnosPorDia).length === 0 && <SemTurnos />}
           {verApenasSeus && mensagemSemTurnos[utilizador?.role ?? ''] && (
             <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl" style={{ padding: '12px 16px', marginBottom: '20px' }}>
               <svg className="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1227,7 +1227,6 @@ export default function HorariosPagina() {
                       setModalDia(diaSelecionado);
                     }}
                     disabled={turnosDia.length >= 3}
-                    
                     style={{ padding: '10px', marginBottom: '20px' }}>
                     {turnosDia.length >= 3 ? 'Todos os turnos preenchidos' : '+ Adicionar Turno'}
                   </Button>

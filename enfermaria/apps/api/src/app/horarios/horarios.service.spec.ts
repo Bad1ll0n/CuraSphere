@@ -47,6 +47,16 @@ describe('HorariosService', () => {
     });
   });
 
+  describe('escalasDoMes()', () => {
+    it('devolve as escalas de todos os serviços, e não só a geral', async () => {
+      mockPrisma.escala.findMany.mockResolvedValue([{ ...escalaBase, servico: '' }, { ...escalaBase, id: 'esc-2', servico: 'internamento' }]);
+      const r = await service.escalasDoMes(6, 2026);
+      expect(r.map((e) => e.servico)).toEqual(['', 'internamento']);
+      expect(mockPrisma.escala.findMany.mock.calls[0][0]).toMatchObject({ where: { mes: 6, ano: 2026 }, orderBy: { servico: 'asc' } });
+      expect(mockPrisma.escala.findMany.mock.calls[0][0].where).not.toHaveProperty('servico');
+    });
+  });
+
   // ── buscarPorMes() ────────────────────────────────────────────────────────────
 
   describe('buscarPorMes()', () => {

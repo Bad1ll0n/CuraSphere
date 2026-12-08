@@ -1198,6 +1198,15 @@
     "teachings": "What we taught you",
     "noTeachings": "No teaching recorded yet."
   },
+  "rosters": {
+    "choose": "Roster to show",
+    "general": "General",
+    "generalMissing": "General (not created)",
+    "option": "{nome} ({n, plural, one {# shift} other {# shifts}})",
+    "none": "No roster has been created for this month yet",
+    "others": "Rosters already exist for this month: {nomes}. If you also create a general one, the same people may end up on two rosters.",
+    "noShifts": "There are no shifts to show this month."
+  },
   "staffing": {
     "title": "Safe staffing (current shift)",
     "hint": "Care hours needed by patient dependency vs hours of rostered nurses.",
