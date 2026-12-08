@@ -80,7 +80,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   // API: @Roles('tecnico_saude') na classe, sem sub-papel.
   '/especialidades': { roles: [...ROLES_SAUDE] },
   '/farmacia': { roles: [...ROLES_FARMACIA] },
-  '/banco-sangue': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_FARMACIA, ...ROLES_TI] },
+  // API: GET /transfusao/banco = medico, enfermeiro, farmaceutico, ti, direcao (o auxiliar não).
+  '/banco-sangue': { roles: [...ROLES_MEDICO, 'enfermeiro', ...ROLES_FARMACIA, ...ROLES_TI] },
   '/catalogo': { roles: [...ROLES_FARMACIA, ...ROLES_ADMIN, ...ROLES_MEDICO, ...ROLES_ENFERMAGEM], subRolesByRole: { administrativo: ['procurement', 'billing_officer'] } },
   '/fornecedores': { roles: [...ROLES_FARMACIA, ...ROLES_ADMIN], subRolesByRole: { administrativo: ['procurement'] } },
   '/operacional': { roles: [...ROLES_OPERACIONAL] },
@@ -104,7 +105,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   '/sistemas-externos': { roles: [...ROLES_TI, ...ROLES_DIRECAO], subRolesByRole: { ti: ['it_admin'] } },
   '/guidelines': { roles: [...ROLES_TI, ...ROLES_DIRECAO, ...ROLES_MEDICO, 'supervisor_enfermagem'], subRolesByRole: { ti: ['it_admin'] } },
   '/atribuicoes': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
-  '/passagem-turno': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
+  // API: /passagem-isbar = medico, enfermeiro (a passagem ISBAR é clínica; o auxiliar não).
+  '/passagem-turno': { roles: [...ROLES_MEDICO, 'enfermeiro'] },
   '/turno/medicacoes': { roles: [...ROLES_MEDICO, 'enfermeiro', ...ROLES_FARMACIA] },
   // API: GET /contingencia/folha = medico, enfermeiro (o serviço inteiro só às chefias).
   '/contingencia': { roles: [...ROLES_MEDICO, 'enfermeiro'] },
