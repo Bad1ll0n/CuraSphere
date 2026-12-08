@@ -17,6 +17,7 @@ import { pedirTexto } from '@/components/motivo-remocao';
 import { LeituraBcma, LEITURA_VAZIA, camposLeitura, leituraBloqueia, type EstadoLeitura } from '@/components/leitura-bcma';
 import { RegistoDiferido } from '@/components/registo-diferido';
 import { Button } from '@/components/ui';
+import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 
 // UX-07: o texto vem de mar.reason.<valor>.
 const MOTIVOS_NAO_ADMIN = ['recusou', 'contraindicacao', 'em_exame', 'indisponivel', 'outro'] as const;
@@ -63,6 +64,9 @@ function getCertasValues(med: Medicacao | undefined, t: T): string[] {
 
 export function MarCliente() {
   const toast = useToast();
+  const tFila = useTranslations('pendingRecords');
+  const chaveAdmin = useChaveAto();
+  const chaveNaoAdmin = useChaveAto();
   const t = useTranslations('mar');
   const tc = useTranslations('common');
   // ARQ-13: react-query. Administrar aqui invalida também "O meu turno" e a faixa do doente.
@@ -125,8 +129,11 @@ export function MarCliente() {
     if (!motivo) return;
     setRegistandoNaoAdmin(true);
     try {
-      await api.post(`/medicacao/${modalNaoAdmin}/nao-administrar`, { motivo });
-      toast.success(t('notGivenRecorded'));
+      const med = medicacoes.find((m) => m.id === modalNaoAdmin);
+      const r = await enviarRegisto(`/medicacao/${modalNaoAdmin}/nao-administrar`, { motivo },
+        { chave: chaveNaoAdmin.de(modalNaoAdmin), descricao: `${med?.nome ?? ''} — ${med?.doente.nome ?? ''}` });
+      chaveNaoAdmin.esquecer();
+      if (r.estado === 'enviado') toast.success(t('notGivenRecorded')); else toast.warning(tFila('queued'));
       setModalNaoAdmin(null);
       setMotivoSelecionado('recusou');
       setMotivoOutro('');
@@ -141,8 +148,11 @@ export function MarCliente() {
     if (!modalId || !todasMarcadas || leituraBloqueia(leitura)) return;
     setAdministrando(modalId);
     try {
-      await api.post(`/medicacao/${modalId}/administrar`, {
+      // Ponto 4: a mesma chave em todas as tentativas deste ato; com a API em baixo fica em fila
+      // com a hora em que foi dado (ocorridoEm), não a hora a que chegar ao servidor.
+      const r = await enviarRegisto(`/medicacao/${modalId}/administrar`, {
         doenteId: modalMed?.doente.id,
+        ocorridoEm: new Date().toISOString(),
         // Atestação, não verificação: o enfermeiro percorreu a lista à cabeceira, mas o
         // sistema não comparou nada. Reenviar aqui a dose e a via que o servidor nos
         // mandou faria com que ele as comparasse consigo próprio e gravasse uma
@@ -151,8 +161,9 @@ export function MarCliente() {
         observacoes: obs || undefined,
         ...camposLeitura(leitura),
         ...extra,
-      });
-      toast.success(t('administered'));
+      }, { chave: chaveAdmin.de(modalId), descricao: `${modalMed?.nome ?? ''} — ${modalMed?.doente.nome ?? ''}` });
+      chaveAdmin.esquecer();
+      if (r.estado === 'enviado') toast.success(t('administered')); else toast.warning(tFila('queued'));
       setModalId(null);
       setObs('');
       setCertas([false, false, false, false, false]);

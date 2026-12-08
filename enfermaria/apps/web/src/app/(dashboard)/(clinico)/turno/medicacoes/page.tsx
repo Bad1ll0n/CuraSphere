@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { HORAS_TURNO, ROTULO_TURNO, TIPOS_TURNO, turnoDaHora } from '@org/shared';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
+import { useTranslations } from 'next-intl';
+import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { ErroCarregamento } from '@/components/erro-carregamento';
 import { AdministrarMedicacaoDialog, type ConfirmacaoAdministracao } from '@/components/administrar-medicacao';
@@ -64,6 +66,8 @@ const SERVICOS = ['', 'Cardiologia', 'Ortopedia', 'Medicina Interna', 'Cirurgia'
 
 export default function TimelineMedicacoesPage() {
   const toast = useToast();
+  const tFila = useTranslations('pendingRecords');
+  const chaveAdmin = useChaveAto();
   const [turno, setTurno] = useState<Turno>(() => turnoDaHora(new Date().getHours()));
   const [servico, setServico] = useState(SERVICOS[0]);
   const [data, setData] = useState(new Date().toISOString().split('T')[0]);
@@ -104,9 +108,11 @@ export default function TimelineMedicacoesPage() {
     setAdministrando(med.medicacaoId);
     try {
       // UX-01: os 5 certos foram percorridos no diálogo — vai como atestação, como no MAR.
-      await api.post(`/medicacao/${med.medicacaoId}/administrar`, {
-        doenteId: med.doenteId, ...confirmacao, ...extra,
-      });
+      // Ponto 4: chave do ato (igual nas novas tentativas) e hora do ato; com a API em baixo fica em fila.
+      const r = await enviarRegisto(`/medicacao/${med.medicacaoId}/administrar`, {
+        doenteId: med.doenteId, ocorridoEm: new Date().toISOString(), ...confirmacao, ...extra,
+      }, { chave: chaveAdmin.de(`${med.medicacaoId}@${med.hora ?? ''}`), descricao: `${med.nome} ${med.dose} — ${med.doenteName}` });
+      chaveAdmin.esquecer();
       setConfirmar(null);
       // Marca localmente antes do recarregamento para o botão não voltar a ficar activo
       // na janela entre a resposta e a chegada da timeline nova.
@@ -123,7 +129,7 @@ export default function TimelineMedicacoesPage() {
             }
           : prev,
       );
-      toast.success('Medicação registada como administrada');
+      if (r.estado === 'enviado') toast.success('Medicação registada como administrada'); else toast.warning(tFila('queued'));
       await carregar();
     } catch (e: any) {
         // QA-08: SOS antes do intervalo mínimo / acima do máximo diário — só com justificação.

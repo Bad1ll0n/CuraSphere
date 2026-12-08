@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Modal, Alert, ScrollView } from 'react-native';
 import { shared } from '../styles';
-import api from '../../../lib/api';
 import { useNetworkStatus } from '../../../lib/network';
-import { enqueue } from '../../../lib/mutation-queue';
+import { enviarOuEnfileirar } from '../../../lib/mutation-queue';
 import { avaliarCoerenciaVitais } from '@org/shared';
 import { estilosTematicos, useEsquema } from '../../../lib/tema';
 
@@ -59,13 +58,12 @@ export default function ModalRegistarVitais({ visible, doenteId, onClose, onSave
   const enviar = async (body: object) => {
     setSalvando(true);
     try {
-      if (!isOnline) {
-        await enqueue({ method: 'POST', url: `/sinais-vitais/${doenteId}`, body });
-        Alert.alert('Guardado localmente', 'Será enviado quando houver ligação.');
+      // Ponto 4: com chave de idempotência; com a API em baixo fica na fila em vez de se perder.
+      if (await enviarOuEnfileirar({ method: 'POST', url: `/sinais-vitais/${doenteId}`, body }, isOnline) === 'em-fila') {
+        Alert.alert('Guardado localmente', 'Será enviado quando o servidor responder.');
         onClose();
         return;
       }
-      await api.post(`/sinais-vitais/${doenteId}`, body);
       onClose(); onSaved();
     } catch (e: any) {
       Alert.alert('Erro', e.response?.data?.message ?? 'Erro ao registar sinais vitais');
