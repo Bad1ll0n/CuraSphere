@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { Button } from '@/components/ui';
+import { useToast } from '@/components/toast';
 
 interface Utilizador { id: string; nome: string; role: string; equipa?: string }
 interface HorarioTurno { id: string; tipo: string; data: string }
@@ -41,6 +43,8 @@ function TurnoBadge({ turno }: { turno: HorarioTurno }) {
 
 export default function TrocasPage() {
   const { utilizador } = useAuth();
+  const toast = useToast();
+  const tCommon = useTranslations('common');
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [loading, setLoading] = useState(true);
   const isChefe = pedidos.some((p) => p.podeAprovar);
@@ -102,6 +106,13 @@ export default function TrocasPage() {
     } finally { setSalvando(false); }
   };
 
+  // A API recusa se o colega já estiver nesse turno noutra escala: sem isto, o botão não fazia nada.
+  const aprovar = async (id: string) => {
+    try { await api.patch(`/trocas/${id}/aprovar`, { aprovar: true }); }
+    catch (e: any) { toast.error(e.response?.data?.message ?? tCommon('error')); }
+    await carregar();
+  };
+
   const pendentesResposta = pedidos.filter((p) => p.estado === 'pendente_destinatario' && p.destinatario.id === utilizador?.id);
   const meusEnviados = pedidos.filter((p) => p.solicitante.id === utilizador?.id && !['aprovado', 'rejeitado'].includes(p.estado));
   const pendentesAprovacao = pedidos.filter((p) => p.podeAprovar);
@@ -147,7 +158,7 @@ export default function TrocasPage() {
                       <button onClick={async () => { await api.patch(`/trocas/${p.id}/aprovar`, { aprovar: false }); carregar(); }}
                         className="border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium rounded-lg transition-colors"
                         style={{ padding: '6px 14px' }}>Rejeitar</button>
-                      <button onClick={async () => { await api.patch(`/trocas/${p.id}/aprovar`, { aprovar: true }); carregar(); }}
+                      <button onClick={() => aprovar(p.id)}
                         className="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition-colors"
                         style={{ padding: '6px 14px' }}>Aprovar</button>
                     </div>

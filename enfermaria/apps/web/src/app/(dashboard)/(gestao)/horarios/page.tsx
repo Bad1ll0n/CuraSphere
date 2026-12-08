@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { FaltasEscala, type Falta } from './faltas-escala';
 import { useTranslations } from 'next-intl';
 import { HORAS_TURNO } from '@org/shared';
 import { useAuth } from '@/lib/auth-context';
@@ -91,7 +92,7 @@ export default function HorariosPagina() {
   const [loadingConsultas, setLoadingConsultas] = useState(false);
 
   const [gerandoAuto, setGerandoAuto] = useState(false);
-  const [resultadoAuto, setResultadoAuto] = useState<{ turnosCriados: number; profissionaisUsados: number; diasGerados: number } | null>(null);
+  const [resultadoAuto, setResultadoAuto] = useState<{ turnosCriados: number; profissionaisUsados: number; diasGerados: number; escala: { servico: string }; faltas: Falta[] } | null>(null);
 
   // Gestão de folgas
   const [minhasFolgas, setMinhasFolgas] = useState<Array<{ id: string; dataInicio: string; dataFim: string; estado: string; tipo: string }>>([]);
@@ -307,9 +308,7 @@ export default function HorariosPagina() {
       await carregar();
     } catch (err: any) {
       alert(err.response?.data?.message ?? 'Erro ao gerar escala automática');
-    } finally {
-      setGerandoAuto(false);
-    }
+    } finally { setGerandoAuto(false); }
   };
 
   const isAusenteNoDia = (profId: string, diaStr: string) => {
@@ -558,6 +557,7 @@ export default function HorariosPagina() {
               </button>
             </div>
           )}
+          {!!resultadoAuto?.faltas?.length && <FaltasEscala servico={resultadoAuto.escala.servico} lista={resultadoAuto.faltas} />}
 
           {/* Pedidos de Folga Pendentes (chefe) */}
           {isChefe && folgasPendentes.length > 0 && (

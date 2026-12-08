@@ -103,7 +103,8 @@ const diaSeguinte = (d: string, n = 1) => { const x = new Date(`${d}T12:00:00Z`)
 const semana = (d: string) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
 
 /**
- * Gera os turnos de um mês respeitando, por pessoa:
+ * Gera os turnos de um mês respeitando, por pessoa (e contando os turnos que já tem, nesta ou
+ * noutra escala: `jaEscalados`):
  *  - um turno por dia;
  *  - descanso depois da noite: a seguir a uma noite, não faz manhã nem tarde no dia seguinte;
  *  - no máximo duas noites seguidas;
@@ -118,28 +119,37 @@ export function gerarEscala(entrada: {
   profissionais: Profissional[];
   ausente: (id: string, dia: string) => boolean;
   existentes: Set<string>; // `${dia}_${turno}` já criados nesta escala
+  jaEscalados?: { id: string; data: string; tipo: Turno }[]; // de todas as escalas
   p: Parametros;
 }): { turnos: TurnoGerado[]; faltas: Falta[] } {
   const { dias, profissionais, ausente, existentes, p } = entrada;
   const horasMes = new Map<string, number>();
   const horasSemana = new Map<string, number>(); // `${id}_${semana}`
-  const turnoDoDia = new Map<string, Turno>(); // `${id}_${dia}`
+  const turnosDoDia = new Map<string, Set<Turno>>(); // `${id}_${dia}`
   const turnos: TurnoGerado[] = [];
   const faltas: Falta[] = [];
 
   const pode = (pr: Profissional, dia: string, t: Turno) => {
-    if (ausente(pr.id, dia) || turnoDoDia.has(`${pr.id}_${dia}`)) return false;
-    const ontem = turnoDoDia.get(`${pr.id}_${diaSeguinte(dia, -1)}`);
-    if (ontem === 'noite' && t !== 'noite') return false;
-    if (t === 'noite' && ontem === 'noite' && turnoDoDia.get(`${pr.id}_${diaSeguinte(dia, -2)}`) === 'noite') return false;
+    const em = (n: number) => turnosDoDia.get(`${pr.id}_${diaSeguinte(dia, n)}`);
+    const noite = (n: number) => em(n)?.has('noite') ?? false;
+    if (ausente(pr.id, dia) || turnosDoDia.has(`${pr.id}_${dia}`)) return false;
+    if (t !== 'noite' && noite(-1)) return false;
+    if (t === 'noite') {
+      // O dia seguinte só pode já estar ocupado pelos turnos de `jaEscalados`.
+      if (em(1)?.has('manha') || em(1)?.has('tarde')) return false;
+      if ((noite(-1) && noite(-2)) || (noite(-1) && noite(1)) || (noite(1) && noite(2))) return false;
+    }
     return (horasSemana.get(`${pr.id}_${semana(dia)}`) ?? 0) + HORAS_TURNO <= p.horasSemanaisMax;
   };
-  const marcar = (pr: Profissional, dia: string, t: Turno) => {
-    turnoDoDia.set(`${pr.id}_${dia}`, t);
-    horasMes.set(pr.id, (horasMes.get(pr.id) ?? 0) + HORAS_TURNO);
-    const k = `${pr.id}_${semana(dia)}`;
+  const marcar = (id: string, dia: string, t: Turno) => {
+    const doDia = turnosDoDia.get(`${id}_${dia}`) ?? new Set<Turno>();
+    if (doDia.has(t)) return; // repetido em duas escalas: são as mesmas horas
+    turnosDoDia.set(`${id}_${dia}`, doDia.add(t));
+    horasMes.set(id, (horasMes.get(id) ?? 0) + HORAS_TURNO);
+    const k = `${id}_${semana(dia)}`;
     horasSemana.set(k, (horasSemana.get(k) ?? 0) + HORAS_TURNO);
   };
+  for (const j of entrada.jaEscalados ?? []) marcar(j.id, j.data, j.tipo);
 
   for (const dia of dias) {
     // A noite primeiro: quem fica de noite já não entra de manhã ou tarde nesse dia.
@@ -162,7 +172,7 @@ export function gerarEscala(entrada: {
           }
         }
         if (sel.length < n) faltas.push({ data: dia, tipo: t, motivo: `${role}: ${sel.length} de ${n}` });
-        for (const x of sel) { marcar(x, dia, t); escolhidos.push(x); }
+        for (const x of sel) { marcar(x.id, dia, t); escolhidos.push(x); }
       }
       if (escolhidos.length) turnos.push({ data: dia, tipo: t, ids: escolhidos.map((x) => x.id) });
     }
