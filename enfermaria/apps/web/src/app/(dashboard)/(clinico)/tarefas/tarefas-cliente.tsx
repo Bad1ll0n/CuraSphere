@@ -16,7 +16,8 @@ import { IndicadorDirecto } from '@/components/servidor-indisponivel';
 interface TarefaDoente { id: string; nome: string; estado: string; cama: { numero: string; quarto: string } }
 interface Tarefa extends SharedTarefa {
   grupoResponsavel?: string;
-  doente: TarefaDoente;
+  doente: TarefaDoente | null; // a tarefa de um pedido interno (ex.: limpeza de uma cama) pode não ter doente
+  pedidoInterno?: { id: string; estado: string; localOrigem?: string | null; localDestino?: string | null } | null;
 }
 
 const ORDEM_PRIORIDADE = ['urgente', 'alta', 'media', 'baixa'];
@@ -168,17 +169,20 @@ export function TarefasCliente() {
   const marcarProgresso = async (tarefa: Tarefa) => {
     setAtualizando(tarefa.id);
     try {
-      await api.patch(`/tarefas/${tarefa.id}/estado`, { estado: tarefa.estado === 'pendente' ? 'em_progresso' : 'pendente' });
+      // A tarefa de um pedido interno anda com o pedido: "Iniciar" é aceitá-lo.
+      if (tarefa.pedidoInterno) await api.patch(`/pedidos-internos/${tarefa.pedidoInterno.id}/aceitar`);
+      else await api.patch(`/tarefas/${tarefa.id}/estado`, { estado: tarefa.estado === 'pendente' ? 'em_progresso' : 'pendente' });
       await carregar();
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Erro ao atualizar tarefa');
     } finally { setAtualizando(null); }
   };
 
-  const marcarConcluida = async (tarefaId: string) => {
+  const marcarConcluida = async ({ id: tarefaId, pedidoInterno }: Tarefa) => {
     setAtualizando(tarefaId);
     try {
-      await api.patch(`/tarefas/${tarefaId}/estado`, { estado: 'concluida' });
+      if (pedidoInterno) await api.patch(`/pedidos-internos/${pedidoInterno.id}/concluir`);
+      else await api.patch(`/tarefas/${tarefaId}/estado`, { estado: 'concluida' });
       toast.success('Tarefa concluída');
       await carregar();
     } catch (e: any) {
@@ -319,9 +323,9 @@ export function TarefasCliente() {
                       tarefa={tarefa}
                       atualizando={atualizando === tarefa.id}
                       podeCriar={podeCriar}
-                      onVerDoente={() => router.push(`/doentes/${tarefa.doente.id}`)}
+                      onVerDoente={() => tarefa.doente && router.push(`/doentes/${tarefa.doente.id}`)}
                       onToggleProgresso={() => marcarProgresso(tarefa)}
-                      onConcluir={() => marcarConcluida(tarefa.id)}
+                      onConcluir={() => marcarConcluida(tarefa)}
                       onEditar={() => abrirEditar(tarefa)}
                     />
                   ))}
@@ -411,7 +415,7 @@ export function TarefasCliente() {
             <div className="flex items-center justify-between" style={{ marginBottom: '20px' }}>
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Editar Tarefa</h2>
-                <p className="text-slate-500 text-xs" style={{ marginTop: '2px' }}>{modalEditarTarefa.doente.nome}</p>
+                <p className="text-slate-500 text-xs" style={{ marginTop: '2px' }}>{modalEditarTarefa.doente?.nome}</p>
               </div>
               <button aria-label="Fechar" onClick={() => setModalEditarTarefa(null)} className="text-slate-500 hover:text-slate-600 text-xl font-bold">✕</button>
             </div>
@@ -476,13 +480,14 @@ function TarefaCard({ tarefa, atualizando, podeCriar, onVerDoente, onToggleProgr
 }) {
   const prazoDate = tarefa.prazo ? new Date(tarefa.prazo) : null;
   const atrasada = prazoDate && prazoDate < new Date();
+  const pedido = tarefa.pedidoInterno, pedidoPorAceitar = pedido?.estado === 'pendente';
 
   return (
     <div className={`bg-white rounded-2xl border shadow-sm ${atrasada ? 'border-red-200' : 'border-slate-100'}`}
       style={{ padding: '20px 24px' }}>
       <div className="flex items-start gap-4">
         {/* Check circle */}
-        <button onClick={onConcluir} disabled={atualizando} title="Marcar como concluída"
+        <button onClick={onConcluir} disabled={atualizando || pedidoPorAceitar} title="Marcar como concluída"
           className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
             tarefa.estado === 'em_progresso'
               ? 'border-blue-400 bg-blue-50 hover:bg-blue-100'
@@ -501,6 +506,10 @@ function TarefaCard({ tarefa, atualizando, podeCriar, onVerDoente, onToggleProgr
           </div>
 
           <div className="flex items-center gap-3 flex-wrap" style={{ marginTop: '8px' }}>
+            {pedido && (pedido.localOrigem || pedido.localDestino) && (
+              <span className="text-xs text-slate-500">{[pedido.localOrigem, pedido.localDestino].filter(Boolean).join(' → ')}</span>
+            )}
+            {tarefa.doente && <>
             <button onClick={onVerDoente}
               className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-medium transition-colors">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -513,6 +522,7 @@ function TarefaCard({ tarefa, atualizando, podeCriar, onVerDoente, onToggleProgr
             </button>
             <span className="text-slate-200 text-xs">·</span>
             <span className="text-xs text-slate-500">Q{(tarefa.doente.cama?.quarto ?? '—')} · C{(tarefa.doente.cama?.numero ?? '—')}</span>
+            </>}
             <span className="text-slate-200 text-xs">·</span>
             <span className="text-xs text-slate-500">{tarefa.tipo === 'clinica' ? 'Clínica' : 'Logística'}</span>
             {tarefa.grupoResponsavel && (
@@ -540,21 +550,21 @@ function TarefaCard({ tarefa, atualizando, podeCriar, onVerDoente, onToggleProgr
 
         {/* Acções */}
         <div className="flex items-center gap-2 shrink-0">
-          {podeCriar && (
+          {podeCriar && !pedido && (
             <Button variant="secondary" size="sm" onClick={onEditar}
               style={{ padding: '6px 10px' }}>
               ✏️
             </Button>
           )}
-          <button onClick={onToggleProgresso} disabled={atualizando}
+          {(!pedido || pedidoPorAceitar) && <button onClick={onToggleProgresso} disabled={atualizando}
             className={`text-xs font-medium rounded-lg border transition-colors shrink-0 disabled:opacity-40 ${
               tarefa.estado === 'em_progresso'
                 ? 'border-blue-200 text-blue-600 bg-blue-50 hover:bg-blue-100'
                 : 'border-slate-200 text-slate-500 hover:bg-slate-50'
             }`}
             style={{ padding: '6px 12px' }}>
-            {tarefa.estado === 'em_progresso' ? 'Pausar' : 'Iniciar'}
-          </button>
+            {pedido ? 'Aceitar' : tarefa.estado === 'em_progresso' ? 'Pausar' : 'Iniciar'}
+          </button>}
         </div>
       </div>
     </div>

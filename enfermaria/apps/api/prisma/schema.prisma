@@ -682,13 +682,17 @@ model Tarefa {
   criadaEm         DateTime         @default(now())
   concluidaEm      DateTime?
 
-  doenteId         String
+  // Uma tarefa nasce de um doente (clínica) ou de um pedido interno (logística: transporte,
+  // limpeza, equipamento, esterilização), que pode não ter doente — por isso é opcional.
+  doenteId         String?
   responsavelId    String?
   grupoResponsavel String?
   criadoPorId      String
   turnoId          String?
+  pedidoInternoId  String?          @unique
 
-  doente      Doente      @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  doente        Doente?        @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  pedidoInterno PedidoInterno? @relation(fields: [pedidoInternoId], references: [id], onDelete: Cascade)
   responsavel Utilizador? @relation("TarefaResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
   criadoPor   Utilizador  @relation("TarefaCriadaPor", fields: [criadoPorId], references: [id], onDelete: Restrict)
   turno       Turno?      @relation(fields: [turnoId], references: [id], onDelete: SetNull)
@@ -2129,6 +2133,7 @@ model PedidoInterno {
   servicoOrigem   String
   criadoEm        DateTime            @default(now())
   concluidoEm     DateTime?
+  tarefa          Tarefa?
 
   @@index([estado, criadoEm])
   // BE-06: coluna de chave estrangeira filtrada pelo código e sem índice. O Postgres

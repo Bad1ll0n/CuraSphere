@@ -89,7 +89,7 @@
   "app/(dashboard)/(suporte)/equipamentos/page.tsx": 55,
   "app/(dashboard)/(suporte)/farmacia/page.tsx": 85,
   "app/(dashboard)/(suporte)/incidentes-ti/page.tsx": 32,
-  "app/(dashboard)/(suporte)/pedidos-internos/page.tsx": 12,
+  "app/(dashboard)/(suporte)/pedidos-internos/page.tsx": 11,
   "app/(dashboard)/(suporte)/pedidos-ti/page.tsx": 20,
   "app/(dashboard)/configuracoes/page.tsx": 27,
   "app/(dashboard)/error.tsx": 4,
