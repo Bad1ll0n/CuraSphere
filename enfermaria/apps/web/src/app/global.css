@@ -413,3 +413,14 @@ html.dark .hover\:text-violet-800:hover { color: #c4b5fd !important; }
 html.dark .hover\:text-violet-900:hover { color: #c4b5fd !important; }
 html.dark .hover\:text-yellow-700:hover { color: #fde047 !important; }
 html.dark .hover\:text-yellow-800:hover { color: #fde047 !important; }
+
+/* Paleta de comandos (Ctrl+K): o campo ocupa a linha toda sem caixa própria — o foco vê-se na
+   linha inferior do cabeçalho (focus-within), em vez de um contorno desalinhado só à volta do campo. */
+html .paleta-input, html.dark .paleta-input, html.high-contrast .paleta-input {
+  background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+/* Com !important, porque as regras do tema escuro (html.dark .border-slate-*) também o têm. */
+html .paleta-cabecalho:focus-within, html.dark .paleta-cabecalho:focus-within { border-color: rgb(99 102 241) !important; }
