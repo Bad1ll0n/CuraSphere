@@ -212,7 +212,7 @@ export default function DoenteDetalhe() {
   const [fichaForm, setFichaForm] = useState<Record<string, string>>({});
   const [salvandoFicha, setSalvandoFicha] = useState(false);
 
-  const podeAlterarEstado = ['enfermeiro', 'medico'].includes(utilizador?.role ?? '');
+  const podeAlterarEstado = utilizador?.role === 'medico'; // o estado clínico é avaliação médica (API: só medico)
   const podeDarAlta = ['administrativo', 'medico'].includes(utilizador?.role ?? '');
   const podeAcionarSOS = ['enfermeiro', 'medico', 'auxiliar', 'tecnico_saude'].includes(utilizador?.role ?? '');
   const podeSinalizar = ['medico', 'enfermeiro', 'chefe_turno', 'chefe_enfermeiros'].includes(utilizador?.role ?? '');
@@ -507,7 +507,7 @@ export default function DoenteDetalhe() {
             <PontuacaoAlerta doenteId={id!} estado={doente.estado} />
             <div className="relative">
               <button
-                onClick={() => podeAlterarEstado && setAlterandoEstado((v) => !v)}
+                onClick={() => podeAlterarEstado && setAlterandoEstado((v) => !v)} title={podeAlterarEstado ? undefined : tf('statusDoctorOnly')}
                 className={`inline-flex items-center gap-1.5 text-sm font-medium rounded-lg ${estadoCor[doente.estado]?.badge} ${podeAlterarEstado ? 'cursor-pointer hover:opacity-80 transition-opacity' : 'cursor-default'}`}
                 style={{ padding: '5px 10px' }}>
                 <span className={`w-1.5 h-1.5 rounded-full ${estadoCor[doente.estado]?.dot}`} />

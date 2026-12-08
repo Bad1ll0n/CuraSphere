@@ -962,6 +962,7 @@
     "verifyError": "Não foi possível verificar a leitura"
   },
   "patientFile": {
+    "statusDoctorOnly": "Só o médico altera o estado clínico",
     "tab": {
       "resumo": "Resumo",
       "medicacao": "Medicação",
