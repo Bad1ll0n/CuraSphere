@@ -16,7 +16,7 @@ export class GuidelinesController {
   constructor(private readonly service: GuidelinesService) {}
 
   @Get()
-  @Roles('ti', 'direcao', 'medico', 'chefe_enfermeiros')
+  @Roles('ti', 'direcao', 'medico', 'chefe_enfermeiros', 'supervisor_enfermagem')
   listar(@Query('categoria') categoria?: string) {
     return this.service.listar(categoria);
   }
