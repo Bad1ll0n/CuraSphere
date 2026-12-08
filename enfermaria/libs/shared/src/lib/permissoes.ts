@@ -70,6 +70,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   '/bloco': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
   '/worklist': { roles: [...ROLES_SAUDE, ...ROLES_MEDICO] },
   '/interconsultas': { roles: [...ROLES_MEDICO] },
+  // Cada pessoa vê só os seus; a API escolhe as fontes pelo papel.
+  '/pendentes': { roles: null },
   '/tarefas': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_SAUDE, ...ROLES_OPERACIONAL] },
   '/iacs': { roles: [...ROLES_MEDICO, ...ROLES_QUALIDADE, 'enfermeiro', 'auxiliar'] },
   // API: qualquer profissional notifica (POST sem @Roles); a lista é só de gestão — a página já o separa.
