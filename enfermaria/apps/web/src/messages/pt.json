@@ -1876,5 +1876,17 @@
     "dismiss": "Visto",
     "queued": "Sem resposta do servidor: o registo ficou por enviar e segue automaticamente.",
     "vitals": "Sinais vitais das {hora}"
+  },
+  "dueMedication": {
+    "title": "Medicação a administrar neste turno",
+    "late": "{n, plural, one {# em atraso} other {# em atraso}}",
+    "summary": "{porFazer} por administrar · {feitas} administradas",
+    "openMar": "Abrir o MAR",
+    "allDone": "Todas as tomas deste turno estão administradas.",
+    "highRisk": "alto risco",
+    "bed": "cama {cama}",
+    "stateLate": "Em atraso",
+    "stateDue": "Por administrar",
+    "administer": "Administrar"
   }
 }

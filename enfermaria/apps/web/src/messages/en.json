@@ -1876,5 +1876,17 @@
     "dismiss": "Got it",
     "queued": "No response from the server: the record is queued and will be sent automatically.",
     "vitals": "Vital signs at {hora}"
+  },
+  "dueMedication": {
+    "title": "Medication due this shift",
+    "late": "{n, plural, one {# overdue} other {# overdue}}",
+    "summary": "{porFazer} to give · {feitas} given",
+    "openMar": "Open the MAR",
+    "allDone": "All doses for this shift have been given.",
+    "highRisk": "high risk",
+    "bed": "bed {cama}",
+    "stateLate": "Overdue",
+    "stateDue": "Due",
+    "administer": "Administer"
   }
 }

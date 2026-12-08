@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { CHAVE_MINHAS_TAREFAS } from './chave';
+import { TomasDoTurno } from './tomas-do-turno';
 import { useToast } from '@/components/toast';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import type { Tarefa as SharedTarefa } from '@org/shared';
@@ -238,6 +239,8 @@ export function TarefasCliente() {
           </Button>
         </div>
       </div>
+
+      {utilizador?.role === 'enfermeiro' && <TomasDoTurno />}
 
       {/* Filtros */}
       <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-100 rounded-2xl shadow-sm" style={{ padding: '14px 20px', marginBottom: '24px' }}>
