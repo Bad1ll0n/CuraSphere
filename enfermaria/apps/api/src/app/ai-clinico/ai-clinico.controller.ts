@@ -65,7 +65,7 @@ export class AiClinicoController {
   }
 
   @Get('insights')
-  @Roles('direcao', 'qualidade', 'chefe_enfermeiros')
+  @Roles('direcao', 'qualidade', 'chefe_enfermeiros', 'supervisor_enfermagem')
   insightsRejeicao(@Query('from') from?: string, @Query('to') to?: string) {
     return this.relatorios.insightsRejeicao(from, to);
   }

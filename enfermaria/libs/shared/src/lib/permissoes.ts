@@ -21,6 +21,8 @@ export const ROLES_TI         = ['ti'];
 export const ROLES_QUALIDADE  = ['qualidade'];
 export const ROLES_DIRECAO    = ['direcao'];
 export const ROLES_CLINICO    = [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_SAUDE, ...ROLES_FARMACIA];
+/** Chefias (sub-papéis): quem gere a equipa de enfermagem ou o serviço médico. */
+export const ROLES_CHEFIAS    = ['supervisor_enfermagem', 'chefe_enfermeiros', 'head_nurse', 'chefe_medicos', 'diretor_medico', 'medico_gestor'];
 
 /**
  *  - `roles`          → papel OU sub-papel (espelha o RolesGuard da API).
@@ -52,7 +54,9 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   '/dashboard': { roles: [...ROLES_CLINICO, ...ROLES_ADMIN] },
   '/dashboard-executivo': { roles: [...ROLES_DIRECAO] },
   '/dashboard-ti': { roles: [...ROLES_TI, ...ROLES_DIRECAO] },
-  '/dashboard-qualidade': { roles: [...ROLES_QUALIDADE, ...ROLES_DIRECAO, ...ROLES_MEDICO, 'enfermeiro'] },
+  // Indicadores do serviço para quem gere e decide (API: GET /dashboard/qualidade). Os profissionais
+  // vêem os do seu trabalho nos ecrãs do dia a dia.
+  '/dashboard-qualidade': { roles: [...ROLES_QUALIDADE, ...ROLES_DIRECAO, ...ROLES_CHEFIAS] },
   '/dashboard-qualidade/ia-insights': { roles: [...ROLES_QUALIDADE, ...ROLES_DIRECAO, 'supervisor_enfermagem'] },
   '/risco-clinico': { roles: [...ROLES_MEDICO, 'supervisor_enfermagem', ...ROLES_DIRECAO] },
   '/doentes': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_SAUDE, ...ROLES_FARMACIA] },
@@ -70,6 +74,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   '/bloco': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
   '/worklist': { roles: [...ROLES_SAUDE, ...ROLES_MEDICO] },
   '/interconsultas': { roles: [...ROLES_MEDICO] },
+  // Cada pessoa vê só os seus; a API escolhe as fontes pelo papel.
+  '/pendentes': { roles: null },
   '/tarefas': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_SAUDE, ...ROLES_OPERACIONAL] },
   '/iacs': { roles: [...ROLES_MEDICO, ...ROLES_QUALIDADE, 'enfermeiro', 'auxiliar'] },
   // API: qualquer profissional notifica (POST sem @Roles); a lista é só de gestão — a página já o separa.
@@ -78,7 +84,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   // API: @Roles('tecnico_saude') na classe, sem sub-papel.
   '/especialidades': { roles: [...ROLES_SAUDE] },
   '/farmacia': { roles: [...ROLES_FARMACIA] },
-  '/banco-sangue': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM, ...ROLES_FARMACIA, ...ROLES_TI] },
+  // API: GET /transfusao/banco = medico, enfermeiro, farmaceutico, ti, direcao (o auxiliar não).
+  '/banco-sangue': { roles: [...ROLES_MEDICO, 'enfermeiro', ...ROLES_FARMACIA, ...ROLES_TI] },
   '/catalogo': { roles: [...ROLES_FARMACIA, ...ROLES_ADMIN, ...ROLES_MEDICO, ...ROLES_ENFERMAGEM], subRolesByRole: { administrativo: ['procurement', 'billing_officer'] } },
   '/fornecedores': { roles: [...ROLES_FARMACIA, ...ROLES_ADMIN], subRolesByRole: { administrativo: ['procurement'] } },
   '/operacional': { roles: [...ROLES_OPERACIONAL] },
@@ -102,7 +109,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   '/sistemas-externos': { roles: [...ROLES_TI, ...ROLES_DIRECAO], subRolesByRole: { ti: ['it_admin'] } },
   '/guidelines': { roles: [...ROLES_TI, ...ROLES_DIRECAO, ...ROLES_MEDICO, 'supervisor_enfermagem'], subRolesByRole: { ti: ['it_admin'] } },
   '/atribuicoes': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
-  '/passagem-turno': { roles: [...ROLES_MEDICO, ...ROLES_ENFERMAGEM] },
+  // API: /passagem-isbar = medico, enfermeiro (a passagem ISBAR é clínica; o auxiliar não).
+  '/passagem-turno': { roles: [...ROLES_MEDICO, 'enfermeiro'] },
   '/turno/medicacoes': { roles: [...ROLES_MEDICO, 'enfermeiro', ...ROLES_FARMACIA] },
   // API: GET /contingencia/folha = medico, enfermeiro (o serviço inteiro só às chefias).
   '/contingencia': { roles: [...ROLES_MEDICO, 'enfermeiro'] },

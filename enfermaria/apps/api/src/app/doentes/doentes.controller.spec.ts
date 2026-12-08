@@ -17,6 +17,7 @@ import { AcessoLeituraService } from '../common/auditoria/acesso-leitura.service
 const mockLeituras = { registar: jest.fn(), listarPorDoente: jest.fn() };
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { ROLES_KEY } from '../auth/roles.decorator';
 import { EpisodiosService } from '../episodios/episodios.service';
 import { AltaService } from './alta.service';
 import { RegistoUtenteService } from './registo-utente.service';
@@ -167,5 +168,12 @@ describe('DoenteController', () => {
       expect(mockLeituras.registar).toHaveBeenCalledWith(expect.objectContaining({ utilizadorId: 'u1', entidadeTipo: 'doentes', entidadeId: null }));
       expect(mockRes.send).toHaveBeenCalledWith('Nome,NIF\nJoão,123');
     });
+  });
+});
+
+describe('PATCH /doentes/:id/estado — só o médico', () => {
+  it('o estado clínico é avaliação médica: @Roles só tem medico', () => {
+    const papeis = Reflect.getMetadata(ROLES_KEY, DoenteController.prototype.atualizarEstado);
+    expect(papeis).toEqual(['medico']);
   });
 });

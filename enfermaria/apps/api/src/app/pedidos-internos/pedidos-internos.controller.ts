@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PedidosInternosService } from './pedidos-internos.service';
 import { CriarPedidoInternoDto } from './dto/criar-pedido-interno.dto';
@@ -14,18 +14,19 @@ export class PedidosInternosController {
     return this.service.criar({ ...dto, servicoOrigem: dto.servicoOrigem ?? req.user.servico }, req.user.sub);
   }
 
+  /** Cada um vê só os seus: os que fez, os que executa e os pendentes da sua função. */
   @Get()
-  listar(@Query('servico') servico?: string, @Request() req?: any) {
-    return this.service.listar(servico ?? req?.user?.servico);
+  listar(@Request() req: PedidoAutenticado) {
+    return this.service.listar(req.user);
   }
 
   @Patch(':id/aceitar')
   aceitar(@Param('id') id: string, @Request() req: PedidoAutenticado) {
-    return this.service.aceitar(id, req.user.sub);
+    return this.service.aceitar(id, req.user);
   }
 
   @Patch(':id/concluir')
-  concluir(@Param('id') id: string) {
-    return this.service.concluir(id);
+  concluir(@Param('id') id: string, @Request() req: PedidoAutenticado) {
+    return this.service.concluir(id, req.user);
   }
 }

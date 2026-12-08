@@ -22,3 +22,4 @@ CVE-2026-118664
 # repositório, nunca input de utilizadores. Rever quando a base do audit refletir a retirada.
 # (GHSA-fc5q-39xc-vjpf)
 CVE-2026-112366
+

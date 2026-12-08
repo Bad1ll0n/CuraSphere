@@ -19,6 +19,7 @@ import { ProblemasPanel } from './components/problemas-panel';
 import { DispositivosPanel } from './components/dispositivos-panel';
 import { ConsentimentosTratamentoPanel } from './components/consentimentos-tratamento-panel';
 import { AlergiasContactosPanel } from './components/alergias-contactos-panel';
+import { EquipaDoente, type AtribuicaoTurno } from './components/equipa-doente';
 import { InternamentosPanel } from './components/internamentos-panel';
 import { ReconciliacaoAlta, type RequisitosAlta, type Decisao, type Nova } from './components/reconciliacao-alta';
 import { NotaAltaEnfermagemPanel } from './components/nota-alta-enfermagem-panel';
@@ -72,7 +73,7 @@ interface Doente {
   // (`null.quarto`) e mostrava "Erro ao carregar doente" (encontrado pelo E2E, QA-22).
   cama: { numero: string; quarto: string } | null;
   atribuicoes: { enfermeiro: { id: string; nome: string; role: string } }[];
-  atribuicoesHorario: { utilizador: { id: string; nome: string; role: string }; horarioTurno: { tipo: string; data: string } }[];
+  atribuicoesHorario: AtribuicaoTurno[];
   tarefas: Tarefa[];
   medicacoes: Medicacao[];
   notasTurno: NotaTurno[];
@@ -211,7 +212,7 @@ export default function DoenteDetalhe() {
   const [fichaForm, setFichaForm] = useState<Record<string, string>>({});
   const [salvandoFicha, setSalvandoFicha] = useState(false);
 
-  const podeAlterarEstado = ['enfermeiro', 'medico'].includes(utilizador?.role ?? '');
+  const podeAlterarEstado = utilizador?.role === 'medico'; // o estado clínico é avaliação médica (API: só medico)
   const podeDarAlta = ['administrativo', 'medico'].includes(utilizador?.role ?? '');
   const podeAcionarSOS = ['enfermeiro', 'medico', 'auxiliar', 'tecnico_saude'].includes(utilizador?.role ?? '');
   const podeSinalizar = ['medico', 'enfermeiro', 'chefe_turno', 'chefe_enfermeiros'].includes(utilizador?.role ?? '');
@@ -506,7 +507,7 @@ export default function DoenteDetalhe() {
             <PontuacaoAlerta doenteId={id!} estado={doente.estado} />
             <div className="relative">
               <button
-                onClick={() => podeAlterarEstado && setAlterandoEstado((v) => !v)}
+                onClick={() => podeAlterarEstado && setAlterandoEstado((v) => !v)} title={podeAlterarEstado ? undefined : tf('statusDoctorOnly')}
                 className={`inline-flex items-center gap-1.5 text-sm font-medium rounded-lg ${estadoCor[doente.estado]?.badge} ${podeAlterarEstado ? 'cursor-pointer hover:opacity-80 transition-opacity' : 'cursor-default'}`}
                 style={{ padding: '5px 10px' }}>
                 <span className={`w-1.5 h-1.5 rounded-full ${estadoCor[doente.estado]?.dot}`} />
@@ -661,19 +662,19 @@ export default function DoenteDetalhe() {
       </PanelErrorBoundary>
 
       {/* UX-29: separadores — antes eram 27 painéis numa coluna de 5 000 px, a começar pela IA. */}
-      <div role="tablist" aria-label={tf('sections')} className="separadores-ficha flex gap-1 overflow-x-auto border-b border-slate-200" style={{ marginBottom: '20px' }}>
+      <div role="tablist" aria-label={tf('sections')} className="separadores-ficha flex md:flex-wrap gap-1 overflow-x-auto border-b border-slate-200" style={{ marginBottom: '20px' }}>
         {SEPARADORES_FICHA.map((sep) => (
           <button key={sep.id} role="tab" id={`tab-${sep.id}`} aria-selected={separador === sep.id} aria-controls={`painel-${sep.id}`}
             onClick={() => escolherSeparador(sep.id)}
-            className={`whitespace-nowrap text-sm font-semibold border-b-2 transition-colors ${separador === sep.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
-            style={{ padding: '10px 14px', marginBottom: '-1px' }}>
+            className={`shrink-0 whitespace-nowrap text-sm font-semibold border-b-2 transition-colors ${separador === sep.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
+            style={{ padding: '10px 14px' }}>
             {tf(`tab.${sep.id}`)}
           </button>
         ))}
       </div>
 
       {separador === 'resumo' && (
-        <div role="tabpanel" id="painel-resumo" aria-labelledby="tab-resumo">
+        <div role="tabpanel" className="painel-ficha" id="painel-resumo" aria-labelledby="tab-resumo">
           {/* Info grid */}
           <div className="grid gap-5" style={{ marginBottom: '24px', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
 
@@ -731,40 +732,7 @@ export default function DoenteDetalhe() {
               </div>
               <div className="flex flex-col gap-4">
                 <InfoRow label={tf('bed')} value={doente.cama ? tf('roomBed', { quarto: doente.cama.quarto, cama: doente.cama.numero }) : tf('noBed')} />
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{tf('assignedNurses')}</span>
-                  {(() => {
-                    const ordemTurno: Record<string, number> = { manha: 0, tarde: 1, noite: 2 };
-                    const mapa = new Map<string, typeof doente.atribuicoesHorario[0]>();
-                    for (const a of doente.atribuicoesHorario) {
-                      const existente = mapa.get(a.utilizador.id);
-                      if (!existente) { mapa.set(a.utilizador.id, a); continue; }
-                      const dataA = new Date(a.horarioTurno.data).getTime();
-                      const dataE = new Date(existente.horarioTurno.data).getTime();
-                      if (dataA > dataE || (dataA === dataE && ordemTurno[a.horarioTurno.tipo] > ordemTurno[existente.horarioTurno.tipo])) {
-                        mapa.set(a.utilizador.id, a);
-                      }
-                    }
-                    const unicos = Array.from(mapa.values());
-                    return unicos.length > 0 ? (
-                      <div className="flex flex-col gap-1.5">
-                        {unicos.map((a) => (
-                          <div key={a.utilizador.id} className="flex items-center justify-between">
-                            <span className="text-sm font-medium text-slate-800">{a.utilizador.nome}</span>
-                            <span className={`text-xs font-medium badge-pad py-0.5 rounded-md ${
-                              a.horarioTurno.tipo === 'manha' ? 'bg-amber-50 text-amber-700' :
-                              a.horarioTurno.tipo === 'tarde' ? 'bg-orange-50 text-orange-700' :
-                              'bg-indigo-50 text-indigo-700'
-                            }`}>
-                              {a.horarioTurno.tipo === 'manha' ? 'Manhã' : a.horarioTurno.tipo === 'tarde' ? 'Tarde' : 'Noite'}
-                              {' · '}{new Date(a.horarioTurno.data).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' })}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : <span className="text-sm text-slate-500">{tf('noneAssigned')}</span>;
-                  })()}
-                </div>
+                <EquipaDoente doenteId={id!} atribuicoes={doente.atribuicoesHorario} />
               </div>
             </div>
           </div>
@@ -796,7 +764,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'medicacao' && (
-        <div role="tabpanel" id="painel-medicacao" aria-labelledby="tab-medicacao">
+        <div role="tabpanel" className="painel-ficha" id="painel-medicacao" aria-labelledby="tab-medicacao">
           <PanelErrorBoundary name="Medicação">
             <MedicacaoPanel doenteId={id!} utilizador={utilizador} medicacoes={doente.medicacoes} onRefresh={carregar} />
           </PanelErrorBoundary>
@@ -814,7 +782,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'vitais' && (
-        <div role="tabpanel" id="painel-vitais" aria-labelledby="tab-vitais">
+        <div role="tabpanel" className="painel-ficha" id="painel-vitais" aria-labelledby="tab-vitais">
           {/* Sinais Vitais */}
           <PanelErrorBoundary name="Sinais Vitais">
             <SinaisVitaisPanel doenteId={id!} utilizador={utilizador} />
@@ -856,13 +824,13 @@ export default function DoenteDetalhe() {
 
       {/* PROD-07: processo de enfermagem (avaliação inicial, diagnósticos, intervenções). */}
       {separador === 'cuidados' && (
-        <div role="tabpanel" id="painel-cuidados" aria-labelledby="tab-cuidados">
+        <div role="tabpanel" className="painel-ficha" id="painel-cuidados" aria-labelledby="tab-cuidados">
           <PanelErrorBoundary name="Plano de cuidados"><PlanoCuidadosPanel doenteId={id!} podeEditar={['enfermeiro', 'chefe_enfermeiros'].includes(utilizador?.role ?? '')} /></PanelErrorBoundary>
         </div>
       )}
 
       {separador === 'notas' && (
-        <div role="tabpanel" id="painel-notas" aria-labelledby="tab-notas">
+        <div role="tabpanel" className="painel-ficha" id="painel-notas" aria-labelledby="tab-notas">
           {/* Notas Clínicas SOAP */}
           <PanelErrorBoundary name="Notas Clínicas">
             <NotasClinicasPanel doenteId={id!} utilizador={utilizador} />
@@ -881,7 +849,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'exames' && (
-        <div role="tabpanel" id="painel-exames" aria-labelledby="tab-exames">
+        <div role="tabpanel" className="painel-ficha" id="painel-exames" aria-labelledby="tab-exames">
           {/* Resultados Analíticos (Lab) */}
           <PanelErrorBoundary name="Resultados Analíticos">
             <ResultadosLabPanel doenteId={id!} utilizador={utilizador} />
@@ -900,7 +868,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'alta' && (
-        <div role="tabpanel" id="painel-alta" aria-labelledby="tab-alta">
+        <div role="tabpanel" className="painel-ficha" id="painel-alta" aria-labelledby="tab-alta">
           {/* Plano de Alta */}
           <PanelErrorBoundary name="Plano de Alta">
             <PlanoAltaPanel doenteId={id!} utilizador={utilizador} />
@@ -910,7 +878,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'especialidades' && (
-        <div role="tabpanel" id="painel-especialidades" aria-labelledby="tab-especialidades">
+        <div role="tabpanel" className="painel-ficha" id="painel-especialidades" aria-labelledby="tab-especialidades">
           <p className="text-sm text-slate-500" style={{ marginBottom: '12px' }}>{tf('specialtiesHint')}</p>
           {/* Maternidade / Obstetrícia — auto-fino se não houver gravidez ativa */}
           <PanelErrorBoundary name="Maternidade">
@@ -930,7 +898,7 @@ export default function DoenteDetalhe() {
       )}
 
       {separador === 'administrativo' && (
-        <div role="tabpanel" id="painel-administrativo" aria-labelledby="tab-administrativo">
+        <div role="tabpanel" className="painel-ficha" id="painel-administrativo" aria-labelledby="tab-administrativo">
           {/* Dados Administrativos */}
           {eAdmin && (
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm" style={{ padding: '24px', marginBottom: '24px' }}>

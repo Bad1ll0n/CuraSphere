@@ -103,7 +103,7 @@ export default function TrocasScreen({ utilizador, onVoltar }: Props) {
     try {
       await api.patch(`/trocas/${id}/aprovar`, { aprovar });
       await carregar();
-    } catch { Alert.alert('Erro', 'Não foi possível processar'); }
+    } catch (e: any) { Alert.alert('Erro', e.response?.data?.message ?? 'Não foi possível processar'); }
   };
 
   const cancelar = async (id: string) => {
