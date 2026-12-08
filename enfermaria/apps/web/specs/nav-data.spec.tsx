@@ -183,3 +183,19 @@ describe('destinoPorOmissao — não pode haver ciclo de redirecção', () => {
     }
   });
 });
+
+describe('Dashboard de qualidade — só qualidade, direção e chefias', () => {
+  const ve = (role: string, subRole: string) => rotaPermitida('/dashboard-qualidade', { role, subRole, servico: 'internamento' });
+  it('qualidade, direção e chefias vêem', () => {
+    expect(ve('qualidade', 'quality_manager')).toBe(true);
+    expect(ve('direcao', 'ceo_hospitalar')).toBe(true);
+    expect(ve('enfermeiro', 'supervisor_enfermagem')).toBe(true);
+    expect(ve('enfermeiro', 'chefe_enfermeiros')).toBe(true);
+    expect(ve('medico', 'diretor_medico')).toBe(true);
+  });
+  it('os profissionais sem chefia não vêem', () => {
+    expect(ve('enfermeiro', 'generalista')).toBe(false);
+    expect(ve('medico', 'clinico_geral')).toBe(false);
+    expect(hrefs({ role: 'medico', subRole: 'clinico_geral', servico: 'internamento' })).not.toContain('/dashboard-qualidade');
+  });
+});
