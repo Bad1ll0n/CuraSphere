@@ -97,7 +97,7 @@ export function configurarApp(app: NestExpressApplication): void {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Correlation-ID', 'X-CSRF-Token', 'X-Break-Glass-Reason'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Correlation-ID', 'X-CSRF-Token', 'X-Break-Glass-Reason', 'Idempotency-Key'],
     exposedHeaders: ['X-Correlation-ID'],
   });
 

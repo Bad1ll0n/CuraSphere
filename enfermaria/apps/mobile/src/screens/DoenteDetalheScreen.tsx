@@ -10,7 +10,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import api from '../lib/api';
 import { Utilizador } from '../lib/auth';
 import { useNetworkStatus } from '../lib/network';
-import { enqueue } from '../lib/mutation-queue';
+import { enviarOuEnfileirar } from '../lib/mutation-queue';
 import { OfflineBanner } from '../components/OfflineBanner';
 import * as Haptics from 'expo-haptics';
 import TabInfo from './doente-detalhe/tabs/TabInfo';
@@ -176,12 +176,11 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
 
   const concluirTarefa = async (id: string) => {
     try {
-      if (!isOnline) {
-        await enqueue({ method: 'PATCH', url: `/tarefas/${id}/estado`, body: { estado: 'concluida' } });
-        Alert.alert('Guardado localmente', 'Será enviado quando houver ligação.');
+      // Ponto 4: com chave de idempotência; com a API em baixo fica na fila em vez de se perder.
+      if (await enviarOuEnfileirar({ method: 'PATCH', url: `/tarefas/${id}/estado`, body: { estado: 'concluida' } }, isOnline) === 'em-fila') {
+        Alert.alert('Guardado localmente', 'Será enviado quando o servidor responder.');
         return;
       }
-      await api.patch(`/tarefas/${id}/estado`, { estado: 'concluida' });
       await carregar();
     } catch { Alert.alert('Erro', 'Não foi possível concluir a tarefa'); }
   };
@@ -218,12 +217,11 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
     // e segue a atestação dos 5 certos, sem a qual o servidor recusa um registo diferido.
     const corpo = corpoAdministracao(doenteId, { atestado: true });
     try {
-      if (!isOnline) {
-        await enqueue({ method: 'POST', url: `/medicacao/${id}/administrar`, body: corpo });
-        Alert.alert('Guardado localmente', 'Será enviado quando houver ligação.');
+      // Ponto 4: com chave de idempotência; com a API em baixo fica na fila em vez de se perder.
+      if (await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${id}/administrar`, body: corpo }, isOnline) === 'em-fila') {
+        Alert.alert('Guardado localmente', 'Será enviado quando o servidor responder.');
         return;
       }
-      await api.post(`/medicacao/${id}/administrar`, corpo);
       Alert.alert('Registado', 'Administração registada com sucesso');
     } catch (e: any) {
       // QA-15: prescrição por validar — a 1.ª dose só com justificação (pedida aqui, e o pedido repete-se).

@@ -1,4 +1,4 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 
 const verifyAuthenticationResponse = jest.fn();
 const verifyRegistrationResponse = jest.fn();
@@ -48,6 +48,16 @@ describe('WebAuthnService', () => {
       await expect(svc.verifyAuthentication({ id: 'cred-1' } as any)).rejects.toThrow(/falhou/);
       expect(prisma.webAuthnCredential.update).not.toHaveBeenCalled();
     });
+
+    it.each([['ti', false, 'recusa'], ['direcao', true, 'aceita'], ['enfermeiro', true, 'aceita']])(
+      'A1: perfil %s com mfaAtivo=%s → %s a passkey', async (role, mfaAtivo, esperado) => {
+        prisma.webAuthnCredential.findUnique.mockResolvedValue({ ...cred, utilizador: { id: 'u1', ativo: true, role, mfaAtivo } });
+        redis.get.mockResolvedValue('desafio');
+        verifyAuthenticationResponse.mockResolvedValue({ verified: true, authenticationInfo: { newCounter: 6 } });
+        const r = svc.verifyAuthentication({ id: 'cred-1' } as any);
+        if (esperado === 'recusa') await expect(r).rejects.toBeInstanceOf(ForbiddenException);
+        else await expect(r).resolves.toMatchObject({ role });
+      });
 
     it('sucesso: verifica contra o desafio, a origem e o contador; actualiza o contador e consome o desafio', async () => {
       prisma.webAuthnCredential.findUnique.mockResolvedValue(cred);

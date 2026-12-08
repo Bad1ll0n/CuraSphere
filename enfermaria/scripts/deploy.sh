@@ -62,7 +62,20 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 1
 fi
 
-dc() { docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"; }
+# Ponto 5: com réplica em espera noutro host, o primário publica a porta do Postgres na rede
+# privada (docker-compose.primario.yml). Junta-se sozinho quando o .env tem DB_REPLICACAO_IP.
+COMPOSE_EXTRA=""
+if grep -q '^DB_REPLICACAO_IP=.' "$ENV_FILE"; then
+  COMPOSE_EXTRA="docker-compose.primario.yml"
+  echo "→ Réplica em espera configurada: o Postgres publica a porta em DB_REPLICACAO_IP ($COMPOSE_EXTRA)."
+fi
+dc() {
+  if [ -n "$COMPOSE_EXTRA" ]; then
+    docker compose -f "$COMPOSE_FILE" -f "$COMPOSE_EXTRA" --env-file "$ENV_FILE" "$@"
+  else
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
+  fi
+}
 
 PREFIXO=$(grep '^CURASPHERE_IMAGE_PREFIX=' "$ENV_FILE" | cut -d= -f2 | tr -d ' "')
 PREFIXO=${PREFIXO:-curasphere}

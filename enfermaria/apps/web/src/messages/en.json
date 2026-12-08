@@ -1690,5 +1690,15 @@
     "durationPlaceholder": "Until further notice",
     "forIndication": "For: {indicacao}",
     "until": "Until {data}"
+  },
+  "pendingRecords": {
+    "title": "{n, plural, one {# record not yet sent.} other {# records not yet sent.}}",
+    "body": "The server did not respond; sending is retried automatically. Do not close this page.",
+    "sending": "Sending…",
+    "retryNow": "Try now",
+    "refusedTitle": "Not recorded: {descricao}.",
+    "dismiss": "Got it",
+    "queued": "No response from the server: the record is queued and will be sent automatically.",
+    "vitals": "Vital signs at {hora}"
   }
 }

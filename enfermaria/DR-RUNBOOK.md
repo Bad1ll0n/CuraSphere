@@ -44,7 +44,7 @@ A recuperação **completa** exige TRÊS coisas independentes. Faltar uma torna 
    | `ENCRYPTION_KEY` (64-hex) | **PII dos doentes (nome/contacto/morada) fica ilegível para sempre** — encriptada em repouso. Irrecuperável mesmo com o dump. |
    | `AUDIT_SIGNING_KEY` | Checkpoints de auditoria antigos deixam de ser verificáveis (perde-se a prova de integridade). |
    | `JWT_SECRET` | Todas as sessões/refresh tokens invalidam (utilizadores voltam a autenticar — aceitável). |
-   | `DB_PASSWORD`, `S3_*` | Sem acesso à BD / object storage restaurados. |
+   | `DB_PASSWORD`, `DB_APP_PASSWORD`, `S3_*` | Sem acesso à BD / object storage restaurados (o `DB_APP_PASSWORD` volta a definir-se no deploy seguinte: o `migrate` roda-o). |
 
    **Guardar os segredos num gestor de segredos (Vault/AWS Secrets Manager/1Password), fora da BD
    e fora do repositório, com o seu próprio backup.** A `ENCRYPTION_KEY` é o item mais crítico do
@@ -254,6 +254,7 @@ RESTAURO_NAO_INTERATIVO=sim DB_NAME=<scratch> ./scripts/restore-db.sh <ficheiro.
 |---|---|
 | **Perda/corrupção da BD** | §4.6 (PITR até ao instante antes do problema) → §4.4 (triggers) → §5. RPO de minutos. Se o arquivo físico falhar: §4.2 (dump diário, RPO até 24 h). |
 | **Perda do object storage** | §4.3 (repor bucket). BD intacta; ficheiros indisponíveis degradam graciosamente. |
+| **Perda do host da BD, com réplica em espera** | §8: promover a réplica (minutos, RPO de segundos) em vez de restaurar. |
 | **Perda total do host/região** | Provisionar nova região → §4 completo a partir dos backups off-site + segredos. |
 | **Ransomware / adulteração** | Restaurar do backup off-site imutável **anterior** ao incidente; `GET /audit/integridade` localiza a primeira entrada adulterada (auditoria append-only + checkpoints assinados). |
 | **`ENCRYPTION_KEY` perdida** | PII irrecuperável. Prevenção > cura: **backup dedicado da chave** no gestor de segredos, com o seu próprio DR. |
@@ -261,7 +262,34 @@ RESTAURO_NAO_INTERATIVO=sim DB_NAME=<scratch> ./scripts/restore-db.sh <ficheiro.
 
 ---
 
-## 8. Contactos e escalonamento
+## 8. Failover para a réplica em espera (ponto 5)
+
+Com a réplica configurada (`docker-compose.replica.yml` no segundo host, ver
+`docs/ALTA-DISPONIBILIDADE.md` §4), perder a BD primária deixa de ser "provisionar e restaurar".
+Ensaio automático: `scripts/ensaio-replica.sh` (CI, workflow "Ensaio DR"): RPO observado 0, RTO de
+segundos.
+
+1. **Confirmar que o primário morreu ou isolá-lo.** Parar o contentor ou desligar o host da rede.
+   O passo seguinte recusa promover se o primário ainda responder: duas bases a aceitar escritas
+   (split brain) divergem, e juntar depois o registo clínico das duas é trabalho manual.
+2. **Promover**, no host da réplica:
+   ```bash
+   ./scripts/promover-replica.sh          # lê .env.replica; FORCAR=1 só com o primário isolado
+   ```
+   O script mostra há quanto tempo chegou a última transação. É o limite do que se pode ter perdido.
+3. **Apontar a aplicação** para a nova base: `DB_HOST=<IP privado da réplica>` (e `DB_PORT` se
+   não for 5432) no `.env.prod` dos hosts da aplicação, e `./scripts/deploy.sh <versão em serviço>`.
+   No host antigo, se ainda existir, `docker compose -f docker-compose.prod.yml stop postgres`. O
+   `restart: unless-stopped` respeita a paragem manual.
+4. **Verificar** (§5) e registar o incidente.
+5. **Repor a redundância:** o primário antigo **nunca** volta a arrancar como primário. Apaga-se o
+   volume e reconstrói-se como réplica da nova base (`docker-compose.replica.yml` com
+   `PRIMARIO_HOST=<nova base>`). Backups, arquivo de WAL e monitorização passam a apontar para a
+   nova base.
+
+---
+
+## 9. Contactos e escalonamento
 Preencher por instalação: on-call de infra, DBA, responsável de segurança/DPO (obrigatório para
 incidentes com PII — RGPD), e o gestor de segredos onde vivem `ENCRYPTION_KEY`/`AUDIT_SIGNING_KEY`.
 

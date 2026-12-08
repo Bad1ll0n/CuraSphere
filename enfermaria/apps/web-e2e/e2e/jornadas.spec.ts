@@ -1,5 +1,5 @@
 import { test, expect, request as pwRequest } from '@playwright/test';
-import { loginAs, prepararDoenteClinico } from './helpers';
+import { entrarApi, loginAs, prepararDoenteClinico } from './helpers';
 
 /**
  * QA-23 — jornadas clínicas de ponta a ponta, pela interface. A verificação fina (5 certos,
@@ -58,7 +58,7 @@ test.describe('Jornadas clínicas', () => {
     // Doente novo (admitido pelo administrativo): ninguém da equipa lhe está atribuído.
     const adm = await pwRequest.newContext({ baseURL: API });
     await adm.get('/v1/csrf-token');
-    await adm.post('/v1/auth/login', { data: { numeroFuncionario: '00007', password: 'Teste1234!' } });
+    await entrarApi(adm, '00007');
     await adm.get('/v1/csrf-token');
     const token = (await adm.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value ?? '';
     const nome = `Doente Break-glass ${Date.now()}`;
@@ -83,7 +83,7 @@ test.describe('Jornadas clínicas', () => {
   test('pedido de cama: a gestão de camas reserva uma cama e dá entrada; a ficha mostra o internamento (PROD-02/03)', async ({ page }) => {
     const adm = await pwRequest.newContext({ baseURL: API });
     await adm.get('/v1/csrf-token');
-    await adm.post('/v1/auth/login', { data: { numeroFuncionario: '00007', password: 'Teste1234!' } });
+    await entrarApi(adm, '00007');
     await adm.get('/v1/csrf-token');
     const token = (await adm.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value ?? '';
     const h = { 'x-csrf-token': token };
@@ -124,7 +124,7 @@ test.describe('Jornadas clínicas', () => {
   test('alta: o modal mostra o que falta (nota de enfermagem) e só sai com justificação (PROD-12)', async ({ page }) => {
     const adm = await pwRequest.newContext({ baseURL: API });
     await adm.get('/v1/csrf-token');
-    await adm.post('/v1/auth/login', { data: { numeroFuncionario: '00007', password: 'Teste1234!' } });
+    await entrarApi(adm, '00007');
     await adm.get('/v1/csrf-token');
     const h = { 'x-csrf-token': (await adm.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value ?? '' };
     const marca = Date.now().toString().slice(-6);
@@ -160,7 +160,7 @@ test.describe('Jornadas clínicas', () => {
   test('prescrição a partir do catálogo; a mesma substância outra vez pede justificação (PROD-05)', async ({ page }) => {
     const adm = await pwRequest.newContext({ baseURL: API });
     await adm.get('/v1/csrf-token');
-    await adm.post('/v1/auth/login', { data: { numeroFuncionario: '00007', password: 'Teste1234!' } });
+    await entrarApi(adm, '00007');
     await adm.get('/v1/csrf-token');
     const h = { 'x-csrf-token': (await adm.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value ?? '' };
     const marca = Date.now().toString().slice(-6);

@@ -30,12 +30,12 @@ function totp(secret: string): string {
 }
 async function csrf(ctx: APIRequestContext) { return (await ctx.storageState()).cookies.find((c) => c.name === 'csrf-token')?.value; }
 
-async function login(num: string, clinico: boolean): Promise<{ ctx: APIRequestContext; user: any }> {
+async function login(num: string): Promise<{ ctx: APIRequestContext; user: any }> {
   const ctx = await pwRequest.newContext({ baseURL: API });
   const r = await ctx.post('/v1/auth/login', { data: { numeroFuncionario: num, password: PASS } });
   expect(r.ok(), `login ${num}: ${r.status()}`).toBeTruthy();
   let body = await r.json();
-  if (clinico) {
+  if (body.mfaPendente) { // o MFA é obrigatório para todos os perfis
     const csrfAtual = await csrf(ctx);
     const verificar = () => ctx.post('/v1/auth/mfa/verificar', {
       data: { mfaChallengeToken: body.mfaChallengeToken, code: totp(TOTP_SECRET) },
@@ -62,10 +62,10 @@ test.describe('Módulos clínicos novos — wiring E2E', () => {
   let doenteId: string;
 
   test.beforeAll(async () => {
-    chefe = await login('00015', true);   // chefe_enfermeiros: banco + pedido + dispositivos
-    medico = await login('00002', true);  // médico: emite e-receita
+    chefe = await login('00015');   // chefe_enfermeiros: banco + pedido + dispositivos
+    medico = await login('00002');  // médico: emite e-receita
     // A lista /doentes é scoped por atribuição para clínicos; a direção (oversight) vê todos.
-    const dir = await login('00001', false);
+    const dir = await login('00001');
     const lista = await dir.ctx.get('/v1/doentes?limit=1');
     doenteId = (await lista.json()).data?.[0]?.id;
     await dir.ctx.dispose();
