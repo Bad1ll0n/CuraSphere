@@ -235,7 +235,8 @@ export class DoenteController {
     return this.doenteService.editar(id, { ...dto, dataAltaPrevista: dto.dataAltaPrevista ? new Date(dto.dataAltaPrevista) : undefined } as any);
   }
 
-  @Roles('enfermeiro', 'medico')
+  // O estado clínico (estável, grave, crítico, alta prevista) é avaliação médica: só o médico o muda.
+  @Roles('medico')
   @Patch(':id/estado')
   async atualizarEstado(@Param('id') id: string, @Body() dto: AtualizarEstadoDto, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, id);

@@ -877,6 +877,7 @@
     "verifyError": "Could not verify the scan"
   },
   "patientFile": {
+    "statusDoctorOnly": "Only the doctor can change the clinical status",
     "tab": {
       "resumo": "Summary",
       "medicacao": "Medication",
