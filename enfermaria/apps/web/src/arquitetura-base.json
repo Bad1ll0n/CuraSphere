@@ -11,7 +11,7 @@
     "app/(dashboard)/(clinico)/urgencia/page.tsx": 1128,
     "app/(dashboard)/(gestao)/horarios/page.tsx": 1400,
     "app/(dashboard)/(suporte)/farmacia/page.tsx": 891,
-    "app/(dashboard)/nav-data.tsx": 805,
+    "app/(dashboard)/nav-data.tsx": 804,
     "app/quiosque/page.tsx": 1012
   },
   "cargaManual": {

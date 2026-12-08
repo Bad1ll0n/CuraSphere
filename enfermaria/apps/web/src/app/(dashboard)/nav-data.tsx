@@ -783,13 +783,12 @@ export function destinoPorOmissao(u: UtilizadorNav): string {
 }
 
 /**
- * UX-30 — onde cada papel começa depois do login: a enfermagem (fora das chefias) começa no
- * seu turno; os outros na página inicial.
+ * Onde cada papel começa depois do login: sempre o seu dashboard (`/dashboard` reencaminha para o
+ * do papel — TI, Direção, Operacional, Qualidade). Antes (UX-30) a enfermagem começava em "O meu
+ * turno"; o pedido foi que todos começassem pelo dashboard, que já mostra o turno e o que é urgente.
  */
-export function destinoInicial(u: UtilizadorNav & { subRole?: string | null }): string {
-  const chefia = !!u.subRole && /^chefe_|supervisor/.test(u.subRole);
-  if ((u.role === 'enfermeiro' || u.role === 'auxiliar') && !chefia && filtrarMenus(u).some((m) => m.href === '/meu-turno')) return '/meu-turno';
-  return '/';
+export function destinoInicial(_u: UtilizadorNav & { subRole?: string | null }): string {
+  return '/dashboard';
 }
 
 export { roleLabel, subRoleLabel, servicoLabel, roleColor } from './papeis-labels';
