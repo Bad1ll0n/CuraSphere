@@ -99,7 +99,7 @@
   "app/(dashboard)/modal-configuracoes.tsx": 5,
   "app/(dashboard)/perfil/page.tsx": 19,
   "app/(dashboard)/risco-clinico/page.tsx": 19,
-  "app/(dashboard)/sidebar-nav.tsx": 5,
+  "app/(dashboard)/sidebar-nav.tsx": 4,
   "app/(dashboard)/sistemas-externos/page.tsx": 18,
   "app/(portal)/layout.tsx": 1,
   "app/(portal)/portal/consentimentos/page.tsx": 6,
