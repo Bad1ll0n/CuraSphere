@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-import { turnoEmCurso } from '../common/clinico/turno-em-curso';
+import { chefiaDeServico, equipaAtribuida } from '../common/clinico/equipa-alerta';
 interface ExpoPushMessage {
   to: string;
   title: string;
@@ -182,71 +182,28 @@ export class NotificacoesService {
   }
 
   /**
-   * Turno em curso, pelo relógio. Duplica deliberadamente o helper homónimo de
-   * `AlertasService`: esse serviço depende deste, e importá-lo aqui fecharia um ciclo.
-   */
-  /** UX-12: a regra do turno está em libs/shared (turnos.ts) — ver common/clinico/turno-em-curso.ts. */
-  private turnoAtual() {
-    const t = turnoEmCurso();
-    return { tipoTurno: t.tipo, dataHoje: t.data.gte, dataFim: t.data.lte };
-  }
-
-  /**
-   * Quem deve receber um alerta clínico deste doente, por ordem de proximidade.
-   *
-   * A versão anterior consultava apenas `AtribuicaoDoente.enfermeiroId`, sem filtro de turno
-   * nem de utilizador activo: um doente sem atribuição tinha **zero destinatários** (o alerta
-   * era criado e ninguém era avisado) e **nenhum médico** era alguma vez notificado.
+   * Quem deve receber um alerta clínico deste doente. Um alerta sem destinatário é um alerta
+   * perdido, e um alerta que não chega à enfermagem também pode sê-lo:
+   *  1. os enfermeiros e médicos atribuídos agora (pela escala ou pelo turno aberto à mão);
+   *  2. se nenhum deles for enfermeiro, também a chefia;
+   *  3. se não houver mais ninguém, quem já esteve atribuído ao doente.
+   * Só contam as contas ativas, e verifica-se em cada passo: se a única pessoa atribuída tiver a
+   * conta inativa, passa-se ao seguinte.
    */
   private async destinatariosDoDoente(doenteId: string): Promise<string[]> {
-    const agora = new Date();
-    const ids = new Set<string>();
-
-    // 1. Enfermeiros atribuídos ao doente — restritos ao turno em curso quando existe um.
-    //    Sem turno aberto mantém-se o comportamento anterior (todas as atribuições) em vez
-    //    de deixar o doente sem destinatários.
-    const turnoAberto = await this.prisma.turno.findFirst({
-      where: { dataInicio: { lte: agora }, dataFim: { gte: agora } },
-      select: { id: true, chefeTurnoId: true },
-    });
-    const atribuicoes = await this.prisma.atribuicaoDoente.findMany({
-      where: { doenteId, ...(turnoAberto ? { turnoId: turnoAberto.id } : {}) },
-      select: { enfermeiroId: true },
-    });
-    atribuicoes.forEach((a) => ids.add(a.enfermeiroId));
-
-    // 2. Médico(s) responsáveis pelo doente no turno em curso.
-    const { tipoTurno, dataHoje, dataFim } = this.turnoAtual();
-    const atribuicoesHorario = await this.prisma.atribuicaoHorarioTurno.findMany({
-      where: {
-        doenteId,
-        horarioTurno: { tipo: tipoTurno as never, data: { gte: dataHoje, lte: dataFim } },
-      },
-      select: { utilizador: { select: { id: true, role: true } } },
-    });
-    atribuicoesHorario
-      .filter((a) => a.utilizador.role === 'medico')
-      .forEach((a) => ids.add(a.utilizador.id));
-
-    // 3. Fallback: chefe do turno em curso, e depois a chefia de serviço. Um alerta clínico
-    //    sem destinatário é um alerta perdido — nunca se devolve lista vazia por omissão.
-    if (ids.size === 0 && turnoAberto?.chefeTurnoId) ids.add(turnoAberto.chefeTurnoId);
-    if (ids.size === 0) {
-      const chefias = await this.prisma.utilizador.findMany({
-        where: { ativo: true, OR: [{ role: { in: ['chefe_turno', 'chefe_enfermeiros'] } }, { subRole: { in: ['chefe_turno', 'chefe_enfermeiros'] } }] },
-        select: { id: true },
-      });
-      chefias.forEach((u) => ids.add(u.id));
+    const equipa = await equipaAtribuida(this.prisma, doenteId);
+    const ids = new Set(equipa.map((p) => p.id));
+    if (!equipa.some((p) => p.role === 'enfermeiro')) {
+      (await chefiaDeServico(this.prisma)).forEach((id) => ids.add(id));
     }
-
-    if (ids.size === 0) return [];
-
-    // 4. Só utilizadores activos (uma conta desactivada não recebe alertas clínicos).
-    const ativos = await this.prisma.utilizador.findMany({
-      where: { id: { in: [...ids] }, ativo: true },
-      select: { id: true },
-    });
-    return ativos.map((u) => u.id);
+    if (ids.size === 0) {
+      const anteriores = await this.prisma.atribuicaoDoente.findMany({
+        where: { doenteId, enfermeiro: { ativo: true } },
+        select: { enfermeiroId: true },
+      });
+      anteriores.forEach((a) => ids.add(a.enfermeiroId));
+    }
+    return [...ids];
   }
 
   /**
