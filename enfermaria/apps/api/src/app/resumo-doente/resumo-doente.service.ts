@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { VigilanciaService } from '../vigilancia/vigilancia.service';
+import { idsDoentesAtribuidos } from '../common/clinico/doentes-atribuidos';
 import { ProcessoEnfermagemService } from '../processo-enfermagem/processo-enfermagem.service';
 import { classificarTomas, tomasPlaneadas } from '../medicacao/posologia';
 import { conteudoPulseira } from '../medicacao/leitura-bcma';
@@ -88,26 +89,12 @@ export class ResumoDoenteService {
     });
   }
 
-  /** Doentes atribuídos ao utilizador no turno em curso (atribuição de turno e de horário). */
-  private async meusDoentes(utilizadorId: string): Promise<string[]> {
-    const agora = new Date();
-    const [a, h] = await Promise.all([
-      this.prisma.atribuicaoDoente.findMany({
-        where: { enfermeiroId: utilizadorId, turno: { dataInicio: { lte: agora }, dataFim: { gte: agora } } }, select: { doenteId: true },
-      }),
-      this.prisma.atribuicaoHorarioTurno.findMany({
-        where: { utilizadorId, horarioTurno: { data: { gte: new Date(agora.getTime() - 86_400_000) } } }, select: { doenteId: true },
-      }),
-    ]);
-    return [...new Set([...a, ...h].map((x) => x.doenteId))];
-  }
-
   /**
    * UX-30 — "O meu turno": os meus doentes por cama, com o que pede acção agora: medicação
    * devida/em atraso, vitais/escalas em atraso, NEWS2 a subir, tarefas.
    */
   async meuTurno(utilizadorId: string): Promise<MeuTurno<Date>> {
-    const ids = await this.meusDoentes(utilizadorId);
+    const ids = await idsDoentesAtribuidos(this.prisma, utilizadorId);
     if (!ids.length) return { doentes: [] };
     const agora = new Date();
     const desde = new Date(agora.getTime() - 4 * 3_600_000);
@@ -152,7 +139,7 @@ export class ResumoDoenteService {
         cuidados: cuidados.get(d.id) ?? { devidas: 0, emAtraso: 0 },
         observacoesEmAtraso: obs.map((o) => ({ tipo: o.tipo, motivo: o.motivo, atrasoMinutos: o.atrasoMinutos })),
         news2: sv ? { valor: sv.news2, em: sv.data, tendencia: tendencia(sv.news2, svAnt?.news2) } : null,
-        tarefas: { pendentes: d.tarefas.length, urgentes: d.tarefas.filter((t) => t.prioridade === 'urgente' || t.prioridade === 'alta').length },
+        tarefas: { pendentes: d.tarefas.length, urgentes: d.tarefas.filter((t) => t.prioridade === 'urgente').length },
       });
     }
     return { doentes: resultado };
