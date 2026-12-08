@@ -15,13 +15,18 @@ import {
 import { generateSecret, generateURI, verify } from 'otplib';
 import { toDataURL } from 'qrcode';
 import { invalidarCacheSessao } from './sessao-cache';
+import { ROLES } from '../common/infra/enums';
 
 // Hash bcrypt fixo (cost 12) usado para equalizar o tempo de resposta
 // quando o utilizador não existe. Evita user-enumeration timing attack.
 const DUMMY_BCRYPT_HASH = '$2a$12$CwTycUXWue0Thq9StjUM0uJ8L1z/Bm5wQq6zP2N5p8m7rUcD3xK2C';
 
-/** Papéis que não podem ter sessão sem 2.º factor (login, refresh e desactivação do MFA). */
-export const ROLES_CLINICOS_MFA = ['medico', 'enfermeiro', 'farmaceutico', 'tecnico_saude', 'auxiliar'];
+/**
+ * Papéis que não podem ter sessão sem 2.º fator (login, refresh e desativação do MFA).
+ * Todos: as contas administrativas (TI, direção, qualidade) têm mais poder que as clínicas
+ * — gerem utilizadores, permissões e auditoria — e a receção vê dados de doentes.
+ */
+export const ROLES_MFA_OBRIGATORIO: readonly string[] = Object.values(ROLES);
 
 // QA-19: tentativas de código por desafio MFA, e falhas por conta numa janela.
 export const MAX_TENTATIVAS_DESAFIO_MFA = 5;
@@ -189,7 +194,7 @@ export class AuthService {
       return { mfaPendente: true as const, mfaChallengeToken: await this.criarDesafioMfa(utilizador.id) };
     }
 
-    if (ROLES_CLINICOS_MFA.includes(utilizador.role) && !utilizador.mfaAtivo) {
+    if (ROLES_MFA_OBRIGATORIO.includes(utilizador.role) && !utilizador.mfaAtivo) {
       // SEC-03: só aceite em GET /auth/mfa/setup e POST /auth/mfa/ativar
       // (ver `@TiposToken('pessoal', 'mfa_setup')` no AuthController).
       const mfaSetupToken = this.jwtService.sign(
@@ -390,7 +395,7 @@ export class AuthService {
     if (!utilizador?.mfaAtivo || !utilizador?.mfaSecret) {
       throw new BadRequestException('MFA não está ativo');
     }
-    if (ROLES_CLINICOS_MFA.includes(utilizador.role)) {
+    if (ROLES_MFA_OBRIGATORIO.includes(utilizador.role)) {
       throw new ForbiddenException('O MFA é obrigatório para o seu perfil e não pode ser desativado.');
     }
     const segredoMfa = decifrarSegredo(utilizador.mfaSecret);
@@ -428,8 +433,9 @@ export class AuthService {
 
     const utilizador = await this.prisma.utilizador.findUnique({ where: { id: registro.utilizadorId } });
     if (!utilizador || !utilizador.ativo) throw new UnauthorizedException('Utilizador inativo');
-    // SEC-03: a renovação não pode manter viva uma sessão clínica sem 2.º factor.
-    if (ROLES_CLINICOS_MFA.includes(utilizador.role) && !utilizador.mfaAtivo) {
+    // SEC-03: a renovação não pode manter viva uma sessão sem 2.º fator — local (TOTP) ou
+    // confirmado pelo fornecedor de identidade quando a sessão nasceu (SSO, `mfaExterno`).
+    if (ROLES_MFA_OBRIGATORIO.includes(utilizador.role) && !utilizador.mfaAtivo && !registro.mfaExterno) {
       await this.prisma.refreshToken.update({ where: { token: hashRefreshToken(token) }, data: { revogado: true } });
       throw new UnauthorizedException('MFA obrigatório. Faça login novamente.');
     }
@@ -437,7 +443,7 @@ export class AuthService {
     await this.prisma.refreshToken.update({ where: { token: hashRefreshToken(token) }, data: { revogado: true } });
 
     const accessToken = this.jwtService.sign(this.buildPayload(utilizador));
-    const novoRefreshToken = await this.criarRefreshToken(utilizador.id);
+    const novoRefreshToken = await this.criarRefreshToken(utilizador.id, registro.mfaExterno);
     return { accessToken, refreshToken: novoRefreshToken, utilizador: this.buildUtilizadorDto(utilizador) };
   }
 
@@ -527,7 +533,8 @@ export class AuthService {
    * autenticação alternativa (WebAuthn, SSO, etc.) para não contornar a
    * infraestrutura de revogação/expiração de sessões.
    */
-  async emitirSessaoExterna(dado: { id: string }) {
+  /** `mfaExterno`: o 2.º fator foi confirmado pelo fornecedor de identidade (só o SSO o diz). */
+  async emitirSessaoExterna(dado: { id: string }, opcoes: { mfaExterno?: boolean } = {}) {
     // SEC-05: o estado da conta lê-se da BD, não do objeto que a via de autenticação passou
     // (que podia vir sem `ativo`, ou estar desatualizado). Conta desativada ou bloqueada não
     // recebe sessão — por password, SSO, passkey ou qualquer outra via.
@@ -535,7 +542,7 @@ export class AuthService {
     if (!utilizador || !utilizador.ativo) throw new UnauthorizedException('Utilizador inativo');
     if (utilizador.bloqueadoAte && utilizador.bloqueadoAte > new Date()) throw new UnauthorizedException('Conta temporariamente bloqueada');
     const accessToken = this.jwtService.sign(this.buildPayload(utilizador));
-    const refreshToken = await this.criarRefreshToken(utilizador.id);
+    const refreshToken = await this.criarRefreshToken(utilizador.id, opcoes.mfaExterno === true);
     return { accessToken, refreshToken, utilizador: this.buildUtilizadorDto(utilizador) };
   }
 
@@ -559,14 +566,16 @@ export class AuthService {
     return { id: u.id, nome: u.nome, numeroFuncionario: u.numeroFuncionario, role: u.role, subRole: u.subRole ?? undefined, servico: u.servico, tenantId: u.tenantId ?? 'default' };
   }
 
-  private async criarRefreshToken(utilizadorId: string): Promise<string> {
+  private async criarRefreshToken(utilizadorId: string, mfaExterno = false): Promise<string> {
     const token = crypto.randomBytes(48).toString('hex');
     const raw = this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d');
     const dias = parseInt(raw) || 7;
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + dias);
     // SEC-11: só o hash fica em BD — uma cópia da tabela não dá sessões a ninguém.
-    await this.prisma.refreshToken.create({ data: { token: hashRefreshToken(token), utilizadorId, expiresAt } });
+    await this.prisma.refreshToken.create({
+      data: { token: hashRefreshToken(token), utilizadorId, expiresAt, ...(mfaExterno ? { mfaExterno: true } : {}) },
+    });
     return token;
   }
 }

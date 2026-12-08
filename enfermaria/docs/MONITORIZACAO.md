@@ -18,9 +18,12 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod --profile monitor
 
 Configurar **antes** de ligar:
 
-- `monitoring/alertmanager/alertmanager.yml`: destinos dos alertas (email do on-call; ou
-  PagerDuty/Opsgenie/SMS para o receiver `on-call`). A password do SMTP vai para
-  `monitoring/alertmanager/segredos/smtp_password`, que não fica no repositório.
+- `monitoring/alertmanager/alertmanager.yml`: destinos dos alertas (email da equipa e do on-call).
+  A password do SMTP vai para `monitoring/alertmanager/segredos/smtp_password`, que não fica no
+  repositório.
+- Ponto 5: para os críticos acordarem alguém, `segredos/pagerduty_routing_key` (PagerDuty: SMS e
+  chamada) e/ou `segredos/sms_webhook_url` (gateway de SMS). O `arrancar.sh` junta-os ao on-call;
+  ver `docs/ALTA-DISPONIBILIDADE.md` §5.
 - `monitoring/prometheus/alvos-externos.yml`: o endereço público real do hospital.
 
 O Grafana fica só em `127.0.0.1:3001` (túnel SSH ou VPN). Nada disto é exposto ao público.
@@ -32,6 +35,7 @@ O Grafana fica só em `127.0.0.1:3001` (túnel SSH ou VPN). Nada disto é expost
 | `ApiNaoPronta` | `/v1/health/ready` falha há 2 min (BD, migrações ou auditoria) | crítico |
 | `WebEmBaixo` / `SitePublicoEmBaixo` | sem resposta há 2 min, por dentro e por fora (DNS, TLS, nginx) | crítico |
 | `PostgresEmBaixo` | exporter sem ligação há 1 min | crítico |
+| `AlertasNaoEntregues` | o Alertmanager falhou a entrega por algum canal (email, PagerDuty, SMS) em 15 min | crítico |
 | `TaxaDeErros5xx` | mais de 2 % de 5xx em 5 min | crítico |
 | `DiscoQuaseCheio` | mais de 80 % num sistema de ficheiros | crítico |
 | `BackupAtrasado` / `BackupNuncaRegistado` | último backup com mais de 26 h | crítico |

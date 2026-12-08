@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
+import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 import { HelpTooltip } from '@/components/help-tooltip';
 import { FormField } from '@/components/form-field';
 import { RegistoDiferido } from '@/components/registo-diferido';
@@ -106,6 +107,7 @@ function ModalFooter({ onCancel, onConfirm, loading, disabled, labelConfirm }: {
 }
 
 export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
+  const tFila = useTranslations('pendingRecords'); const chaveSv = useChaveAto(); // ponto 4: chave do registo + fila
   const toast = useToast();
   const t = useTranslations('vitals');
   const tc = useTranslations('common');
@@ -216,9 +218,10 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
     }
     setSalvando(true);
     try {
-      await api.post(`/sinais-vitais/${doenteId}`, { ...corpo, ...(criticos.length ? { confirmarValorCritico: true } : {}) });
-      setSvDor('');
-      toast.success(t('recorded'));
+      const r = await enviarRegisto(`/sinais-vitais/${doenteId}`, { ...corpo, medidoEm: new Date().toISOString(), ...(criticos.length ? { confirmarValorCritico: true } : {}) },
+        { chave: chaveSv.de(doenteId), descricao: tFila('vitals', { hora: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) }) });
+      chaveSv.esquecer(); setSvDor('');
+      if (r.estado === 'enviado') toast.success(t('recorded')); else toast.warning(tFila('queued'));
       setModalSinalVital(false);
       carregarSinaisVitais();
     } catch (e: any) {

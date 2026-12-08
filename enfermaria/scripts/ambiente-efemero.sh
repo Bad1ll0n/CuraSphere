@@ -44,6 +44,7 @@ if [ ! -f "$ENV_FILE" ]; then
 CURASPHERE_VERSION=efemero
 DB_USER=curasphere
 DB_PASSWORD=$(aleat 16)
+DB_APP_PASSWORD=$(aleat 16)
 DB_NAME=enfermaria
 JWT_SECRET=$(aleat 32)
 JWT_PRIVATE_KEY="$JWT_PRIVADA"

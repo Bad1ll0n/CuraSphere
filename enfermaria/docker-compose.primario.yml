@@ -1,0 +1,10 @@
+# Ponto 5 — acrescento ao docker-compose.prod.yml quando há réplica em espera noutro host.
+#
+# O deploy.sh junta-o sozinho quando o .env.prod tem DB_REPLICACAO_IP. Publica a porta do Postgres
+# SÓ no IP da rede privada entre os hosts (VPN/VLAN de gestão), nunca em 0.0.0.0: a replicação
+# física leva a base inteira, por isso esta porta não pode estar à vista da rede do hospital.
+# A firewall do host deve aceitar ligações a esta porta apenas do IP da réplica.
+services:
+  postgres:
+    ports:
+      - "${DB_REPLICACAO_IP:?DB_REPLICACAO_IP em falta (IP privado deste host, visto pela réplica)}:${DB_REPLICACAO_PORTA:-5432}:5432"

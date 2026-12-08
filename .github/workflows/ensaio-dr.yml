@@ -9,6 +9,9 @@ name: Ensaio de recuperação e monitorização
 # OPS-09 — o deploy sem paragem é ensaiado com o código do deploy (lib-rolamento.sh): pedidos
 # contínuos durante o rolamento, zero falhados, e uma versão doente nunca chega a servir. A
 # configuração real do nginx é validada pelo próprio nginx.
+# Ponto 5 (revisão PM 06/12) — a réplica em espera do PostgreSQL e a promoção são ensaiadas de
+# ponta a ponta (streaming, recusa de split brain, RPO e RTO), e o Alertmanager é validado com e
+# sem os canais de PagerDuty e SMS.
 # ─────────────────────────────────────────────────────────────────────────────
 
 on:
@@ -27,6 +30,8 @@ on:
       - 'enfermaria/nginx/**'
       - 'enfermaria/infra/backup/**'
       - 'enfermaria/docker-compose.prod.yml'
+      - 'enfermaria/docker-compose.replica.yml'
+      - 'enfermaria/docker-compose.primario.yml'
       - '.github/workflows/ensaio-dr.yml'
 
 permissions:
@@ -55,6 +60,29 @@ jobs:
             echo "### Ensaio PITR"
             echo '```'
             grep -E "^(OK|FALHOU|RTO|      T =|      Restaurado)" ensaio.log || tail -20 ensaio.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  replica:
+    name: Réplica em espera e promoção (failover)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: enfermaria
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ensaio
+        run: |
+          set -o pipefail
+          sh scripts/ensaio-replica.sh | tee replica.log
+      - name: Resumo (RPO/RTO)
+        if: always()
+        run: |
+          {
+            echo "### Ensaio da réplica"
+            echo '```'
+            grep -E "^(OK|FALHOU|RTO)" replica.log || tail -20 replica.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -113,9 +141,17 @@ jobs:
             -c 'printf x > /tmp/metrics_token && promtool check config /etc/prometheus/prometheus.yml'
       - name: Alertmanager
         run: |
-          docker run --rm -v "$PWD/alertmanager:/c:ro" --entrypoint amtool \
-            prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b \
-            check-config /c/alertmanager.yml
+          # Ponto 5: valida-se a configuração GERADA pelo arrancar.sh, sem canais extra, só com
+          # PagerDuty, e com PagerDuty e SMS (segredos fictícios).
+          for caso in email pagerduty pagerduty+sms; do
+            docker run --rm -v "$PWD/alertmanager:/src:ro" -e CASO="$caso" --entrypoint sh \
+              prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b \
+              -c 'set -e; mkdir -p /tmp/am/segredos; cp /src/alertmanager.yml /src/arrancar.sh /tmp/am/
+                  case "$CASO" in pagerduty*) echo ficticia > /tmp/am/segredos/pagerduty_routing_key ;; esac
+                  case "$CASO" in *sms) echo https://sms.exemplo.invalid/ > /tmp/am/segredos/sms_webhook_url ;; esac
+                  DIR_ALERTMANAGER=/tmp/am SAIDA=/tmp/gerado.yml GERAR_APENAS=1 sh /tmp/am/arrancar.sh
+                  amtool check-config /tmp/gerado.yml'
+          done
       - name: Blackbox
         run: |
           docker run --rm -v "$PWD/blackbox:/c:ro" \

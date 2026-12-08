@@ -1,6 +1,6 @@
 import {
   enqueue, flushMutationQueue, getQueue, getQueueLength, clearQueue, definirDonoDaFila, MAX_OPERACOES, MAX_BYTES_OPERACAO,
-  estadoSincronizacao, limparDescartadas, aoMudarFila,
+  estadoSincronizacao, limparDescartadas, aoMudarFila, enviarOuEnfileirar,
 } from './mutation-queue';
 import { chamadas, falharCom, limpar } from '../test-doubles/api';
 import AsyncStorage from '../test-doubles/async-storage';
@@ -369,5 +369,55 @@ describe('estado da sincronização para o aviso (UX-24)', () => {
     parar();
     await enqueue(administracao);
     expect(chamadasAviso).toHaveLength(2);
+  });
+});
+
+describe('envio directo com rede (revisão PM 06/12, ponto 4)', () => {
+  it('envia logo, com Idempotency-Key, e não deixa nada na fila', async () => {
+    expect(await enviarOuEnfileirar(administracao, true)).toBe('enviado');
+    expect(chamadas).toHaveLength(1);
+    expect(chamadas[0].idempotencyKey).toBeTruthy();
+    expect(await getQueueLength()).toBe(0);
+  });
+
+  it('com a API em baixo (sem resposta ou 5xx) o registo fica na fila com a MESMA chave', async () => {
+    for (const erro of [erroDeRede(), erroHttp(502), erroHttp(503)]) {
+      limpar();
+      await clearQueue();
+      falharCom(() => erro);
+      expect(await enviarOuEnfileirar(administracao, true)).toBe('em-fila');
+      const chave = chamadas[0].idempotencyKey;
+      const [op] = await getQueue();
+      expect(op.id).toBe(chave);
+
+      // O servidor volta: o reenvio leva a chave do primeiro envio, que pode ter sido gravado.
+      falharCom(null);
+      await flushMutationQueue();
+      expect(chamadas.map((c) => c.idempotencyKey)).toEqual([chave, chave]);
+      expect(await getQueueLength()).toBe(0);
+    }
+  });
+
+  it('um erro de validação, um 409 de SOS ou um 401 vão para o ecrã, não para a fila', async () => {
+    const sos = Object.assign(new Error('409'), { response: { status: 409, data: { message: 'SOS: intervalo mínimo' } } });
+    for (const erro of [erroHttp(400), erroHttp(401), sos]) {
+      falharCom(() => erro);
+      await expect(enviarOuEnfileirar(administracao, true)).rejects.toBe(erro);
+    }
+    expect(await getQueueLength()).toBe(0);
+  });
+
+  it('o 409 da própria idempotência (envio anterior ainda a decorrer) fica na fila', async () => {
+    falharCom(() => Object.assign(new Error('409'), {
+      response: { status: 409, data: { message: 'Pedido com a mesma Idempotency-Key ainda em processamento' } },
+    }));
+    expect(await enviarOuEnfileirar(administracao, true)).toBe('em-fila');
+    expect(await getQueueLength()).toBe(1);
+  });
+
+  it('sem rede vai directo para a fila, sem tentar enviar', async () => {
+    expect(await enviarOuEnfileirar(administracao, false)).toBe('em-fila');
+    expect(chamadas).toHaveLength(0);
+    expect(await getQueueLength()).toBe(1);
   });
 });

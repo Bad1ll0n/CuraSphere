@@ -222,17 +222,22 @@ async function lerFilaCrua(): Promise<QueuedOp[]> {
   return validas;
 }
 
-export async function enqueue(op: Omit<QueuedOp, 'id' | 'timestamp' | 'dono'>): Promise<void> {
+/**
+ * `id`, quando vem, é a `Idempotency-Key` de um envio directo que falhou (enviarOuEnfileirar):
+ * o reenvio tem de levar a mesma chave, porque o servidor pode ter gravado o primeiro.
+ */
+export async function enqueue(op: Omit<QueuedOp, 'id' | 'timestamp' | 'dono'> & { id?: string }): Promise<void> {
   // Sem sessão não há a quem atribuir o acto. Recusar aqui faz o ecrã mostrar que o registo
   // NÃO ficou guardado — em vez de o guardar para seguir em nome de outra pessoa.
   const dono = donoActual;
   if (!dono) throw new Error('Sem sessão activa: o registo não pode ficar na fila offline');
-  const nova: QueuedOp = { ...op, id: novoId(), timestamp: Date.now(), tentativas: 0, dono };
+  const nova: QueuedOp = { ...op, id: op.id ?? novoId(), timestamp: Date.now(), tentativas: 0, dono };
   if (JSON.stringify(nova).length > MAX_BYTES_OPERACAO) {
     throw new Error('Registo demasiado grande para guardar sem rede — tente de novo com ligação.');
   }
   await emExclusao(async () => {
     const indice = (await lerFilaCrua()).map((o) => o.id);
+    if (indice.includes(nova.id)) return; // a mesma operação já está na fila
     if (indice.length >= MAX_OPERACOES) {
       throw new Error(`Fila offline cheia (${MAX_OPERACOES} registos por enviar) — o registo NÃO ficou guardado. Procure rede para sincronizar.`);
     }
@@ -267,6 +272,45 @@ async function enviar(op: QueuedOp): Promise<void> {
     return;
   }
   await (api as any)[metodo](op.url, op.body, config);
+}
+
+/**
+ * Falha do servidor ou da rede num envio DIRECTO (com rede): sem resposta, 5xx, 408, 429, ou o 409
+ * da própria idempotência. Mais estreito do que `vaiMelhorarSeRepetir`: aqui um 409 de SOS ou de
+ * prescrição por validar, e um 401, têm de chegar ao ecrã, que pede a justificação ou o login.
+ */
+export function falhaDoServidor(erro: any): boolean {
+  const status = erro?.response?.status;
+  if (typeof status !== 'number') return true;
+  if (status >= 500 || status === 408 || status === 429) return true;
+  const msg = erro?.response?.data?.message;
+  return status === 409 && typeof msg === 'string' && msg.includes('Idempotency-Key');
+}
+
+/**
+ * Revisão PM 06/12, ponto 4: a fila servia só para quando o telemóvel estava sem rede. Com rede
+ * mas com a API em baixo (ou uma resposta perdida no caminho), o registo dava erro e perdia-se —
+ * e o envio directo não levava `Idempotency-Key`, por isso repetir podia gravá-lo duas vezes.
+ * Agora o envio directo leva já a chave da operação e, se o servidor ou a rede falharem, a
+ * operação entra na fila com essa mesma chave. Qualquer outro erro é lançado para o ecrã.
+ */
+export async function enviarOuEnfileirar(
+  op: Omit<QueuedOp, 'id' | 'timestamp' | 'dono' | 'tentativas'>,
+  online: boolean,
+): Promise<'enviado' | 'em-fila'> {
+  if (!online) {
+    await enqueue(op);
+    return 'em-fila';
+  }
+  const id = novoId();
+  try {
+    await enviar({ ...op, id, timestamp: Date.now() });
+    return 'enviado';
+  } catch (e) {
+    if (!falhaDoServidor(e)) throw e;
+    await enqueue({ ...op, id });
+    return 'em-fila';
+  }
 }
 
 /**

@@ -2,9 +2,10 @@
 #
 # CONFIGURAR ANTES DE PRODUÇÃO: o destino tem de ser alguém de serviço (on-call), não uma caixa
 # de correio que ninguém lê. Por omissão envia email por SMTP; a password do SMTP fica num
-# ficheiro fora do repositório (monitoring/segredos/smtp_password, montado só aqui).
-# Para SMS/escalonamento (PagerDuty, Opsgenie), acrescentar o receiver respectivo e mudar a rota
-# `severidade="critico"` para ele.
+# ficheiro fora do repositório (monitoring/alertmanager/segredos/smtp_password, montado só aqui).
+# Ponto 5: os críticos também vão por PagerDuty (SMS/chamada) e/ou por um webhook de SMS, se os
+# segredos existirem — o arrancar.sh junta-os ao receiver on-call no marcador @CANAIS_ONCALL@.
+# Este ficheiro não se usa diretamente: o Alertmanager lê a configuração gerada pelo arrancar.sh.
 global:
   resolve_timeout: 5m
   smtp_smarthost: 'smtp.hospital.pt:587'
@@ -34,6 +35,7 @@ receivers:
     email_configs:
       - to: 'oncall@hospital.pt'
         send_resolved: true
+    # @CANAIS_ONCALL@ (PagerDuty e SMS, juntos pelo arrancar.sh quando há segredos)
 
 inhibit_rules:
   # Com a BD em baixo, não vale a pena acordar alguém também por "API não pronta" e 5xx.

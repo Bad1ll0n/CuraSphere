@@ -16,6 +16,7 @@ import { useAlertaSonoro } from '@/lib/alerta-sonoro';
 import { SocketStatusBanner } from '@/components/socket-status-banner';
 import { EcraServidorIndisponivel, ServidorIndisponivelBanner } from '@/components/servidor-indisponivel';
 import { useLigacaoServidor } from '@/lib/estado-ligacao';
+import { FilaRegistos } from '@/components/fila-registos';
 import { SidebarNav } from './sidebar-nav';
 import { RouteGuard } from './route-guard';
 import { moduloDaRotaWeb } from '@org/shared';
@@ -249,6 +250,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <ServidorIndisponivelBanner />
           {/* Com o servidor em baixo, o aviso de cima já cobre o tempo real. */}
           {!ligacao.emBaixo && <SocketStatusBanner estado={estadoTempoReal} onReconectar={reconectarTempoReal} />}
+          <FilaRegistos />
           {passwordAviso.ativo && (
             <div className="bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-4" style={{ padding: '10px 24px' }}>
               <div className="flex items-center gap-2">

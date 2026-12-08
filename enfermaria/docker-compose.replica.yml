@@ -1,0 +1,55 @@
+# Ponto 5 — réplica em espera (hot standby) do PostgreSQL, no SEGUNDO host.
+#
+#   cp .env.replica.example .env.replica   # preencher
+#   docker compose -f docker-compose.replica.yml --env-file .env.replica up -d
+#
+# Na primeira vez copia a base do primário (scripts/iniciar-replica.sh) e fica em streaming:
+# cada transação chega em segundos e a réplica serve leituras. Se o primário morrer,
+# scripts/promover-replica.sh promove-a (failover manual, ensaiado por scripts/ensaio-replica.sh).
+# Procedimento completo: DR-RUNBOOK.md §8 e docs/ALTA-DISPONIBILIDADE.md §4.
+name: curasphere-replica
+
+services:
+  postgres-replica:
+    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    container_name: curasphere-db-replica
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    # Os mesmos limites do primário: depois de promovida, aguenta a mesma carga.
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.5"
+    shm_size: 256mb
+    environment:
+      PRIMARIO_HOST:      ${PRIMARIO_HOST:?PRIMARIO_HOST em falta (IP privado do primário)}
+      PRIMARIO_PORTA:     ${PRIMARIO_PORTA:-5432}
+      REPLICACAO_PASSWORD: ${DB_REPLICACAO_PASSWORD:?DB_REPLICACAO_PASSWORD em falta (a mesma do .env.prod do primário)}
+      REPLICA_SLOT:       ${REPLICA_SLOT:-replica_1}
+      PG_SHARED_BUFFERS:  ${PG_SHARED_BUFFERS:-512MB}
+      PG_EFFECTIVE_CACHE_SIZE: ${PG_EFFECTIVE_CACHE_SIZE:-1536MB}
+      # Tem de ser >= ao max_connections do primário (exigência do hot standby).
+      PG_MAX_CONNECTIONS: ${PG_MAX_CONNECTIONS:-150}
+    entrypoint: ["sh", "/scripts/iniciar-replica.sh"]
+    volumes:
+      - postgres_replica:/var/lib/postgresql/data
+      - ./scripts:/scripts:ro
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    # Só na rede privada: depois de promovida, é aqui que a API (DB_HOST) se liga.
+    ports:
+      - "${REPLICA_PUBLICAR_IP:-127.0.0.1}:${REPLICA_PORTA:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-curasphere} -d ${DB_NAME:-enfermaria}"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10m  # a primeira cópia de base pode demorar
+
+volumes:
+  postgres_replica:
