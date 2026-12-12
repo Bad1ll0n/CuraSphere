@@ -389,19 +389,19 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
             })()}
 
             {/* Tabela */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            <div className="overflow-x-auto rounded-xl border border-slate-100">
+              <table className="w-full text-sm" style={{ minWidth: '720px' }}>
                 <thead>
                   <tr className="bg-slate-50 text-xs text-slate-600 font-semibold uppercase tracking-wide border-b border-slate-100">
-                    <th scope="col" className="text-left pb-2">{t('col.date')}</th>
-                    <th scope="col" className="text-center pb-2">{t('col.bp')}</th>
-                    <th scope="col" className="text-center pb-2">{t('col.pulse')}</th>
-                    <th scope="col" className="text-center pb-2">{t('col.temp')}</th>
-                    <th scope="col" className="text-center pb-2">{t('col.spo2')}</th>
-                    <th scope="col" className="text-center pb-2">{t('col.rr')}</th>
-                    <th scope="col" className="text-center pb-2">{t('col.pain')}</th>
-                    <th scope="col" className="text-center pb-2">NEWS2</th>
-                    <th scope="col" className="text-left pb-2">{t('col.by')}</th>
+                    <th scope="col" className="text-left px-3 py-2.5 whitespace-nowrap">{t('col.date')}</th>
+                    <th scope="col" className="text-center px-3 py-2.5 whitespace-nowrap">{t('col.bp')}</th>
+                    <th scope="col" className="text-center px-3 py-2.5 whitespace-nowrap">{t('col.pulse')}</th>
+                    <th scope="col" className="text-center px-3 py-2.5 whitespace-nowrap">{t('col.temp')}</th>
+                    <th scope="col" className="text-center px-3 py-2.5 whitespace-nowrap">{t('col.spo2')}</th>
+                    <th scope="col" className="text-center px-3 py-2.5 whitespace-nowrap">{t('col.rr')}</th>
+                    <th scope="col" className="text-center px-3 py-2.5 whitespace-nowrap">{t('col.pain')}</th>
+                    <th scope="col" className="text-center px-3 py-2.5 whitespace-nowrap">NEWS2</th>
+                    <th scope="col" className="text-left px-3 py-2.5 whitespace-nowrap">{t('col.by')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -410,25 +410,25 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
                     // em vez de limiares próprios que deixavam passar TA 40/200 ou pulso 0 sem cor.
                     const sub = calcularNEWS2Detalhado(sv).subscores;
                     return (
-                      <tr key={sv.id} className="border-b border-slate-50 hover:bg-slate-50">
-                        <td className="py-2.5 text-slate-500 text-xs">{new Date(sv.data).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}<RegistoDiferido ocorridoEm={sv.data} registadoEm={sv.registadoEm} /></td>
-                        <td className={`py-2.5 text-center font-semibold ${cor(sub.pressaoSistolica)}`}>{sv.pressaoSistolica != null ? `${sv.pressaoSistolica}/${sv.pressaoDiastolica}` : '—'}</td>
-                        <td className={`py-2.5 text-center font-semibold ${cor(sub.pulso)}`}>{sv.pulso ?? '—'}</td>
-                        <td className={`py-2.5 text-center font-semibold ${cor(sub.temperatura)}`}>{sv.temperatura != null ? sv.temperatura.toFixed(1) : '—'}</td>
-                        <td className={`py-2.5 text-center font-semibold ${cor(sub.saturacaoO2)}`}>{sv.saturacaoO2 != null ? `${sv.saturacaoO2}%` : '—'}</td>
-                        <td className={`py-2.5 text-center font-semibold ${cor(sub.frequenciaRespiratoria)}`}>{sv.frequenciaRespiratoria ?? '—'}</td>
-                        <td className={`py-2.5 text-center font-semibold ${sv.dor != null && (sv.escalaDor === 'cpot' ? sv.dor > 2 : sv.dor >= 7) ? 'text-red-600' : 'text-slate-700'}`}
+                      <tr key={sv.id} className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50">
+                        <td className="px-3 py-2.5 text-slate-500 text-xs">{new Date(sv.data).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}<RegistoDiferido ocorridoEm={sv.data} registadoEm={sv.registadoEm} /></td>
+                        <td className={`px-3 py-2.5 text-center font-semibold ${cor(sub.pressaoSistolica)}`}>{sv.pressaoSistolica != null ? `${sv.pressaoSistolica}/${sv.pressaoDiastolica}` : '—'}</td>
+                        <td className={`px-3 py-2.5 text-center font-semibold ${cor(sub.pulso)}`}>{sv.pulso ?? '—'}</td>
+                        <td className={`px-3 py-2.5 text-center font-semibold ${cor(sub.temperatura)}`}>{sv.temperatura != null ? sv.temperatura.toFixed(1) : '—'}</td>
+                        <td className={`px-3 py-2.5 text-center font-semibold ${cor(sub.saturacaoO2)}`}>{sv.saturacaoO2 != null ? `${sv.saturacaoO2}%` : '—'}</td>
+                        <td className={`px-3 py-2.5 text-center font-semibold ${cor(sub.frequenciaRespiratoria)}`}>{sv.frequenciaRespiratoria ?? '—'}</td>
+                        <td className={`px-3 py-2.5 text-center font-semibold ${sv.dor != null && (sv.escalaDor === 'cpot' ? sv.dor > 2 : sv.dor >= 7) ? 'text-red-600' : 'text-slate-700'}`}
                             title={sv.escalaDor ?? undefined}>
                           {sv.dor != null ? `${sv.dor}/${sv.escalaDor === 'cpot' ? 8 : 10}` : '—'}
                         </td>
-                        <td className="py-2.5 text-center">
+                        <td className="px-3 py-2.5 text-center">
                           {sv.news2 != null ? (
                             <span className={`text-xs font-bold rounded-md badge-pad py-0.5 ${sv.news2 >= 7 ? 'bg-red-100 text-red-700' : sv.news2 >= 5 ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}`}>
                               {sv.news2}
                             </span>
                           ) : '—'}
                         </td>
-                        <td className="py-2.5 text-slate-500 text-xs">{sv.registadoPor?.nome}{sv.origem === 'monitor' && <span className="text-slate-400"> · {t('fromMonitor')}</span>}</td>
+                        <td className="px-3 py-2.5 text-slate-500 text-xs">{sv.registadoPor?.nome}{sv.origem === 'monitor' && <span className="text-slate-400"> · {t('fromMonitor')}</span>}</td>
                       </tr>
                     );
                   })}

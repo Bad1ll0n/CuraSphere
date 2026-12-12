@@ -57,6 +57,10 @@ api.interceptors.response.use(
       original._retry ||
       original.url?.includes('/auth/refresh') ||
       original.url?.includes('/auth/login') ||
+      // Ainda não há sessão para renovar: aqui, 401 é código MFA ou passkey recusados. Renovar falhava
+      // e recarregava o /login, e quem errava o código voltava ao início sem ver o erro.
+      original.url?.includes('/auth/mfa/verificar') ||
+      original.url?.includes('/auth/webauthn/auth/') ||
       // UX-21: no desbloqueio do posto, 401 é password errada — renovar e repetir contava a
       // mesma tentativa duas vezes no bloqueio por falhas.
       original.url?.includes('/auth/desbloquear') ||

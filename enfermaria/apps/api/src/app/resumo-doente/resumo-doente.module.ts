@@ -9,5 +9,6 @@ import { ResumoDoenteService } from './resumo-doente.service';
   imports: [PrismaModule, VigilanciaModule, ProcessoEnfermagemModule],
   controllers: [ResumoDoenteController],
   providers: [ResumoDoenteService],
+  exports: [ResumoDoenteService],
 })
 export class ResumoDoenteModule {}

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { Button } from '@/components/ui';
+import { AgoraNoTurno } from '@/components/dashboard/agora';
 
 interface Incidente {
   id: string; titulo: string; tipo: string; prioridade: string; estado: string;
@@ -317,6 +318,8 @@ export default function DashboardTIPage() {
           Atualizar
         </Button>
       </div>
+      {/* O resumo comum a todos os papéis: o turno (se estiver na escala) e os pendentes. */}
+      {utilizador && <AgoraNoTurno utilizador={utilizador} />}
 
       {loading ? (
         <div className="flex items-center justify-center gap-3 text-slate-500" style={{ padding: '80px' }}>

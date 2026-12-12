@@ -174,7 +174,7 @@ export function CommandPalette({ open, onClose, itens, utilizadorId, podePesquis
           shouldFilter={false}
           onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         >
-          <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 px-4">
+          <div className="paleta-cabecalho flex items-center gap-3 border-b-2 border-slate-100 dark:border-slate-800 transition-colors px-4">
             {isNLQ ? (
               <span className="text-sm shrink-0" title={t('aiMode')}>🧠</span>
             ) : (
@@ -187,7 +187,7 @@ export function CommandPalette({ open, onClose, itens, utilizadorId, podePesquis
               placeholder={t('placeholder')}
               value={query}
               onValueChange={setQuery}
-              className="flex-1 py-4 text-sm bg-transparent outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+              className="paleta-input flex-1 min-w-0 py-4 text-base bg-transparent outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
             />
             {isNLQ && (
               <span className="shrink-0 text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-lg" style={{ padding: '2px 8px' }}>

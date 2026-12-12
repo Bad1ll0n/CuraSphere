@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
+import { chefiaDeServico, equipaAtribuida } from '../common/clinico/equipa-alerta';
 import { EventsGateway } from '../gateway/events.gateway';
 
 import { turnoEmCurso } from '../common/clinico/turno-em-curso';
@@ -184,10 +185,12 @@ export class AlertasService {
       include: { utilizador: { select: { id: true, role: true, subRole: true } } },
     });
 
-    const medicosAtribuidos = atribuicoes.filter(a => a.utilizador.role === 'medico');
+    // Só contas ativas: com o único médico atribuído inativo, tem de se procurar outro.
+    const equipa = await equipaAtribuida(this.prisma, doenteId);
+    const medicosAtribuidos = equipa.filter((p) => p.role === 'medico');
 
     if (medicosAtribuidos.length > 0) {
-      const ids = medicosAtribuidos.map(a => a.utilizador.id);
+      const ids = medicosAtribuidos.map((p) => p.id);
       ids.forEach(id => notificadosIds.add(id));
       this.notificacoesService.enviarParaUtilizadores(ids, titulo, corpo, pushData)
         .catch((err) => this.logger.warn('Notificação falhou', err?.message ?? String(err)));
@@ -201,6 +204,7 @@ export class AlertasService {
         where: {
           utilizador: {
             role: 'medico',
+            ativo: true,
             ...(subRoles.length > 0 ? { subRole: { in: subRoles } } : {}),
           },
           horarioTurno: { tipo: tipoTurno as any, data: { gte: dataHoje, lte: dataFim } },
@@ -214,7 +218,7 @@ export class AlertasService {
           ? candidatos
           : await this.prisma.horarioTurnoProfissional.findMany({
               where: {
-                utilizador: { role: 'medico' },
+                utilizador: { role: 'medico', ativo: true },
                 horarioTurno: { tipo: tipoTurno as any, data: { gte: dataHoje, lte: dataFim } },
               },
               include: { utilizador: { select: { id: true } } },
@@ -238,13 +242,13 @@ export class AlertasService {
       }
     }
 
-    // Notificar sempre o chefe do turno actual
-    const turno = await this.prisma.turno.findFirst({
-      where: { tipo: tipoTurno as any, dataInicio: { lte: new Date() }, dataFim: { gte: new Date() } },
-      select: { chefeTurnoId: true },
-    });
-    if (turno && !notificadosIds.has(turno.chefeTurnoId)) {
-      this.notificacoesService.enviarParaUtilizadores([turno.chefeTurnoId], titulo, corpo, pushData)
+    // Os enfermeiros do doente (menos quem acionou) e sempre a chefia. Os enfermeiros só tinham o
+    // aviso em tempo real, que não chega com a aplicação fechada, e a chefia dependia de haver um
+    // turno aberto à mão.
+    const enfermagem = equipa.filter((p) => p.role === 'enfermeiro' && p.id !== acionadoPorId).map((p) => p.id);
+    const restantes = [...new Set([...enfermagem, ...(await chefiaDeServico(this.prisma))])].filter((id) => !notificadosIds.has(id));
+    if (restantes.length > 0) {
+      this.notificacoesService.enviarParaUtilizadores(restantes, titulo, corpo, pushData)
         .catch((err) => this.logger.warn('Notificação falhou', err?.message ?? String(err)));
     }
 

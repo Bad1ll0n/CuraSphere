@@ -44,7 +44,6 @@
   "(dashboard)/risco-clinico/page.tsx",
   "(dashboard)/sistemas-externos/page.tsx",
   "(portal)/portal/pro/page.tsx",
-  "../components/dashboard/paineis/enfermeiro.tsx",
   "../components/dashboard/paineis/generico.tsx",
   "../components/dashboard/paineis/imagiologia.tsx",
   "../components/dashboard/paineis/medico.tsx",

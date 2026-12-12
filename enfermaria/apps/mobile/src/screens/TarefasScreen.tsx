@@ -17,7 +17,9 @@ interface Tarefa {
   estado: string;
   prazo?: string;
   grupoResponsavel?: string;
-  doente: { id: string; nome: string; estado: string; cama: { numero: string; quarto: string } };
+  // A tarefa de um pedido interno (ex.: limpeza de uma cama) pode não ter doente.
+  doente: { id: string; nome: string; estado: string; cama: { numero: string; quarto: string } | null } | null;
+  pedidoInterno?: { id: string; estado: string; localOrigem?: string | null; localDestino?: string | null } | null;
   criadoPor?: { nome: string; role: string };
   responsavel?: { id: string; nome: string; role: string };
 }
@@ -62,9 +64,13 @@ export default function TarefasScreen() {
 
   useFocusEffect(useCallback(() => { carregar(); }, []));
 
-  const concluir = async (id: string) => {
+  const concluir = async ({ id, pedidoInterno: pedido }: Tarefa) => {
     try {
-      await api.patch(`/tarefas/${id}/estado`, { estado: 'concluida' });
+      // A tarefa de um pedido interno anda com o pedido: aceita-se (se pendente) e conclui-se no pedido.
+      if (pedido) {
+        if (pedido.estado === 'pendente') await api.patch(`/pedidos-internos/${pedido.id}/aceitar`);
+        await api.patch(`/pedidos-internos/${pedido.id}/concluir`);
+      } else await api.patch(`/tarefas/${id}/estado`, { estado: 'concluida' });
       await carregar();
     } catch { /* ignorar */ }
   };
@@ -117,8 +123,8 @@ export default function TarefasScreen() {
                 <View key={t.id} style={[s.cartao, { borderLeftColor: p.text }]}>
                   <View style={s.cartaoCabecalho}>
                     <View style={s.cartaoEsq}>
-                      <Text style={s.doenteNome}>{t.doente.nome}</Text>
-                      <Text style={s.doenteInfo}>Cama {t.doente.cama.quarto}/{t.doente.cama.numero}</Text>
+                      <Text style={s.doenteNome}>{t.doente?.nome ?? [t.pedidoInterno?.localOrigem, t.pedidoInterno?.localDestino].filter(Boolean).join(' → ')}</Text>
+                      {t.doente?.cama && <Text style={s.doenteInfo}>Cama {t.doente.cama.quarto}/{t.doente.cama.numero}</Text>}
                     </View>
                     <View style={[s.prioridadeBadge, { backgroundColor: p.bg }]}>
                       <Text style={[s.prioridadeTexto, { color: p.text }]}>{p.label}</Text>
@@ -147,7 +153,7 @@ export default function TarefasScreen() {
                         <Text style={s.prazo}>até {new Date(t.prazo).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</Text>
                       )}
                     </View>
-                    <TouchableOpacity accessibilityRole="button" style={s.concluirBotao} onPress={() => concluir(t.id)}>
+                    <TouchableOpacity accessibilityRole="button" style={s.concluirBotao} onPress={() => concluir(t)}>
                       <Text style={s.concluirTexto}>Concluir</Text>
                     </TouchableOpacity>
                   </View>

@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
+import { decifrarSemBloquear } from '../prisma/encryption.middleware';
 import { intervalosDoServico, proximaAvaliacaoRisco, proximaAvaliacaoSinaisVitais } from '../common/clinico/vigilancia';
 import { temPapel } from '../common/seguranca/roles.util';
+import { idsDoentesAtribuidos } from '../common/clinico/doentes-atribuidos';
 
 export type TipoVigilancia = 'sinais_vitais' | 'braden' | 'morse' | 'dor_pos_analgesia';
 
@@ -16,6 +18,13 @@ export interface ObservacaoDevida {
   devidaEm: string;
   atrasoMinutos: number;
   motivo: string;
+}
+
+/** `totalDoentes` distingue "está tudo em dia" de "não há doentes para vigiar". */
+export interface ObservacoesEmAtraso {
+  ambito: 'meus' | 'servico';
+  totalDoentes: number;
+  observacoes: ObservacaoDevida[];
 }
 
 interface LinhaDoente {
@@ -39,26 +48,23 @@ const PAPEIS_SERVICO = ['chefe_enfermeiros', 'chefe_turno', 'chefe_medicos', 'di
 export class VigilanciaService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async doServico(utilizador: { sub: string; role: string; subRole?: string | null }, servico?: string, apenasEmAtraso = true): Promise<ObservacaoDevida[]> {
-    const todos = temPapel(utilizador, PAPEIS_SERVICO);
+  async emAtraso(utilizador: { sub: string; role: string; subRole?: string | null }, servico?: string): Promise<ObservacoesEmAtraso> {
+    const ambito = temPapel(utilizador, PAPEIS_SERVICO) ? 'servico' : 'meus';
+    const ids = ambito === 'meus' ? await idsDoentesAtribuidos(this.prisma, utilizador.sub) : null;
+    if (ids?.length === 0) return { ambito, totalDoentes: 0, observacoes: [] };
     const filtroServico = servico ? Prisma.sql`AND c.servico = ${servico}` : Prisma.empty;
-    const filtroAtribuicao = todos
-      ? Prisma.empty
-      : Prisma.sql`AND EXISTS (
-          SELECT 1 FROM atribuicoes_doente a JOIN turnos t ON t.id = a."turnoId"
-          WHERE a."doenteId" = d.id AND a."enfermeiroId" = ${utilizador.sub}
-            AND t."dataInicio" <= now() AND t."dataFim" >= now())`;
+    const filtroAtribuicao = ids ? Prisma.sql`AND d.id IN (${Prisma.join(ids)})` : Prisma.empty;
     const linhas = await this.consultar(Prisma.sql`d."estadoRegisto" = 'internado' AND d.ativo AND d."deletedAt" IS NULL ${filtroServico} ${filtroAtribuicao}`);
-    return this.observacoes(linhas, apenasEmAtraso);
+    return { ambito, totalDoentes: linhas.length, observacoes: this.observacoes(linhas, true) };
   }
 
   async doDoente(doenteId: string): Promise<ObservacaoDevida[]> {
     return this.observacoes(await this.consultar(Prisma.sql`d.id = ${doenteId}`), false);
   }
 
-  private consultar(onde: Prisma.Sql): Promise<LinhaDoente[]> {
+  private async consultar(onde: Prisma.Sql): Promise<LinhaDoente[]> {
     // Último registo de cada tipo por doente com LATERAL … LIMIT 1 (PERF-03).
-    return this.prisma.$queryRaw<LinhaDoente[]>`
+    const linhas = await this.prisma.$queryRaw<LinhaDoente[]>`
       SELECT d.id, d.nome, d."numeroProcesso", d."dataAdmissao",
              c.numero AS cama_numero, c.quarto AS cama_quarto, c.servico,
              sv.data AS sv_data, sv.news2 AS sv_news2, sv."news2Completo" AS sv_completo,
@@ -78,6 +84,8 @@ export class VigilanciaService {
         ORDER BY r."administradoEm" DESC LIMIT 1
       ) dor ON true
       WHERE ${onde}`;
+    // O SQL direto não passa pela decifragem automática: sem isto, o nome saía como "enc:…".
+    return decifrarSemBloquear('Doente', linhas);
   }
 
   private observacoes(linhas: LinhaDoente[], apenasEmAtraso: boolean): ObservacaoDevida[] {

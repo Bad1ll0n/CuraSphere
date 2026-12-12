@@ -39,7 +39,8 @@ export const SINONIMOS: Record<string, string[]> = {
   '/doentes': ['processo', 'ficha', 'doente'],
   '/auditoria': ['audit', 'log', 'acessos'],
   '/farmacia': ['validação', 'stock', 'dispensa'],
-  '/tarefas': ['pendentes', 'to do'],
+  '/tarefas': ['to do'],
+  '/pendentes': ['pendentes', 'por fazer', 'pedidos', 'aprovações', 'to do'],
 };
 
 export function entradasDoMenu(itens: { href: string; label: string }[]): EntradaPaleta[] {

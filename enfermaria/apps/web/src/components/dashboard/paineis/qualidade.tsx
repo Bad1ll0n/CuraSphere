@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { AtalhoModulo, DashboardHeader } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardQualidade({ utilizador }: { utilizador: any }) {
   const t = useTranslations('qualityDashboard');
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5" style={{ marginBottom: '24px' }}>
         <AtalhoModulo href="/eventos-adversos" titulo="Eventos Adversos" descricao="Notificação, análise e seguimento de incidentes e eventos adversos" />
         <AtalhoModulo href="/iacs" titulo="Controlo de Infeção (IACS)" descricao="Doentes em isolamento, alertas de surto e vigilância epidemiológica" />

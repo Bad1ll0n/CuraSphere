@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { TenantContextService } from '../prisma/tenant-context.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { BreakGlassService } from '../break-glass/break-glass.service';
+import { filtroHorarioTurnoAtivo } from '../common/clinico/turno-em-curso';
 
 const mockPrisma = {
   $transaction: jest.fn(),
@@ -446,6 +447,14 @@ describe('DoenteService', () => {
       mockPrisma.doente.findUnique.mockResolvedValue(doente);
 
       await expect(service.buscarPorId('doente-1')).resolves.toMatchObject({ id: 'doente-1' });
+    });
+
+    it('a equipa é a do turno em curso, e não a dos turnos mais recentes da escala (que são futuros)', async () => {
+      mockPrisma.doente.findUnique.mockResolvedValue({ id: 'doente-1' });
+      await service.buscarPorId('doente-1');
+      const { atribuicoesHorario } = mockPrisma.doente.findUnique.mock.calls.at(-1)[0].include;
+      expect(atribuicoesHorario.where).toEqual({ horarioTurno: filtroHorarioTurnoAtivo() });
+      expect(atribuicoesHorario).not.toHaveProperty('take');
     });
   });
 

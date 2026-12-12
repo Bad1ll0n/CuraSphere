@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
+import { InstrucoesEquipamento } from '@/components/instrucoes-equipamento';
 
 const TIPOS_EQUIP: Record<string, { label: string; icon: string }> = {
   cama_eletrica:  { label: 'Cama Elétrica',   icon: '🛏️' },
@@ -252,6 +253,7 @@ export default function EquipamentosPage() {
                         <span style={{ color: 'var(--text-soft)', marginLeft: 6 }}>{manAtiva.descricao}</span>
                       </div>
                     )}
+                    <InstrucoesEquipamento equipamentoId={eq.id} nome={eq.nome} podeEditar={podeGerirEquip} />
                     {podeGerirEquip && (
                       <button onClick={() => {
                         setModalEditarEq(eq);

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
 import { Button } from '@/components/ui';
+import { tipoDaFuncao } from '@org/shared';
 
 interface PedidoInterno {
   id: string;
@@ -82,14 +83,15 @@ export default function PedidosInternosPage() {
   };
 
   const filtrados = filtroEstado === 'todos' ? pedidos : pedidos.filter(p => p.estado === filtroEstado);
-  const isTransporte = utilizador?.servico === 'transporte';
+  // Aceita quem tem a função deste tipo de pedido; conclui quem o aceitou (como na API).
+  const meuTipo = tipoDaFuncao(utilizador?.subRole);
 
   return (
     <div style={{ padding: '32px 40px' }}>
       <div className="flex items-start justify-between" style={{ marginBottom: '32px' }}>
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Pedidos Internos</h1>
-          <p className="text-slate-500 text-sm" style={{ marginTop: '4px' }}>Transporte, esterilização, equipamentos e limpeza</p>
+          <p className="text-slate-500 text-sm" style={{ marginTop: '4px' }}>Os pedidos que fez{meuTipo ? ' e os da sua função' : ''} — cada pedido gera uma tarefa para quem o executa</p>
         </div>
         <Button variant="primary" className="flex gap-2" onClick={() => setModal(true)}
           style={{ padding: '10px 20px' }}>
@@ -136,7 +138,7 @@ export default function PedidosInternosPage() {
                       <p className="font-semibold text-slate-900 text-sm">{TIPO_LABELS[p.tipo] ?? p.tipo}</p>
                       <span className={`text-xs font-medium badge-pad py-0.5 rounded-full ${prio.bg} ${prio.text}`}>{prio.label}</span>
                     </div>
-                    <p className="text-slate-600 text-sm">{p.descricao}</p>
+                    <p className="text-slate-600 text-sm">{p.descricao}{p.doente ? ` — ${p.doente.nome}` : ''}</p>
                     {(p.localOrigem || p.localDestino) && (
                       <p className="text-slate-500 text-xs" style={{ marginTop: '4px' }}>
                         {p.localOrigem && `De: ${p.localOrigem}`}{p.localOrigem && p.localDestino && ' → '}{p.localDestino && `Para: ${p.localDestino}`}
@@ -144,19 +146,20 @@ export default function PedidosInternosPage() {
                     )}
                     <div className="flex items-center gap-2" style={{ marginTop: '8px' }}>
                       <span className={`text-xs font-medium badge-pad py-1 rounded-full ${est.bg} ${est.text}`}>{est.label}</span>
-                      <span className="text-xs text-slate-500">por {p.solicitadoPor?.nome}</span>
-                      {p.executadoPor && <span className="text-xs text-slate-500">· {p.executadoPor.nome}</span>}
+                      {/* Quem pediu e quem executa, ditos por extenso: "por X" lia-se como "atribuído a X". */}
+                      <span className="text-xs text-slate-500">Pedido por {p.solicitadoPor?.nome}</span>
+                      <span className="text-xs text-slate-500">· {p.executadoPor ? `A cargo de ${p.executadoPor.nome}` : p.estado === 'pendente' ? `À espera de ${(TIPO_LABELS[p.tipo] ?? p.tipo).toLowerCase()}` : ''}</span>
                     </div>
                   </div>
                 </div>
                 <div className="flex flex-col gap-2 shrink-0">
-                  {p.estado === 'pendente' && isTransporte && (
+                  {p.estado === 'pendente' && p.tipo === meuTipo && (
                     <Button variant="primary" size="sm" onClick={() => aceitar(p.id)}
                       style={{ padding: '7px 14px' }}>
                       Aceitar
                     </Button>
                   )}
-                  {p.estado === 'em_curso' && isTransporte && (
+                  {p.estado === 'em_curso' && p.executadoPor?.id === utilizador?.id && (
                     <button onClick={() => concluir(p.id)}
                       className="text-xs font-semibold bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
                       style={{ padding: '7px 14px' }}>

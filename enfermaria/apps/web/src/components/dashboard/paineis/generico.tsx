@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart, Bar } from 'recharts';
 import { estadoCor, estadoLabel, StatCard, SecaoTitulo, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardGenerico({ utilizador }: { utilizador: any }) {
   const ROLES_ANALYTICS = ['administrativo', 'enfermeiro', 'medico', 'direcao'];
@@ -43,6 +44,7 @@ export function DashboardGenerico({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-5" style={{ marginBottom: '32px' }}>
         {statCards.map(({ key, label, color }) => (
           <StatCard key={key} label={label} value={ocupacaoMap[key]} color={color} sub={key === 'ocupadas' && ocupacao?.total ? `${Math.round((ocupacao.ocupadas / ocupacao.total) * 100)}% de ocupação` : undefined} />

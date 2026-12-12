@@ -7,7 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "curasphere",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "pt.curasphere.app",
@@ -25,7 +24,6 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
       "package": "pt.curasphere.app"
     },
     "web": {

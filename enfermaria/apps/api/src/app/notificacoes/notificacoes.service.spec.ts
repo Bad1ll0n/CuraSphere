@@ -14,7 +14,7 @@ const mockPrisma = {
   utilizador: { findMany: jest.fn() },
   atribuicaoDoente: { findMany: jest.fn() },
   atribuicaoHorarioTurno: { findMany: jest.fn() },
-  turno: { findFirst: jest.fn() },
+  turno: { findMany: jest.fn() },
 };
 
 describe('NotificacoesService', () => {
@@ -29,7 +29,7 @@ describe('NotificacoesService', () => {
     mockPrisma.notificacaoInApp.count.mockResolvedValue(0);
     mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([]);
     mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([]);
-    mockPrisma.turno.findFirst.mockResolvedValue(null);
+    mockPrisma.turno.findMany.mockResolvedValue([]);
     mockPrisma.utilizador.findMany.mockResolvedValue([]);
 
     // Mock global fetch before each test so circuit breaker state is fresh
@@ -155,93 +155,65 @@ describe('NotificacoesService', () => {
   // ── enviarParaDoente() — BA-04(a) destinatários ───────────────────────────────
 
   describe('enviarParaDoente()', () => {
-    const turnoAberto = { id: 'turno-1', chefeTurnoId: 'chefe-1' };
+    const naEscala = (...p: [string, string][]) =>
+      mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue(p.map(([id, role]) => ({ utilizador: { id, role } })));
+    const noTurnoAberto = (...ids: string[]) =>
+      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue(ids.map((id) => ({ enfermeiro: { id, role: 'enfermeiro' } })));
+    const chefia = (...ids: string[]) => mockPrisma.utilizador.findMany.mockResolvedValue(ids.map((id) => ({ id })));
 
-    /** Última chamada a utilizador.findMany é sempre o filtro de "activos". */
-    const mockAtivos = (ids: string[]) =>
-      mockPrisma.utilizador.findMany.mockResolvedValue(ids.map((id) => ({ id })));
-
-    it('notifica os enfermeiros atribuídos no turno em curso', async () => {
-      mockPrisma.turno.findFirst.mockResolvedValue(turnoAberto);
-      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([{ enfermeiroId: 'enf-1' }]);
-      mockAtivos(['enf-1']);
-
+    async function avisados(): Promise<string[]> {
       await service.enviarParaDoente('d1', 'T', 'C');
+      return mockPrisma.notificacaoInApp.create.mock.calls.map((c: [{ data: { utilizadorId: string } }]) => c[0].data.utilizadorId).sort();
+    }
 
-      expect(mockPrisma.atribuicaoDoente.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { doenteId: 'd1', turnoId: 'turno-1' } }),
-      );
-      expect(mockPrisma.notificacaoInApp.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ utilizadorId: 'enf-1' }) }),
-      );
+    it('avisa o enfermeiro e o médico atribuídos só pela escala (antes, só o médico)', async () => {
+      naEscala(['enf-1', 'enfermeiro'], ['med-1', 'medico']);
+      chefia('chefe-1');
+      expect(await avisados()).toEqual(['enf-1', 'med-1']);
     });
 
-    it('inclui o médico responsável do turno (antes nunca era notificado)', async () => {
-      mockPrisma.turno.findFirst.mockResolvedValue(turnoAberto);
-      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([{ enfermeiroId: 'enf-1' }]);
-      mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([
-        { utilizador: { id: 'med-1', role: 'medico' } },
-        { utilizador: { id: 'aux-1', role: 'auxiliar' } },
-      ]);
-      mockAtivos(['enf-1', 'med-1']);
-
-      await service.enviarParaDoente('d1', 'T', 'C');
-
-      const notificados = mockPrisma.notificacaoInApp.create.mock.calls.map(
-        (c: [{ data: { utilizadorId: string } }]) => c[0].data.utilizadorId,
-      );
-      expect(notificados).toEqual(expect.arrayContaining(['enf-1', 'med-1']));
-      expect(notificados).not.toContain('aux-1');
+    it('avisa o enfermeiro atribuído no turno aberto à mão', async () => {
+      noTurnoAberto('enf-1');
+      chefia('chefe-1');
+      expect(await avisados()).toEqual(['enf-1']);
     });
 
-    it('doente sem atribuição cai no chefe de turno (antes: zero destinatários)', async () => {
-      mockPrisma.turno.findFirst.mockResolvedValue(turnoAberto);
-      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([]);
-      mockAtivos(['chefe-1']);
-
-      await service.enviarParaDoente('d1', 'T', 'C');
-
-      expect(mockPrisma.notificacaoInApp.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ utilizadorId: 'chefe-1' }) }),
-      );
+    it('quem está nas duas origens só é avisado uma vez', async () => {
+      noTurnoAberto('enf-1');
+      naEscala(['enf-1', 'enfermeiro']);
+      expect(await avisados()).toEqual(['enf-1']);
     });
 
-    it('sem turno aberto nem atribuições, recorre à chefia de serviço', async () => {
-      mockPrisma.turno.findFirst.mockResolvedValue(null);
-      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([]);
-      mockPrisma.utilizador.findMany
-        .mockResolvedValueOnce([{ id: 'chefe-enf' }]) // chefias
-        .mockResolvedValueOnce([{ id: 'chefe-enf' }]); // filtro de activos
-
-      await service.enviarParaDoente('d1', 'T', 'C');
-
-      expect(mockPrisma.notificacaoInApp.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ utilizadorId: 'chefe-enf' }) }),
-      );
+    it('só com um médico atribuído, avisa também a chefia', async () => {
+      naEscala(['med-1', 'medico']);
+      chefia('chefe-1');
+      expect(await avisados()).toEqual(['chefe-1', 'med-1']);
     });
 
-    it('exclui utilizadores desactivados', async () => {
-      mockPrisma.turno.findFirst.mockResolvedValue(turnoAberto);
-      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([
-        { enfermeiroId: 'enf-activo' }, { enfermeiroId: 'enf-inactivo' },
-      ]);
-      mockAtivos(['enf-activo']);
-
-      await service.enviarParaDoente('d1', 'T', 'C');
-
-      const notificados = mockPrisma.notificacaoInApp.create.mock.calls.map(
-        (c: [{ data: { utilizadorId: string } }]) => c[0].data.utilizadorId,
-      );
-      expect(notificados).toEqual(['enf-activo']);
+    // As contas inativas são excluídas na consulta: a única pessoa atribuída, inativa, dá uma equipa vazia.
+    it('sem ninguém ativo atribuído, avisa a chefia', async () => {
+      chefia('chefe-1');
+      expect(await avisados()).toEqual(['chefe-1']);
+      expect(mockPrisma.atribuicaoHorarioTurno.findMany.mock.calls[0][0].where.utilizador.ativo).toBe(true);
+      expect(mockPrisma.atribuicaoDoente.findMany.mock.calls[0][0].where.enfermeiro).toEqual({ ativo: true });
     });
 
-    it('não rebenta quando não há mesmo nenhum destinatário', async () => {
-      mockPrisma.turno.findFirst.mockResolvedValue(null);
-      mockPrisma.atribuicaoDoente.findMany.mockResolvedValue([]);
-      mockPrisma.utilizador.findMany.mockResolvedValue([]);
+    it('em último recurso, avisa quem já esteve atribuído e tem a conta ativa', async () => {
+      mockPrisma.atribuicaoDoente.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ enfermeiroId: 'enf-antigo' }]);
+      expect(await avisados()).toEqual(['enf-antigo']);
+      expect(mockPrisma.atribuicaoDoente.findMany.mock.calls[1][0].where).toEqual({ doenteId: 'd1', enfermeiro: { ativo: true } });
+    });
 
-      await expect(service.enviarParaDoente('d1', 'T', 'C')).resolves.toBeUndefined();
-      expect(mockPrisma.notificacaoInApp.create).not.toHaveBeenCalled();
+    it('com a equipa atual, não avisa quem esteve atribuído antes', async () => {
+      naEscala(['enf-1', 'enfermeiro']);
+      expect(await avisados()).toEqual(['enf-1']);
+      expect(mockPrisma.atribuicaoDoente.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('sem nenhum destinatário, não falha e regista o erro', async () => {
+      const erro = jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+      expect(await avisados()).toEqual([]);
+      expect(erro).toHaveBeenCalledWith(expect.stringContaining('sem destinatários'));
     });
   });
 

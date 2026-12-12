@@ -11,6 +11,7 @@ import { MedicacaoController } from './medicacao.controller';
 import { MedicacaoService } from './medicacao.service';
 import { DoenteService } from '../doentes/doentes.service';
 import { PdfService } from '../common/infra/pdf.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 
@@ -51,6 +52,7 @@ describe('MedicacaoController', () => {
         { provide: MedicacaoService, useValue: mockMedicacaoService },
         { provide: DoenteService, useValue: mockDoenteService },
         { provide: PdfService, useValue: mockPdfService },
+        { provide: PrismaService, useValue: {} },
       ],
     })
       .overrideGuard(JwtAuthGuard).useValue(mockGuard)

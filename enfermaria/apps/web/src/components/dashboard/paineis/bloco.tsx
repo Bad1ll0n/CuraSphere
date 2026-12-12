@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { hojeISO, StatCard, AtalhoModulo, SecaoTitulo, CardContainer, Vazio, DashboardHeader, Spinner } from '../partilhado';
+import { AgoraNoTurno } from '../agora';
 
 export function DashboardBloco({ utilizador }: { utilizador: any }) {
   const { data: cirurgias = [], isLoading } = useQuery<any[]>({
@@ -24,6 +25,7 @@ export function DashboardBloco({ utilizador }: { utilizador: any }) {
   return (
     <>
       <DashboardHeader utilizador={utilizador} />
+      <AgoraNoTurno utilizador={utilizador} />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-5" style={{ marginBottom: '32px' }}>
         <StatCard label="Cirurgias Hoje" value={cirurgias.length} color="bg-red-600" />
         <StatCard label="Em Curso" value={cirurgias.filter((c: any) => c.estado === 'em_curso').length} color="bg-orange-500" />

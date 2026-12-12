@@ -8,5 +8,6 @@ import { NotificacoesModule } from '../notificacoes/notificacoes.module';
   imports: [PrismaModule, NotificacoesModule],
   controllers: [TrocasController],
   providers: [TrocasService],
+  exports: [TrocasService],
 })
 export class TrocasModule {}

@@ -192,7 +192,7 @@ export default function RecepcaoPage() {
     const polling = iniciarPollingDeRecurso(() => carregarDadosRef.current(), 8000); // PERF-13: só se o SSE cair
 
     function conectar() {
-      const es = new EventSource(`${SSE_BASE}/quiosque/eventos`);
+      const es = new EventSource(`${SSE_BASE}/tickets/eventos`, { withCredentials: true });
       esRef.current = es; es.onopen = () => polling.canal(true);
 
       es.addEventListener('ticket_chamado', (e) => {

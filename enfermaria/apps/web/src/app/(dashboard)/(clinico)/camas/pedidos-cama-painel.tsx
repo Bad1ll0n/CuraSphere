@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import api from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/components/toast';
 import { Button } from '@/components/ui';
 
@@ -35,16 +36,20 @@ function avisos(p: Pedido, c: CamaLivre): string[] {
 
 export function PedidosCamaPainel({ camas, podeGerir, onAlterado }: { camas: CamaLivre[]; podeGerir: boolean; onAlterado: () => void }) {
   const toast = useToast();
+  const { utilizador } = useAuth();
+  // API: GET /pedidos-cama = medico, enfermeiro, administrativo, direcao. Os outros (auxiliar) nem pedem.
+  const podeVerPedidos = ['medico', 'enfermeiro', 'administrativo', 'direcao'].includes(utilizador?.role ?? '');
   // null = sem acesso à lista (papel sem gestão de camas): o painel não aparece.
-  const [pedidos, setPedidos] = useState<Pedido[] | null>([]);
+  const [pedidos, setPedidos] = useState<Pedido[] | null>(podeVerPedidos ? [] : null);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [justificacao, setJustificacao] = useState<Record<string, string>>({});
   const [pedirJustificacao, setPedirJustificacao] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState<string | null>(null);
 
   const carregar = useCallback(() => {
+    if (!podeVerPedidos) return;
     api.get('/pedidos-cama').then((r) => setPedidos(r.data)).catch(() => setPedidos(null));
-  }, []);
+  }, [podeVerPedidos]);
   useEffect(() => { carregar(); }, [carregar]);
 
   const depois = () => { carregar(); onAlterado(); };

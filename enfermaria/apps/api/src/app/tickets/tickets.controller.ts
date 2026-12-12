@@ -5,8 +5,11 @@ import {
   Patch,
   Param,
   Body,
+  Sse,
   UseGuards,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
+import { map } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -32,6 +35,17 @@ export class TicketsController {
   @Get('stats')
   stats() {
     return this.service.statsHoje();
+  }
+
+  /**
+   * A Recepção ouvia `/quiosque/eventos`, que desde o SEC-02 só aceita o token do quiosque: com a
+   * sessão de quem está ao balcão dava sempre 401, voltava a tentar de 3 em 3 s e a fila só mudava
+   * no polling de 8 s. Os mesmos eventos, autenticados como o resto deste controlador.
+   */
+  @Sse('eventos')
+  @SkipThrottle()
+  eventos() {
+    return this.service.eventStream().pipe(map((evento) => ({ type: evento.type ?? 'mensagem', data: evento.data })));
   }
 
   @Post('chamar')

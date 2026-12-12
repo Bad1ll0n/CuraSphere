@@ -1,9 +1,8 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { ROLES_TI } from '@org/shared'; // a mesma regra da web: o papel é 'ti' (it_admin e os outros são sub-papéis)
 import { PrismaService } from '../prisma/prisma.service';
 import { CriarPedidoDto } from './dto/criar-pedido.dto';
 import { AtualizarPedidoDto } from './dto/atualizar-pedido.dto';
-
-const ROLES_TI = ['it_admin', 'diretor_ti', 'analista_sistemas', 'dba', 'ciberseguranca', 'bi_analyst'];
 
 const SELECT_USER = { select: { id: true, nome: true, role: true } };
 

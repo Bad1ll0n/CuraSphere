@@ -5,6 +5,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../lib/api';
 import { Utilizador } from '../lib/auth';
+import { tipoDaFuncao } from '@org/shared';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
 import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
@@ -40,7 +41,8 @@ export default function PedidosInternosScreen({ utilizador, onVoltar }: Props) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
-  const eOperacional = utilizador.role === 'operacional';
+  // Aceita quem tem a função deste tipo de pedido (a mesma regra que a API).
+  const meuTipo = tipoDaFuncao(utilizador.subRole);
 
   const carregar = async () => {
     try {
@@ -133,12 +135,12 @@ export default function PedidosInternosScreen({ utilizador, onVoltar }: Props) {
                   <Text style={s.cardInfo}>{p.solicitadoPor.nome.split(' ')[0]} · {fmt(p.criadoEm)}</Text>
                   {p.executadoPor && <Text style={s.cardInfo}>Executado por {p.executadoPor.nome.split(' ')[0]}</Text>}
                 </View>
-                {eOperacional && p.estado === 'pendente' && (
+                {p.tipo === meuTipo && p.estado === 'pendente' && (
                   <TouchableOpacity accessibilityRole="button" style={s.acaoBtn} onPress={() => aceitar(p.id)}>
                     <Text style={s.acaoTexto}>Aceitar</Text>
                   </TouchableOpacity>
                 )}
-                {eOperacional && p.estado === 'em_curso' && p.executadoPor?.id === utilizador.id && (
+                {p.estado === 'em_curso' && p.executadoPor?.id === utilizador.id && (
                   <TouchableOpacity accessibilityRole="button" style={[s.acaoBtn, { backgroundColor: '#dcfce7' }]} onPress={() => concluir(p.id)}>
                     <Text style={[s.acaoTexto, { color: '#16a34a' }]}>Concluir</Text>
                   </TouchableOpacity>

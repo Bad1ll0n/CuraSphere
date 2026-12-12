@@ -10,6 +10,8 @@ const mockPrisma = {
   sinalVital: { findMany: jest.fn(), groupBy: jest.fn() },
   tarefa: { count: jest.fn(), groupBy: jest.fn(), findMany: jest.fn() },
   atribuicaoHorarioTurno: { count: jest.fn(), groupBy: jest.fn(), findMany: jest.fn() },
+  atribuicaoDoente: { findMany: jest.fn() },
+  $queryRaw: jest.fn(),
   horarioTurno: { findFirst: jest.fn() },
   alertaClinico: { count: jest.fn(), findMany: jest.fn(), groupBy: jest.fn() },
   avaliacaoRisco: { count: jest.fn(), groupBy: jest.fn() },
@@ -75,6 +77,18 @@ describe('DashboardService', () => {
       const resultado = await service.news2Distribuicao();
 
       expect(resultado).toBeDefined();
+      expect(mockPrisma.doente.findMany.mock.calls[0][0].where).not.toHaveProperty('id');
+    });
+
+    it('a dos meus doentes conta só os atribuídos e não passa de um utilizador para outro', async () => {
+      mockPrisma.atribuicaoHorarioTurno.findMany.mockImplementation(({ where }: { where: { utilizadorId: string } }) =>
+        Promise.resolve(where.utilizadorId === 'u1' ? [{ doenteId: 'd1' }] : []));
+      mockPrisma.doente.findMany.mockImplementation(({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(where.id.in.map((id) => ({ id, estado: 'critico' }))));
+      mockPrisma.$queryRaw.mockResolvedValue([{ doenteId: 'd1', news2: 8, data: new Date() }]);
+
+      expect(await service.news2DosMeusDoentes('u1')).toMatchObject({ totalAtivos: 1, news2: { alto: 1, semRegisto: 0 }, acuidade: { critico: 1 } });
+      expect(await service.news2DosMeusDoentes('u2')).toMatchObject({ totalAtivos: 0, news2: { alto: 0, semRegisto: 0 } });
     });
   });
 

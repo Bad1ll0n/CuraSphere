@@ -29,7 +29,9 @@ export function DireitosTitular() {
   const [aAnonimizar, setAAnonimizar] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
 
-  const retencao = useQuery<Retencao>({ queryKey: ['rgpd', 'retencao'], queryFn: () => api.get('/rgpd/retencao').then((r) => r.data) });
+  // API: /rgpd/* = qualidade, direcao. A TI também abre Conformidade, mas os direitos do titular não são dela.
+  const podeVer = ['qualidade', 'direcao'].includes(utilizador?.role ?? '');
+  const retencao = useQuery<Retencao>({ queryKey: ['rgpd', 'retencao'], queryFn: () => api.get('/rgpd/retencao').then((r) => r.data), enabled: podeVer });
 
   const exportar = async () => {
     if (!doenteId) return;
@@ -57,6 +59,8 @@ export function DireitosTitular() {
   });
 
   const p = retencao.data?.politica;
+  if (!podeVer) return null;
+
   return (
     <section className="bg-white rounded-2xl border border-slate-200 shadow-sm" style={{ padding: '24px', marginTop: '24px' }} aria-labelledby="rgpd-titular">
       <h2 id="rgpd-titular" className="text-lg font-bold text-slate-900">{t('title')}</h2>

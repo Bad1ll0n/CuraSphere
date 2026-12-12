@@ -8,6 +8,7 @@ import { Utilizador } from '../lib/auth';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
 import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
+import { escalaEscolhida, turnosDoProfissional } from '@org/shared';
 interface Props { utilizador: Utilizador; onVoltar: () => void }
 
 interface Ausencia { id: string; utilizadorId?: string; utilizador: { id: string; nome: string }; dataInicio: string; dataFim: string; estado: string }
@@ -28,8 +29,10 @@ export default function HorariosScreen({ utilizador, onVoltar }: Props) {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth() + 1);
   const [ano, setAno] = useState(hoje.getFullYear());
-  const [escala, setEscala] = useState<any>(null);
-  const [meuHorario, setMeuHorario] = useState<any[]>([]);
+  const [escalas, setEscalas] = useState<any[]>([]);
+  const [servicoEscolhido, setServicoEscolhido] = useState<string | null>(null);
+  const [erro, setErro] = useState(false);
+  const escala: any = escalaEscolhida<any, any>(escalas, servicoEscolhido);
   const [ausencias, setAusencias] = useState<Ausencia[]>([]);
   const [profissionais, setProfissionais] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,15 +72,14 @@ export default function HorariosScreen({ utilizador, onVoltar }: Props) {
 
   const carregar = async () => {
     try {
-      const [escalR, meuR, ausR] = await Promise.all([
-        api.get(`/horarios/mes?mes=${mes}&ano=${ano}`).catch(() => ({ data: null })),
-        api.get(`/horarios/meu?mes=${mes}&ano=${ano}`),
+      const [escalasR, ausR] = await Promise.all([
+        api.get(`/horarios/escalas?mes=${mes}&ano=${ano}`), // se falhar, é erro: não pode parecer que não há escala
         api.get(`/horarios/ausencias?mes=${mes}&ano=${ano}`).catch(() => ({ data: [] })),
       ]);
-      setEscala(escalR.data);
-      setMeuHorario(meuR.data);
+      setEscalas(escalasR.data ?? []);
       setAusencias(ausR.data ?? []);
-    } catch (e) { registarFalhaSilenciosa('HorariosScreen', e); } finally {
+      setErro(false);
+    } catch (e) { setErro(true); registarFalhaSilenciosa('HorariosScreen', e); } finally {
       setLoading(false);
       setRefreshing(false);
     }
@@ -164,8 +166,8 @@ export default function HorariosScreen({ utilizador, onVoltar }: Props) {
 
   // Agrupar turnos por dia
   const turnosPorDia: Record<string, any[]> = {};
-  if (escala?.turnos) {
-    for (const t of escala.turnos) {
+  if (escala) {
+    for (const t of verSeus ? turnosDoProfissional<any>(escalas, utilizador.id) : escala.turnos) {
       if (verSeus && !t.profissionais.some((p: any) => p.utilizador.id === utilizador.id)) continue;
       if (isChefe && t.profissionais.length > 0 && !t.profissionais.some((p: any) => grupoDoChefe.includes(p.utilizador.role))) continue;
       const dia = new Date(t.data).toISOString().split('T')[0];
@@ -190,10 +192,12 @@ export default function HorariosScreen({ utilizador, onVoltar }: Props) {
   const hojeNum = hoje.getFullYear() === ano && hoje.getMonth() + 1 === mes ? hoje.getDate() : null;
 
   const prevMes = () => {
+    setServicoEscolhido(null);
     if (mes === 1) { setMes(12); setAno(ano - 1); }
     else setMes(mes - 1);
   };
   const nextMes = () => {
+    setServicoEscolhido(null);
     if (mes === 12) { setMes(1); setAno(ano + 1); }
     else setMes(mes + 1);
   };
@@ -217,6 +221,13 @@ export default function HorariosScreen({ utilizador, onVoltar }: Props) {
 
       {loading ? (
         <View style={s.centro}><ActivityIndicator size="large" color="#2563eb" /></View>
+      ) : erro ? (
+        <View style={s.centro}>
+          <Text style={s.semEscalaTitulo}>Não foi possível carregar os horários</Text>
+          <TouchableOpacity accessibilityRole="button" style={s.criarEscalaBtn} onPress={() => { setLoading(true); carregar(); }}>
+            <Text style={s.criarEscalaTexto}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
       ) : !escala ? (
         <View style={s.centro}>
           <Text style={s.semEscalaTitulo}>Sem escala para {meses[mes - 1]} {ano}</Text>
@@ -230,6 +241,21 @@ export default function HorariosScreen({ utilizador, onVoltar }: Props) {
         <ScrollView
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); carregar(); }} />}
         >
+          {/* Quem só vê os seus turnos escolhe apenas a escala onde acrescenta turnos. */}
+          {escalas.length > 1 && (isChefe || !verSeus) && (
+            <View>
+              <Text style={s.formLabel}>{verSeus ? 'Acrescentar turnos na escala' : 'Escala'}</Text>
+              <View style={[s.seletorRow, { flexWrap: 'wrap' }]}>
+                {escalas.map((e) => (
+                  <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: e.id === escala.id }} key={e.id}
+                    style={[s.seletorOpcao, e.id === escala.id && s.seletorAtivo]} onPress={() => setServicoEscolhido(e.servico)}>
+                    <Text style={[s.seletorTexto, e.id === escala.id && s.seletorTextoAtivo]}>{e.servico || 'Geral'}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+
           {/* Calendário */}
           <View style={s.cal}>
             {/* Cabeçalho dias da semana */}

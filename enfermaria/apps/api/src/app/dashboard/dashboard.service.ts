@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { chaveDiaClinico, inicioDoDiaClinico, somarDiasClinicos } from '../common/clinico/dia-clinico.helper';
 import { ultimosSinaisVitais } from '../common/clinico/ultimos-registos';
+import { idsDoentesAtribuidos } from '../common/clinico/doentes-atribuidos';
 import { RedisService } from '../redis/redis.service';
 import { TenantContextService } from '../prisma/tenant-context.service';
 import { turnoEmCurso } from '../common/clinico/turno-em-curso';
@@ -445,11 +446,16 @@ export class DashboardService {
     return this.emCache('news2Distribuicao', () => this.news2DistribuicaoCalcular());
   }
 
-  private async news2DistribuicaoCalcular() {
+  /** Só os doentes atribuídos no turno em curso. Depende de quem pede, por isso não usa a cache comum. */
+  async news2DosMeusDoentes(utilizadorId: string) {
+    return this.news2DistribuicaoCalcular(await idsDoentesAtribuidos(this.prisma, utilizadorId));
+  }
+
+  private async news2DistribuicaoCalcular(ids?: string[]) {
     // PERF-03: só internados (antes incluía todo o ambulatório) e o último NEWS2 de cada um
     // por LATERAL … LIMIT 1 — antes lia o histórico inteiro de sinais vitais para usar uma linha.
     const doentesAtivos = await this.prisma.doente.findMany({
-      where: { ativo: true, deletedAt: null, estadoRegisto: 'internado' },
+      where: { ativo: true, deletedAt: null, estadoRegisto: 'internado', ...(ids ? { id: { in: ids } } : {}) },
       select: { id: true, estado: true },
     });
     const ultimos = await ultimosSinaisVitais(this.prisma, doentesAtivos.map((d) => d.id), { comNews2: true });

@@ -1,4 +1,5 @@
 import { VigilanciaService } from './vigilancia.service';
+import { cifrarSegredo } from '../prisma/encryption.middleware';
 
 // PROD-10 — "em atraso" compara o que cada registo fixou com o relógio.
 describe('VigilanciaService', () => {
@@ -15,13 +16,48 @@ describe('VigilanciaService', () => {
   });
   let prisma: any, svc: VigilanciaService;
   beforeEach(() => {
-    prisma = { $queryRaw: jest.fn() };
+    prisma = {
+      $queryRaw: jest.fn(),
+      // Como no hospital: as atribuições vêm da escala e a tabela do turno aberto à mão está vazia.
+      atribuicaoDoente: { findMany: jest.fn().mockResolvedValue([]) },
+      atribuicaoHorarioTurno: { findMany: jest.fn().mockResolvedValue([{ doenteId: 'd1' }]) },
+    };
     svc = new VigilanciaService(prisma);
   });
 
   it('nada em atraso quando tudo está em dia', async () => {
     prisma.$queryRaw.mockResolvedValue([linha()]);
-    expect(await svc.doServico({ sub: 'u1', role: 'enfermeiro' })).toEqual([]);
+    expect(await svc.emAtraso({ sub: 'u1', role: 'enfermeiro' })).toEqual({ ambito: 'meus', totalDoentes: 1, observacoes: [] });
+  });
+
+  it('usa os doentes atribuídos pela escala', async () => {
+    prisma.$queryRaw.mockResolvedValue([linha({ sv_proxima: new Date(agora - H) })]);
+    const r = await svc.emAtraso({ sub: 'u1', role: 'enfermeiro' });
+    expect(r.observacoes).toHaveLength(1);
+    const onde = prisma.$queryRaw.mock.calls[0].at(-1);
+    expect(onde.sql).toContain('d.id IN');
+    expect(onde.values).toContain('d1');
+  });
+
+  it('devolve o nome do doente decifrado (o SQL direto traz o valor cifrado)', async () => {
+    const nome = cifrarSegredo('Ana Teste');
+    expect(nome).toMatch(/^enc:/);
+    prisma.$queryRaw.mockResolvedValue([linha({ nome, sv_proxima: new Date(agora - H) })]);
+    expect((await svc.emAtraso({ sub: 'u1', role: 'enfermeiro' })).observacoes[0].doente).toBe('Ana Teste');
+  });
+
+  it('sem doentes atribuídos, indica-o (0 doentes) e não consulta o hospital todo', async () => {
+    prisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([]);
+    expect(await svc.emAtraso({ sub: 'u1', role: 'medico' })).toEqual({ ambito: 'meus', totalDoentes: 0, observacoes: [] });
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('a chefia vê todos os doentes, sem depender de atribuições', async () => {
+    prisma.$queryRaw.mockResolvedValue([linha(), linha({ id: 'd2' })]);
+    const r = await svc.emAtraso({ sub: 'u1', role: 'enfermeiro', subRole: 'chefe_enfermeiros' });
+    expect(r).toMatchObject({ ambito: 'servico', totalDoentes: 2 });
+    expect(prisma.atribuicaoHorarioTurno.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw.mock.calls[0].at(-1).sql).not.toContain('d.id IN');
   });
 
   it('sinais vitais em atraso, Braden inicial em falta e dor por reavaliar, ordenados pelo atraso', async () => {
@@ -30,7 +66,7 @@ describe('VigilanciaService', () => {
       braden_em: null, braden_proxima: null,
       dor_ate: new Date(agora - 10 * 60_000), dor_med: 'Morfina',
     })]);
-    const r = await svc.doServico({ sub: 'u1', role: 'enfermeiro' });
+    const { observacoes: r } = await svc.emAtraso({ sub: 'u1', role: 'enfermeiro' });
     expect(r.map((o) => o.tipo)).toEqual(['braden', 'sinais_vitais', 'dor_pos_analgesia']);
     expect(r[0]).toMatchObject({ motivo: 'Avaliação inicial em falta', cama: '12/3' });
     expect(r[0].atrasoMinutos).toBeGreaterThanOrEqual(6 * 60 - 1);
@@ -40,7 +76,7 @@ describe('VigilanciaService', () => {
 
   it('doente sem sinais vitais conta desde a admissão', async () => {
     prisma.$queryRaw.mockResolvedValue([linha({ sv_data: null, sv_proxima: null })]);
-    const r = await svc.doServico({ sub: 'u1', role: 'enfermeiro' });
+    const { observacoes: r } = await svc.emAtraso({ sub: 'u1', role: 'enfermeiro' });
     expect(r[0]).toMatchObject({ tipo: 'sinais_vitais', motivo: 'Sem sinais vitais desde a admissão' });
   });
 

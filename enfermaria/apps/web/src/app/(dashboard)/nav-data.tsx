@@ -8,19 +8,6 @@ export {
   ROLES_TI, ROLES_QUALIDADE, ROLES_DIRECAO, ROLES_CLINICO,
 } from '@org/shared';
 
-/**
- * UX-09 — ordem por frequência de uso, por papel (o resto segue a ordem desta lista). Antes
- * cada grupo era ordenado alfabeticamente: o 1.º item de "Trabalho" do enfermeiro era "Banco de
- * Sangue" e o MAR o 8.º; em inglês a ordem mudava.
- */
-export const ORDEM_POR_PAPEL: Record<string, string[]> = {
-  enfermeiro: ['/meu-turno', '/mar', '/doentes', '/tarefas', '/passagem-turno', '/atribuicoes', '/camas', '/dashboard'],
-  auxiliar: ['/meu-turno', '/tarefas', '/camas', '/doentes', '/dashboard'],
-  medico: ['/meu-turno', '/doentes', '/worklist', '/interconsultas', '/passagem-turno', '/dashboard'],
-  farmaceutico: ['/farmacia', '/farmacia-clinica', '/catalogo', '/dashboard'],
-  administrativo: ['/recepcao', '/doentes-admin', '/camas', '/dashboard'],
-};
-
 export const navItems = [
   // ── Grupo A: Dashboards ──────────────────────────────────────────────
   {
@@ -239,6 +226,19 @@ export const navItems = [
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 8h.01M9 16h.01m6-4h-3" />
+      </svg>
+    ),
+  },
+  // Depois de /tarefas: é a primeira entrada de alguns perfis e, por isso, a página inicial deles.
+  {
+    href: '/pendentes',
+    ...REGRAS_ROTA['/pendentes'],
+    label: 'Os meus pendentes',
+    servicos: null,
+    grupo: 'B',
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M4 6h16M4 10h16M4 14h10M4 18h6m5-1l2 2 4-4" />
       </svg>
     ),
   },
@@ -783,13 +783,12 @@ export function destinoPorOmissao(u: UtilizadorNav): string {
 }
 
 /**
- * UX-30 — onde cada papel começa depois do login: a enfermagem (fora das chefias) começa no
- * seu turno; os outros na página inicial.
+ * Onde cada papel começa depois do login: sempre o seu dashboard (`/dashboard` reencaminha para o
+ * do papel — TI, Direção, Operacional, Qualidade). Antes (UX-30) a enfermagem começava em "O meu
+ * turno"; o pedido foi que todos começassem pelo dashboard, que já mostra o turno e o que é urgente.
  */
-export function destinoInicial(u: UtilizadorNav & { subRole?: string | null }): string {
-  const chefia = !!u.subRole && /^chefe_|supervisor/.test(u.subRole);
-  if ((u.role === 'enfermeiro' || u.role === 'auxiliar') && !chefia && filtrarMenus(u).some((m) => m.href === '/meu-turno')) return '/meu-turno';
-  return '/';
+export function destinoInicial(_u: UtilizadorNav & { subRole?: string | null }): string {
+  return '/dashboard';
 }
 
 export { roleLabel, subRoleLabel, servicoLabel, roleColor } from './papeis-labels';

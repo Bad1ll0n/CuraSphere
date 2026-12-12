@@ -1,9 +1,10 @@
-import { Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { BarramentoService } from '../redis/barramento.service';
 import { Subject } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { TipoTarefa, PrioridadeTarefa, EstadoTarefa } from '../common/infra/enums';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
+import { tipoDaFuncao } from '../pedidos-internos/funcoes-pedido';
 
 import { chaveDiaClinico } from '../common/clinico/dia-clinico.helper';
 @Injectable()
@@ -61,7 +62,7 @@ export class TarefasService implements OnApplicationBootstrap, OnApplicationShut
       });
 
       for (const t of tarefas) {
-        const titulo = `⚠ Tarefa urgente pendente — ${t.doente.nome}`;
+        const titulo = `⚠ Tarefa urgente pendente${t.doente ? ` — ${t.doente.nome}` : ''}`;
         const corpo = `"${t.descricao}" está pendente há mais de 30 minutos. Acção imediata necessária.`;
         const ids = new Set<string>();
         if (t.responsavel?.id) ids.add(t.responsavel.id);
@@ -121,9 +122,11 @@ export class TarefasService implements OnApplicationBootstrap, OnApplicationShut
     };
     const utilizador = await this.prisma.utilizador.findUnique({
       where: { id: utilizadorId },
-      select: { role: true },
+      select: { role: true, subRole: true },
     });
     const meuGrupo = roleGrupoMap[utilizador?.role ?? ''] ?? null;
+    // Tarefas de pedidos internos ainda por aceitar, do tipo que a minha função executa.
+    const meuTipoPedido = tipoDaFuncao(utilizador?.subRole);
 
     return this.prisma.tarefa.findMany({
       where: {
@@ -135,10 +138,12 @@ export class TarefasService implements OnApplicationBootstrap, OnApplicationShut
             responsavelId: null,
             grupoResponsavel: meuGrupo,
           }] : []),
+          ...(meuTipoPedido ? [{ responsavelId: null, pedidoInterno: { tipo: meuTipoPedido, estado: 'pendente' as const } }] : []),
         ],
       },
       include: {
         doente: { select: { id: true, nome: true, estado: true, cama: true } },
+        pedidoInterno: { select: { id: true, tipo: true, estado: true, localOrigem: true, localDestino: true } },
         criadoPor: { select: { id: true, nome: true, role: true } },
         responsavel: { select: { id: true, nome: true, role: true } },
       },
@@ -185,7 +190,7 @@ export class TarefasService implements OnApplicationBootstrap, OnApplicationShut
       this.notificacoes.enviarParaUtilizador(
         (data as any).responsavelId,
         `Nova Tarefa — ${prioLabel[data.prioridade] ?? data.prioridade}`,
-        `${tarefa.doente.nome}: ${data.descricao}`,
+        tarefa.doente ? `${tarefa.doente.nome}: ${data.descricao}` : data.descricao,
         { tipo: 'tarefa', tarefaId: tarefa.id },
       ).catch((err) => this.logger.warn('Notificação falhou', err?.message ?? String(err)));
     }
@@ -197,6 +202,8 @@ export class TarefasService implements OnApplicationBootstrap, OnApplicationShut
   async atualizarEstado(id: string, estado: EstadoTarefa) {
     const tarefa = await this.prisma.tarefa.findUnique({ where: { id } });
     if (!tarefa) throw new NotFoundException(`Tarefa (ID ${id}) não encontrada`);
+    // A tarefa de um pedido interno anda com o pedido (aceitar/concluir), para os dois não divergirem.
+    if (tarefa.pedidoInternoId) throw new BadRequestException('Esta tarefa vem de um pedido interno: aceite-o ou conclua-o no pedido.');
 
     const result = await this.prisma.tarefa.update({
       where: { id },

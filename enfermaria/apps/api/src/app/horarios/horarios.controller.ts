@@ -33,6 +33,12 @@ export class HorariosController {
     return this.horariosService.buscarPorMes(Number(mes), Number(ano), (servico ?? '').trim());
   }
 
+  @Get('escalas')
+  escalasDoMes(@Query('mes') mes: string, @Query('ano') ano: string) {
+    const agora = new Date();
+    return this.horariosService.escalasDoMes(Number(mes) || agora.getMonth() + 1, Number(ano) || agora.getFullYear());
+  }
+
   @Get('meu')
   meuHorario(@Request() req: PedidoAutenticado, @Query('mes') mes: string, @Query('ano') ano: string) {
     const agora = new Date();

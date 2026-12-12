@@ -17,6 +17,8 @@ import { Verificar5CertosDto } from './dto/verificar-5-certos.dto';
 import { AcessoDoentePor } from '../doentes/acesso-doente.decorator';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
+import { PrismaService } from '../prisma/prisma.service';
+import { tomasDoTurno } from './tomas-do-turno';
 
 export class VerificarLeituraDto {
   @IsUUID() @IsOptional() doenteId?: string;
@@ -32,6 +34,7 @@ export class MedicacaoController {
     private readonly medicacaoService: MedicacaoService,
     private readonly doenteService: DoenteService,
     private readonly pdfService: PdfService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Get('doente/:doenteId')
@@ -159,6 +162,13 @@ export class MedicacaoController {
       'Content-Length': buffer.length,
     });
     res.end(buffer);
+  }
+
+  /** As tomas deste turno dos doentes atribuídos — aparecem nas Tarefas; administra-se no MAR. */
+  @Get('minhas-tomas')
+  @Roles('enfermeiro')
+  minhasTomas(@Request() req: PedidoAutenticado) {
+    return tomasDoTurno(this.prisma, req.user.sub);
   }
 
   @Get('mar')

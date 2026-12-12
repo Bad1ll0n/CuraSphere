@@ -38,7 +38,6 @@ export function DistribuicaoNews2({ dados, destino, titulo }: {
           );
         })}
       </div>
-      {dados.totalAtivos != null && <p className="text-xs text-slate-500 text-right" style={{ marginTop: '10px' }}>{t('active', { n: dados.totalAtivos })}</p>}
     </div>
   );
 }

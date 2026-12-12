@@ -50,7 +50,8 @@ export class EventosAdversosController {
   }
 
   @UseGuards(RolesGuard)
-  @Roles('direcao', 'qualidade', 'chefe_enfermeiros', 'chefe_medicos', 'chefe_turno')
+  // Só contagens agregadas (sem doentes nem notificadores): o Dashboard Qualidade de médicos e enfermeiros.
+  @Roles('direcao', 'qualidade', 'medico', 'enfermeiro', 'chefe_enfermeiros', 'chefe_medicos', 'chefe_turno')
   @Get('indicadores')
   indicadores() {
     return this.service.indicadores();

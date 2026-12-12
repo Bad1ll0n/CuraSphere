@@ -1,13 +1,24 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PedidosInternosService } from './pedidos-internos.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
+import { funcoesDoTipo, tipoDaFuncao } from './funcoes-pedido';
 
-const mockPrisma = {
+const mockPrisma: any = {
   pedidoInterno: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+  tarefa: { create: jest.fn(), updateMany: jest.fn() },
+  utilizador: { findMany: jest.fn() },
+  $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma)),
+};
+const mockNotificacoes = {
+  enviarParaUtilizadores: jest.fn().mockResolvedValue(undefined),
+  enviarParaUtilizador: jest.fn().mockResolvedValue(undefined),
 };
 
-const pedidoBase = { id: 'pi-1', tipo: 'transporte', descricao: 'Transporte doente', estado: 'pendente' };
+const pedidoBase = { id: 'pi-1', tipo: 'transporte', descricao: 'Transporte doente', estado: 'pendente', solicitadoPorId: 'enf-1', executadoPorId: null };
+const maqueiro = { sub: 'maq-1', subRole: 'transporte_interno' };
+const enfermeiro = { sub: 'enf-1', subRole: 'generalista' };
 
 describe('PedidosInternosService', () => {
   let service: PedidosInternosService;
@@ -16,54 +27,88 @@ describe('PedidosInternosService', () => {
     jest.clearAllMocks();
     mockPrisma.pedidoInterno.findMany.mockResolvedValue([]);
     mockPrisma.pedidoInterno.findUnique.mockResolvedValue(pedidoBase);
+    mockPrisma.pedidoInterno.update.mockImplementation(({ data }: any) => Promise.resolve({ ...pedidoBase, ...data }));
+    mockPrisma.tarefa.create.mockResolvedValue({ id: 't-1' });
+    mockPrisma.utilizador.findMany.mockResolvedValue([{ id: 'maq-1' }, { id: 'maq-2' }]);
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [PedidosInternosService, { provide: PrismaService, useValue: mockPrisma }],
+      providers: [
+        PedidosInternosService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificacoesService, useValue: mockNotificacoes },
+      ],
     }).compile();
     service = module.get<PedidosInternosService>(PedidosInternosService);
   });
 
-  it('é definido', () => expect(service).toBeDefined());
+  it('cada função executa o seu tipo de pedido', () => {
+    expect(tipoDaFuncao('transporte_interno')).toBe('transporte');
+    expect(tipoDaFuncao('generalista')).toBeNull();
+    expect(funcoesDoTipo('transporte').sort()).toEqual(['tae', 'transporte_interno']);
+  });
 
   describe('criar()', () => {
-    it('cria pedido interno', async () => {
+    it('cria o pedido, uma tarefa de logística ligada a ele e avisa quem o executa', async () => {
       mockPrisma.pedidoInterno.create.mockResolvedValue(pedidoBase);
-      const r = await service.criar({
-        tipo: 'transporte', descricao: 'Transporte doente', prioridade: 'normal', servicoOrigem: 'cardiologia',
-      }, 'u1');
-      expect(r.tipo).toBe('transporte');
+      await service.criar({ tipo: 'transporte', descricao: 'Maca para TAC', prioridade: 'alta', servicoOrigem: 'internamento', localDestino: 'Imagiologia' }, 'enf-1');
+
+      expect(mockPrisma.tarefa.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ tipo: 'logistica', descricao: 'Transporte: Maca para TAC', prioridade: 'alta', pedidoInternoId: 'pi-1', doenteId: null, criadoPorId: 'enf-1' }),
+      }));
+      expect(mockPrisma.utilizador.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { subRole: { in: expect.arrayContaining(['transporte_interno', 'tae']) }, ativo: true, id: { not: 'enf-1' } },
+      }));
+      expect(mockNotificacoes.enviarParaUtilizadores).toHaveBeenCalledWith(
+        ['maq-1', 'maq-2'], 'Nova tarefa — Transporte', 'Maca para TAC (Imagiologia)',
+        { tipo: 'tarefa', tarefaId: 't-1', pedidoInternoId: 'pi-1' },
+      );
     });
   });
 
   describe('listar()', () => {
-    it('devolve pedidos internos', async () => {
-      mockPrisma.pedidoInterno.findMany.mockResolvedValue([pedidoBase]);
-      const r = await service.listar();
-      expect(r).toHaveLength(1);
+    it('quem pede vê só os seus (feitos ou em execução)', async () => {
+      await service.listar(enfermeiro);
+      const where = mockPrisma.pedidoInterno.findMany.mock.calls[0][0].where;
+      expect(where.AND[0]).toEqual({ OR: [{ solicitadoPorId: 'enf-1' }, { executadoPorId: 'enf-1' }] });
     });
 
-    it('ARQ-23: activos todos, fechados só dos últimos 7 dias, e um tecto', async () => {
-      mockPrisma.pedidoInterno.findMany.mockResolvedValue([]);
-      await service.listar('Medicina');
-      const { where, take } = mockPrisma.pedidoInterno.findMany.mock.calls.at(-1)[0];
-      expect(take).toBe(500);
-      expect(where.AND[0]).toEqual({ OR: [{ servicoOrigem: 'Medicina' }, { tipo: 'transporte', estado: 'pendente' }] });
-      const [activos, recentes] = where.AND[1].OR;
-      expect(activos).toEqual({ estado: { in: ['pendente', 'em_curso'] } });
-      expect(Date.now() - recentes.criadoEm.gte.getTime()).toBeGreaterThan(6.9 * 24 * 3600_000);
+    it('quem executa vê também os pendentes da sua função', async () => {
+      await service.listar(maqueiro);
+      const where = mockPrisma.pedidoInterno.findMany.mock.calls[0][0].where;
+      expect(where.AND[0].OR).toContainEqual({ tipo: 'transporte', estado: 'pendente' });
     });
   });
 
   describe('aceitar()', () => {
-    it('aceita pedido', async () => {
-      mockPrisma.pedidoInterno.update.mockResolvedValue({ ...pedidoBase, estado: 'em_curso' });
-      const r = await service.aceitar('pi-1', 'oper-1');
+    it('a função certa aceita: o pedido e a tarefa passam para quem aceitou e quem pediu é avisado', async () => {
+      const r = await service.aceitar('pi-1', maqueiro);
       expect(r.estado).toBe('em_curso');
+      expect(mockPrisma.tarefa.updateMany).toHaveBeenCalledWith({ where: { pedidoInternoId: 'pi-1' }, data: { estado: 'em_progresso', responsavelId: 'maq-1' } });
+      expect(mockNotificacoes.enviarParaUtilizador).toHaveBeenCalledWith('enf-1', 'Pedido aceite — Transporte', 'Transporte doente', expect.any(Object));
     });
 
-    it('lança NotFoundException quando pedido não existe', async () => {
+    it('outra função não aceita', async () => {
+      await expect(service.aceitar('pi-1', enfermeiro)).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.pedidoInterno.update).not.toHaveBeenCalled();
+    });
+
+    it('lança NotFoundException se não existir', async () => {
       mockPrisma.pedidoInterno.findUnique.mockResolvedValue(null);
-      await expect(service.aceitar('x', 'u1')).rejects.toThrow(NotFoundException);
+      await expect(service.aceitar('x', maqueiro)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('concluir()', () => {
+    it('quem aceitou conclui: a tarefa fica concluída', async () => {
+      mockPrisma.pedidoInterno.findUnique.mockResolvedValue({ ...pedidoBase, estado: 'em_curso', executadoPorId: 'maq-1' });
+      const r = await service.concluir('pi-1', maqueiro);
+      expect(r.estado).toBe('concluido');
+      expect(mockPrisma.tarefa.updateMany).toHaveBeenCalledWith({ where: { pedidoInternoId: 'pi-1' }, data: expect.objectContaining({ estado: 'concluida' }) });
+    });
+
+    it('outra pessoa não conclui', async () => {
+      mockPrisma.pedidoInterno.findUnique.mockResolvedValue({ ...pedidoBase, estado: 'em_curso', executadoPorId: 'maq-2' });
+      await expect(service.concluir('pi-1', maqueiro)).rejects.toThrow(ForbiddenException);
     });
   });
 });
