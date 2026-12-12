@@ -95,8 +95,11 @@ O passo 1 da secção 3, com promoção manual.
 - **Segundo host da aplicação** (passo 2 da secção 3). A API já se liga a uma BD noutro host
   (`DB_HOST`), mas falta o IP flutuante (keepalived) ou o balanceador do hospital, e tirar o
   `postgres` local do compose nesse host.
-- **Atraso da réplica na monitorização.** O Prometheus ainda não recolhe o exporter do host da
-  réplica. Até lá, `SELECT * FROM pg_stat_replication` no primário mostra o estado e o atraso.
+- **Atraso da réplica na monitorização — feito.** Medido no primário, pelo slot de replicação
+  (`ReplicaDesligada`, `ReplicaPertoDeSerDescartada`, `ReplicaPerdida` em
+  `monitoring/prometheus/alertas.yml`, testadas com `promtool test rules` na CI). O exporter do
+  host da réplica continua fora do Prometheus; `SELECT * FROM pg_stat_replication` no primário
+  mostra o atraso ao segundo.
 
 ## 5. Alertas que acordam alguém (ponto 5)
 

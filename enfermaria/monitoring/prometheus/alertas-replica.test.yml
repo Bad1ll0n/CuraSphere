@@ -1,0 +1,59 @@
+# Testes das regras da réplica em espera (ponto 5). Correm na CI (ensaio-dr.yml, "Configuração de
+# monitorização"). À mão:
+#   docker run --rm -v "$PWD/monitoring/prometheus:/p:ro" --entrypoint promtool prom/prometheus test rules /p/alertas-replica.test.yml
+# Os nomes das métricas são os do collector replication_slots do postgres-exporter.
+rule_files:
+  - alertas.yml
+
+evaluation_interval: 1m
+
+tests:
+  # Réplica desligada há mais de 10 min: aviso. Antes disso, nada.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_slots_slot_is_active{slot_name="curasphere_replica",slot_type="physical"}'
+        values: '1 1 0x14'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ReplicaDesligada
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: ReplicaDesligada
+        exp_alerts:
+          - exp_labels: { severidade: aviso, slot_name: curasphere_replica, slot_type: physical }
+            exp_annotations:
+              resumo: "A réplica em espera não está ligada ao primário (slot curasphere_replica) há 10 min. Um failover agora perdia o que foi escrito desde então; o primário guarda o WAL até PG_MAX_SLOT_WAL_KEEP (DR-RUNBOOK §8)."
+
+  # Menos de 2 GiB antes de o slot ser invalidado: crítico. Com folga, nada.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_slots_safe_wal_size_bytes{slot_name="curasphere_replica",slot_type="physical"}'
+        values: '8589934592x3 1073741824x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ReplicaPertoDeSerDescartada
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ReplicaPertoDeSerDescartada
+        exp_alerts:
+          - exp_labels: { severidade: critico, slot_name: curasphere_replica, slot_type: physical }
+            exp_annotations:
+              resumo: "A réplica está tão atrasada que faltam 1GiB de WAL para o slot curasphere_replica ser invalidado. Depois disso a réplica tem de ser reconstruída com scripts/iniciar-replica.sh (DR-RUNBOOK §8)."
+
+  # Slot invalidado: crítico, logo. Enquanto está "reserved", nada.
+  - interval: 1m
+    input_series:
+      - series: 'pg_replication_slots_wal_status{slot_name="curasphere_replica",slot_type="physical",wal_status="reserved"}'
+        values: '1x5'
+      - series: 'pg_replication_slots_wal_status{slot_name="curasphere_replica",slot_type="physical",wal_status="lost"}'
+        values: '_x3 1x2'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ReplicaPerdida
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: ReplicaPerdida
+        exp_alerts:
+          - exp_labels: { severidade: critico, slot_name: curasphere_replica, slot_type: physical, wal_status: lost }
+            exp_annotations:
+              resumo: "O slot curasphere_replica foi invalidado: o primário já apagou WAL de que a réplica precisava. A réplica deixou de servir para failover e tem de ser reconstruída com scripts/iniciar-replica.sh (DR-RUNBOOK §8)."
