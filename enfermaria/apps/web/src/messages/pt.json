@@ -1875,7 +1875,10 @@
     "refusedTitle": "Não registado: {descricao}.",
     "dismiss": "Visto",
     "queued": "Sem resposta do servidor: o registo ficou por enviar e segue automaticamente.",
-    "vitals": "Sinais vitais das {hora}"
+    "vitals": "Sinais vitais das {hora}",
+    "chemo": "Quimioterapia — ciclo {n}",
+    "transfusion": "Transfusão — {componente}",
+    "transfusionReaction": "Reação transfusional"
   },
   "dueMedication": {
     "title": "Medicação a administrar neste turno",

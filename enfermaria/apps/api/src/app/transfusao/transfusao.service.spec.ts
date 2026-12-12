@@ -272,6 +272,24 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
       expect(r.administradoPorId).toBe('enf-1');
     });
 
+    it('ponto 4: um registo enviado mais tarde pela fila fica com a hora a que a transfusão começou', async () => {
+      prepararCenario();
+      const ha40min = new Date(Date.now() - 40 * 60_000);
+
+      const r: any = await svc.administrar('p1', { ...dtoBase, ocorridoEm: ha40min.toISOString() } as any, 'enf-1');
+
+      expect(r.iniciadoEm.getTime()).toBe(ha40min.getTime());
+    });
+
+    it('ponto 4: recusa uma hora de início no futuro (relógio do dispositivo errado)', async () => {
+      prepararCenario();
+      const daquiA1h = new Date(Date.now() + 60 * 60_000).toISOString();
+
+      await expect(svc.administrar('p1', { ...dtoBase, ocorridoEm: daquiA1h } as any, 'enf-1'))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.registoTransfusao.create).not.toHaveBeenCalled();
+    });
+
     // ── BA-05: grupo derivado do doente, não do pedido ─────────────────────
 
     it('usa o grupo do DOENTE, não o auto-declarado no pedido', async () => {

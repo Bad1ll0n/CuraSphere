@@ -6,6 +6,7 @@ import { superficieCorporal, doseQuimio, toxicidadeAcionavel } from '../common/c
 import { CriarPlanoDto } from './dto/criar-plano.dto';
 import { AgendarCicloDto } from './dto/agendar-ciclo.dto';
 import { AdministrarCicloDto } from './dto/administrar-ciclo.dto';
+import { resolverHoraDoAto } from '../common/clinico/hora-do-ato';
 
 interface Farmaco { nome: string; mgPorM2: number; doseMaximaMg: number | null; }
 
@@ -90,6 +91,8 @@ export class OncologiaService {
       include: { plano: { select: { id: true, doenteId: true, intervaloDias: true } } },
     });
     if (!ciclo) throw new NotFoundException('Ciclo não encontrado.');
+    // Um registo que esperou na fila (API em baixo) fica com a hora a que foi feito.
+    const momento = resolverHoraDoAto(dto.ocorridoEm);
 
     const ultimo = await this.prisma.cicloQuimioterapia.findFirst({
       where: { planoId: ciclo.planoId, estado: 'administrado', dataAdministracao: { not: null } },
@@ -98,7 +101,7 @@ export class OncologiaService {
     });
     let aviso: string | null = null;
     if (ultimo?.dataAdministracao) {
-      const dias = Math.floor((Date.now() - ultimo.dataAdministracao.getTime()) / 86_400_000);
+      const dias = Math.floor((momento.getTime() - ultimo.dataAdministracao.getTime()) / 86_400_000);
       if (dias < ciclo.plano.intervaloDias) {
         aviso = `Ciclo administrado ${dias}d após o anterior (intervalo do protocolo: ${ciclo.plano.intervaloDias}d).`;
       }
@@ -106,7 +109,7 @@ export class OncologiaService {
 
     const atualizado = await this.prisma.cicloQuimioterapia.update({
       where: { id: cicloId },
-      data: { estado: 'administrado', dataAdministracao: new Date(), toxicidadeGrau: dto.toxicidadeGrau ?? null, notas: dto.notas ?? null, registadoPorId },
+      data: { estado: 'administrado', dataAdministracao: momento, toxicidadeGrau: dto.toxicidadeGrau ?? null, notas: dto.notas ?? null, registadoPorId },
     });
 
     if (toxicidadeAcionavel(dto.toxicidadeGrau)) {

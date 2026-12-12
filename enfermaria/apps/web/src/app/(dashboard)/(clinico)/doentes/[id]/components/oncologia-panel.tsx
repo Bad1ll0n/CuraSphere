@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
+import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 import { useToast } from '@/components/toast';
 import { Button } from '@/components/ui';
 
@@ -53,6 +55,7 @@ export function OncologiaPanel({ doenteId, utilizador }: Props) {
   // administrar ciclo
   const [toxicidade, setToxicidade] = useState('0');
   const [notasAdm, setNotasAdm] = useState('');
+  const tFila = useTranslations('pendingRecords'); const chaveCiclo = useChaveAto(); // ponto 4: chave do registo + fila
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -108,13 +111,17 @@ export function OncologiaPanel({ doenteId, utilizador }: Props) {
     }
   }
 
-  async function confirmarAdministrar(cicloId: string) {
+  async function confirmarAdministrar(ciclo: Ciclo) {
     try {
-      const { data } = await api.post<{ aviso: string | null }>(`/oncologia/ciclo/${cicloId}/administrar`, {
+      // ocorridoEm: se a API não responder, o registo segue mais tarde com a hora a que foi feito.
+      const r = await enviarRegisto<{ aviso: string | null }>(`/oncologia/ciclo/${ciclo.id}/administrar`, {
         toxicidadeGrau: parseInt(toxicidade, 10),
         ...(notasAdm ? { notas: notasAdm } : {}),
-      });
-      toast.success(data?.aviso ? `Administrado. ${data.aviso}` : 'Ciclo administrado.');
+        ocorridoEm: new Date().toISOString(),
+      }, { chave: chaveCiclo.de(ciclo.id), descricao: tFila('chemo', { n: ciclo.numero }) });
+      chaveCiclo.esquecer();
+      if (r.estado === 'enviado') toast.success(r.dados?.aviso ? `Administrado. ${r.dados.aviso}` : 'Ciclo administrado.');
+      else toast.warning(tFila('queued'));
       setAdministrar(null); setToxicidade('0'); setNotasAdm('');
       await carregar();
     } catch (e) {
@@ -236,7 +243,7 @@ export function OncologiaPanel({ doenteId, utilizador }: Props) {
                     </label>
                     <input value={notasAdm} onChange={(e) => setNotasAdm(e.target.value)} placeholder="Notas"
                       aria-label="Notas da administração" className="border border-slate-200 rounded-lg px-3 py-2 text-sm flex-1" style={{ minWidth: '160px' }} />
-                    <button onClick={() => confirmarAdministrar(c.id)}
+                    <button onClick={() => confirmarAdministrar(c)}
                       className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-medium transition-colors">Confirmar</button>
                   </div>
                 )}

@@ -6,6 +6,7 @@ import { AdicionarBolsaDto } from './dto/adicionar-bolsa.dto';
 import { RegistarTransfusaoDto } from './dto/registar-transfusao.dto';
 import { RegistarReacaoDto } from './dto/registar-reacao.dto';
 import { registarFalha } from '../common/infra/falhas';
+import { resolverHoraDoAto } from '../common/clinico/hora-do-ato';
 
 // ── Compatibilidade ABO/Rh ────────────────────────────────────────────────────
 // Regras de compatibilidade DADOR → RECETOR. Núcleo de segurança da transfusão.
@@ -236,6 +237,8 @@ export class TransfusaoService {
         'O segundo verificador tem de ser um profissional diferente de quem administra',
       );
     }
+    // Um registo que esperou na fila (API em baixo) fica com a hora a que a transfusão começou.
+    const iniciadoEm = resolverHoraDoAto(dto.ocorridoEm);
     return this.prisma.$transaction(async (tx) => {
       const pedido = await tx.pedidoTransfusao.findUnique({ where: { id: pedidoId } });
       if (!pedido || pedido.deletedAt) throw new NotFoundException('Pedido não encontrado');
@@ -273,6 +276,7 @@ export class TransfusaoService {
           verificacaoValidade: true,
           compativel: true,
           observacoes: dto.observacoes,
+          iniciadoEm,
         },
       });
       await tx.bolsaSangue.update({ where: { id: dto.bolsaId }, data: { estado: 'transfundida', reservadaParaId: pedidoId } });
