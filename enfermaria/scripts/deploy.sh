@@ -211,6 +211,12 @@ docker exec -i curasphere-db psql -U "$DB_USER" -d "$DB_NAME" < scripts/pg-trgm.
 
 # 7. Substituir api e web, em rolamento (OPS-09)
 echo "[7/8] A substituir api e web em rolamento (sem paragem)..."
+# OPS-01: prepara o volume de uploads numa instalação nova antes de criar as réplicas (o
+# rolamento usa --no-deps, que salta o depends_on). Num volume já preenchido não faz nada.
+if ! dc run --rm --no-deps uploads-init; then
+  echo "ERRO: não foi possível preparar o volume de uploads. A versão em serviço continua a correr."
+  exit 1
+fi
 if ! rolar api; then
   echo "      A API nova não ficou pronta; a versão anterior continua a servir, sem paragem."
   echo "      (Um deploy que terminasse com código 0 sem a API pronta deixaria a avaria para os"
