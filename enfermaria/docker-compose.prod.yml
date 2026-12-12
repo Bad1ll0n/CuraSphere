@@ -218,6 +218,25 @@ services:
       timeout: 5s
       retries: 3
 
+  # ── Volume de uploads: preparação única (OPS-01) ───────────────────────────
+  # Com várias réplicas da API (OPS-09), todas eram criadas ao mesmo tempo e todas tentavam
+  # copiar o /app/uploads da imagem para o volume `api_uploads` ainda vazio; uma falhava com
+  # "mkdir .../mensagens: file exists" (instalação nova e ensaio efémero). Este serviço monta o
+  # volume sozinho, antes das réplicas: o Docker copia uma única vez o directório da imagem
+  # (com `mensagens` e o dono nestjs, uid 1001) e o contentor sai logo. Num volume já preenchido
+  # não copia nada — nunca toca nos ficheiros existentes. O `deploy.sh` corre-o antes de rolar a
+  # API (o rolamento usa --no-deps); um `up` da API espera por ele (depends_on).
+  uploads-init:
+    image: ${CURASPHERE_IMAGE_PREFIX:-curasphere}-api:${CURASPHERE_VERSION:-local}
+    restart: "no"
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    command: ["node", "-e", ""]
+    volumes:
+      - api_uploads:/app/uploads
+
   # ── API (NestJS) ───────────────────────────────────────────────────────────
   api:
     # OPS-11: sem limite, os logs enchem o disco do host — a causa mais banal de
@@ -434,6 +453,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      uploads-init:
+        condition: service_completed_successfully
     networks:
       - curasphere-internal
       - curasphere-lb   # OPS-09: só entra no balanceamento quando estiver pronto (lib-rolamento.sh)
