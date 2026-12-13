@@ -19,7 +19,9 @@ if (!DB) { console.error('DATABASE_URL em falta'); process.exit(1); }
 // Nunca auditar as próprias tabelas de auditoria (recursão) nem o trilho de leituras.
 // totp_consumidos é infra de auth de alta-escrita (1 linha por login) sem valor de auditoria —
 // auditá-la duplicaria escritas e poluiria o trilho. Fica de fora, como as próprias tabelas de auditoria.
-const DENY = new Set(['audit_logs', 'audit_checkpoints', 'acessos_leitura', 'totp_consumidos', 'cron_locks']);
+// chaves_idempotencia guarda por 24 h a resposta de cada registo clínico com Idempotency-Key: o registo
+// em si é auditado na sua tabela; auditar esta copiava esses corpos para o trilho imutável, para sempre.
+const DENY = new Set(['audit_logs', 'audit_checkpoints', 'acessos_leitura', 'totp_consumidos', 'cron_locks', 'chaves_idempotencia']);
 
 async function main() {
   const pool = new pg.Pool({ connectionString: DB });

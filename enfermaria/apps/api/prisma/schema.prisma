@@ -1329,6 +1329,20 @@ model CronLock {
   @@map("cron_locks")
 }
 
+// Idempotency-Key (MB-02, ponto 4): um registo clínico reenviado pela fila — a resposta do primeiro
+// envio perdeu-se — devolve a resposta guardada em vez de gravar outra vez. Fica na mesma BD do
+// registo, para a proteção não depender do Redis. `resposta` nula = pedido ainda em curso.
+// Infra: sem triggers de auditoria (apply-audit-triggers.mjs) e purgada de hora a hora.
+model ChaveIdempotencia {
+  chave    String   @id
+  resposta Json?
+  expiraEm DateTime
+  criadaEm DateTime @default(now())
+
+  @@index([expiraEm])
+  @@map("chaves_idempotencia")
+}
+
 // Prova de integridade tamper-evident: raízes (Merkle/encadeadas) assinadas sobre intervalos
 // de audit_logs, seladas em diferido pelo checkpointer (com watermark de commit) e ancoradas
 // fora da BD. As linhas de audit_logs nunca são alteradas (WORM) — a prova está aqui.

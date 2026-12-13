@@ -53,7 +53,7 @@ O Redis não guarda nada que não se possa perder, mas várias funções precisa
 | Limites de pedidos (throttler) | Degrada | A contagem passa a ser por réplica (com 2 réplicas, o dobro do limite). |
 | Tempo real (Socket.IO, SSE de camas, tarefas, receção, urgência) | Degrada | Cada utilizador só recebe os eventos da réplica onde está ligado. |
 | Bloqueio de edição de notas | Degrada | Deixa de impedir duas pessoas de editarem a mesma nota ao mesmo tempo. |
-| Idempotência dos pedidos (mobile offline) | Degrada | Um reenvio da fila offline pode duplicar um registo. |
+| Idempotência dos registos clínicos (filas do web e do mobile) | Funciona | As `Idempotency-Key` estão na BD (`chaves_idempotencia`): um reenvio devolve a resposta guardada. |
 | Revogação de sessões e feature flags | Degrada | O aviso imediato só chega à réplica que a recebeu; as outras apanham-na quando a cache de sessão expira (10 s, `TTL_CACHE_SESSAO_MS`). |
 | Caches (camas, dashboards, catálogo, RNU/SPMS) | Degrada | Calcula-se na BD a cada pedido (mais carga, os mesmos dados). |
 

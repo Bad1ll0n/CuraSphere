@@ -24,29 +24,30 @@ function pedido(over: Record<string, unknown> = {}) {
   };
 }
 
-class RedisFalso {
-  guardado = new Map<string, unknown>();
-  set = jest.fn(async (k: string, v: unknown) => {
-    this.guardado.set(k, v);
+/** Comporta-se como a tabela chaves_idempotencia: `undefined` = reservada sem resposta. */
+class StoreFalso {
+  linhas = new Map<string, { corpo: unknown } | undefined>();
+  reservar = jest.fn(async (k: string) => {
+    if (this.linhas.has(k)) return 'existe' as const;
+    this.linhas.set(k, undefined);
+    return 'nova' as const;
   });
-  get = jest.fn(async (k: string) => (this.guardado.has(k) ? this.guardado.get(k) : null));
-  del = jest.fn(async (...ks: string[]) => {
-    for (const k of ks) this.guardado.delete(k);
+  ler = jest.fn(async (k: string) => this.linhas.get(k));
+  guardar = jest.fn(async (k: string, corpo: unknown) => {
+    this.linhas.set(k, { corpo });
   });
-  setIfNotExists = jest.fn(async (k: string, v: string, _ttl?: number) => {
-    if (this.guardado.has(k)) return false;
-    this.guardado.set(k, v);
-    return true;
+  libertar = jest.fn(async (k: string) => {
+    if (this.linhas.get(k) === undefined) this.linhas.delete(k);
   });
 }
 
 describe('IdempotencyInterceptor', () => {
-  let redis: RedisFalso;
+  let store: StoreFalso;
   let interceptor: IdempotencyInterceptor;
 
   beforeEach(() => {
-    redis = new RedisFalso();
-    interceptor = new IdempotencyInterceptor(redis as any);
+    store = new StoreFalso();
+    interceptor = new IdempotencyInterceptor(store as any);
   });
 
   it('executa normalmente quando não há cabeçalho', async () => {
@@ -56,7 +57,7 @@ describe('IdempotencyInterceptor', () => {
     await firstValueFrom(interceptor.intercept(contexto(req), handler as any));
 
     expect(handler.handle).toHaveBeenCalledTimes(1);
-    expect(redis.setIfNotExists).not.toHaveBeenCalled();
+    expect(store.reservar).not.toHaveBeenCalled();
   });
 
   it('não toca em pedidos de leitura', async () => {
@@ -65,7 +66,7 @@ describe('IdempotencyInterceptor', () => {
 
     await firstValueFrom(interceptor.intercept(contexto(req), handler as any));
 
-    expect(redis.setIfNotExists).not.toHaveBeenCalled();
+    expect(store.reservar).not.toHaveBeenCalled();
   });
 
   it('executa uma vez e devolve a resposta guardada no reenvio', async () => {
@@ -87,11 +88,7 @@ describe('IdempotencyInterceptor', () => {
     // Reserva feita, resposta ainda não guardada — é o estado de dois reenvios em
     // paralelo. Executar o segundo criaria o registo duplicado que queremos evitar.
     const handler = { handle: jest.fn(() => of({ id: 'registo-1' })) };
-    await redis.setIfNotExists(
-      'idem:enf-1:POST:/medicacao/registar:chave-1',
-      '__em_curso__',
-      60,
-    );
+    await store.reservar('idem:enf-1:POST:/medicacao/registar:chave-1');
 
     await expect(
       firstValueFrom(interceptor.intercept(contexto(pedido()), handler as any)),
@@ -106,7 +103,7 @@ describe('IdempotencyInterceptor', () => {
       firstValueFrom(interceptor.intercept(contexto(pedido()), falha as any)),
     ).rejects.toThrow('rebentou');
 
-    expect(redis.del).toHaveBeenCalled();
+    expect(store.libertar).toHaveBeenCalled();
 
     const sucesso = { handle: jest.fn(() => of({ id: 'registo-1' })) };
     const r = await firstValueFrom(interceptor.intercept(contexto(pedido()), sucesso as any));
@@ -115,12 +112,11 @@ describe('IdempotencyInterceptor', () => {
     expect(r).toEqual({ id: 'registo-1' });
   });
 
-  it('com o Redis em baixo, executa na mesma em vez de recusar', async () => {
-    // A cadeia que isto quebra: `setIfNotExists` devolve `null` com o Redis em baixo →
-    // o interceptor devolvia 409 → a fila offline da app classificava 409 como definitivo
-    // → a administração de medicação era descartada para sempre, em silêncio. O Redis é
-    // uma dependência declarada NÃO-crítica; não pode apagar registo clínico.
-    redis.setIfNotExists.mockResolvedValueOnce(null as any);
+  it('sem armazém (BD não respondeu à reserva), executa na mesma em vez de recusar', async () => {
+    // A cadeia que isto quebra: sem armazém, devolver 409 → a fila offline da app
+    // classificava 409 como definitivo → a administração de medicação era descartada
+    // para sempre, em silêncio.
+    store.reservar.mockResolvedValueOnce('indisponivel' as any);
     const handler = { handle: jest.fn(() => of({ id: 'registo-1' })) };
 
     const r = await firstValueFrom(
@@ -129,6 +125,19 @@ describe('IdempotencyInterceptor', () => {
 
     expect(handler.handle).toHaveBeenCalledTimes(1);
     expect(r).toEqual({ id: 'registo-1' });
+    expect(store.guardar).not.toHaveBeenCalled();
+  });
+
+  it('não usa o Redis: o reenvio é reconhecido mesmo com o Redis em baixo', async () => {
+    // Ponto 4: antes, com o Redis em baixo, o reenvio da fila gravava a dose outra vez.
+    // O interceptor só recebe o armazém da BD — não há Redis para cair.
+    expect(IdempotencyInterceptor.length).toBe(1);
+    const handler = { handle: jest.fn(() => of({ id: 'registo-1' })) };
+
+    await firstValueFrom(interceptor.intercept(contexto(pedido()), handler as any));
+    await firstValueFrom(interceptor.intercept(contexto(pedido()), handler as any));
+
+    expect(handler.handle).toHaveBeenCalledTimes(1);
   });
 
   it('a mesma chave de enfermeiros diferentes são operações diferentes', async () => {

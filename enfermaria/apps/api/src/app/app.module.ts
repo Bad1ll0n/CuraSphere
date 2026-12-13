@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, NestModule, RequestMethod } from '@nestjs/c
 import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { CsrfMiddleware } from './common/seguranca/csrf.middleware';
 import { IdempotencyInterceptor } from './common/infra/idempotency.interceptor';
+import { IdempotenciaStore } from './common/infra/idempotencia.store';
 import { TenantMiddleware } from './prisma/tenant.middleware';
 import { RequestContextMiddleware } from './prisma/request-context.middleware';
 import { ContextoPedidoInterceptor } from './prisma/contexto-pedido.interceptor';
@@ -134,6 +135,7 @@ import { CAMINHOS_REDACT, CENSURA } from './common/seguranca/redact-log';
   controllers: [AppController, AuditController, CspReportController],
   providers: [
     AppService,
+    IdempotenciaStore,
     // A idempotência corre ANTES da auditoria: um reenvio reconhecido devolve a resposta
     // guardada sem executar nada, e não deve aparecer no registo como um novo acto.
     // SEC-07: primeiro de todos — preenche o "quem" e o tenant a partir de `req.user`
