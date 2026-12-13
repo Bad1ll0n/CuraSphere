@@ -35,6 +35,9 @@ O Grafana fica só em `127.0.0.1:3001` (túnel SSH ou VPN). Nada disto é expost
 | `ApiNaoPronta` | `/v1/health/ready` falha há 2 min (BD, migrações ou auditoria) | crítico |
 | `WebEmBaixo` / `SitePublicoEmBaixo` | sem resposta há 2 min, por dentro e por fora (DNS, TLS, nginx) | crítico |
 | `PostgresEmBaixo` | exporter sem ligação há 1 min | crítico |
+| `ReplicaDesligada` | a réplica em espera não está ligada ao slot do primário há 10 min | aviso |
+| `ReplicaPertoDeSerDescartada` | faltam menos de 2 GiB de WAL para o slot da réplica ser invalidado | crítico |
+| `ReplicaPerdida` | o slot da réplica foi invalidado: reconstruir com `scripts/iniciar-replica.sh` | crítico |
 | `AlertasNaoEntregues` | o Alertmanager falhou a entrega por algum canal (email, PagerDuty, SMS) em 15 min | crítico |
 | `TaxaDeErros5xx` | mais de 2 % de 5xx em 5 min | crítico |
 | `DiscoQuaseCheio` | mais de 80 % num sistema de ficheiros | crítico |

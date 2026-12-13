@@ -138,7 +138,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint sh \
             prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 \
-            -c 'printf x > /tmp/metrics_token && promtool check config /etc/prometheus/prometheus.yml'
+            -c 'printf x > /tmp/metrics_token && promtool check config /etc/prometheus/prometheus.yml && promtool test rules /etc/prometheus/alertas-replica.test.yml'
       - name: Alertmanager
         run: |
           # Ponto 5: valida-se a configuração GERADA pelo arrancar.sh, sem canais extra, só com

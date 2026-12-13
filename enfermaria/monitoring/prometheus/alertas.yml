@@ -48,6 +48,30 @@ groups:
         annotations:
           resumo: "O PostgreSQL não responde ao exporter."
 
+      # Ponto 5 — réplica em espera (docs/ALTA-DISPONIBILIDADE.md §4). Medido no PRIMÁRIO, pelo slot
+      # de replicação (collector replication_slots do postgres-exporter, ativo por omissão): sem réplica configurada não há
+      # slot, a métrica não existe e estes alertas nunca disparam.
+      - alert: ReplicaDesligada
+        expr: pg_replication_slots_slot_is_active == 0
+        for: 10m
+        labels: { severidade: aviso }
+        annotations:
+          resumo: "A réplica em espera não está ligada ao primário (slot {{ $labels.slot_name }}) há 10 min. Um failover agora perdia o que foi escrito desde então; o primário guarda o WAL até PG_MAX_SLOT_WAL_KEEP (DR-RUNBOOK §8)."
+
+      - alert: ReplicaPertoDeSerDescartada
+        expr: pg_replication_slots_safe_wal_size_bytes < 2 * 1024 * 1024 * 1024
+        for: 5m
+        labels: { severidade: critico }
+        annotations:
+          resumo: "A réplica está tão atrasada que faltam {{ $value | humanize1024 }}B de WAL para o slot {{ $labels.slot_name }} ser invalidado. Depois disso a réplica tem de ser reconstruída com scripts/iniciar-replica.sh (DR-RUNBOOK §8)."
+
+      - alert: ReplicaPerdida
+        expr: pg_replication_slots_wal_status{wal_status="lost"} == 1
+        for: 0m
+        labels: { severidade: critico }
+        annotations:
+          resumo: "O slot {{ $labels.slot_name }} foi invalidado: o primário já apagou WAL de que a réplica precisava. A réplica deixou de servir para failover e tem de ser reconstruída com scripts/iniciar-replica.sh (DR-RUNBOOK §8)."
+
       - alert: RedisEmBaixo
         expr: redis_up == 0
         for: 5m
