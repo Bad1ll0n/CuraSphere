@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { useTranslations } from 'next-intl';
+import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 import { useToast } from '@/components/toast';
@@ -55,6 +56,15 @@ export function TransfusaoPanel({ doenteId, utilizador }: Props) {
   const [bolsaSel, setBolsaSel] = useState('');
   const [certos, setCertos] = useState([false, false, false]);
   const tFila = useTranslations('pendingRecords'); const chaveAto = useChaveAto(); // ponto 4: chave do registo + fila
+  const tVer = useTranslations('transfusionCheck');
+  // Dupla-verificação: o segundo profissional, escolhido entre os clínicos ativos (a API recusa sem ele).
+  const [segundoVerificadorId, setSegundoVerificadorId] = useState('');
+  const pedidoAdminId: string | undefined = modalAdmin?.id;
+  const { data: verificadores = [] } = useQuery({
+    queryKey: ['transfusao-verificadores', pedidoAdminId],
+    queryFn: () => api.get<{ id: string; nome: string; numeroFuncionario: string }[]>(`/transfusao/pedido/${pedidoAdminId}/verificadores`).then((r) => r.data ?? []),
+    enabled: !!pedidoAdminId,
+  });
 
   const [modalReacao, setModalReacao] = useState<string | null>(null); // registoId
   const [reacao, setReacao] = useState({ tipo: 'febril_nao_hemolitica', gravidade: 'ligeira', sintomas: '', medidas: '' });
@@ -95,6 +105,7 @@ export function TransfusaoPanel({ doenteId, utilizador }: Props) {
 
   const abrirAdmin = async (pedido: any) => {
     setModalAdmin(pedido); setBolsaSel(''); setCertos([false, false, false]); setCompativeis([]);
+    setSegundoVerificadorId('');
     try {
       const r = await api.get(`/transfusao/pedido/${pedido.id}/compativeis`);
       setCompativeis(r.data ?? []);
@@ -102,13 +113,14 @@ export function TransfusaoPanel({ doenteId, utilizador }: Props) {
   };
 
   const administrar = async () => {
-    if (!modalAdmin || !bolsaSel || !certos.every(Boolean)) return;
+    if (!modalAdmin || !bolsaSel || !certos.every(Boolean) || !segundoVerificadorId) return;
     setSalvando(true);
     try {
       // ocorridoEm: se a API não responder, o registo segue mais tarde com a hora do início.
       const r = await enviarRegisto(`/transfusao/pedido/${modalAdmin.id}/administrar`, {
         bolsaId: bolsaSel,
         verificacaoABO: certos[0], verificacaoUnidade: certos[1], verificacaoValidade: certos[2],
+        segundoVerificadorId,
         ocorridoEm: new Date().toISOString(),
       }, { chave: chaveAto.de(`adm:${modalAdmin.id}:${bolsaSel}`), descricao: tFila('transfusion', { componente: COMPONENTES[modalAdmin.componente] ?? modalAdmin.componente }) });
       chaveAto.esquecer();
@@ -278,20 +290,30 @@ export function TransfusaoPanel({ doenteId, utilizador }: Props) {
               </div>
             )}
 
-            <label htmlFor="ftransfus-7" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Dupla-verificação à cabeceira *</label>
-            <div className="flex flex-col gap-2" style={{ marginBottom: '20px' }}>
+            <span id="ftransfus-certos" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Dupla-verificação à cabeceira *</span>
+            {/* Cada caixa tem o nome do seu certo (label à volta); antes partilhavam um id e o leitor de ecrã lia as três iguais. */}
+            <div role="group" aria-labelledby="ftransfus-certos" className="flex flex-col gap-2" style={{ marginBottom: '20px' }}>
               {CERTOS.map((c, i) => (
                 <label key={i} className={`flex items-start gap-3 rounded-xl border cursor-pointer transition-colors ${certos[i] ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'}`} style={{ padding: '10px 14px' }}>
-                  <input id="ftransfus-7" type="checkbox" checked={certos[i]} onChange={e => setCertos(prev => prev.map((v, idx) => idx === i ? e.target.checked : v))} className="mt-0.5 accent-emerald-600" />
+                  <input type="checkbox" checked={certos[i]} onChange={e => setCertos(prev => prev.map((v, idx) => idx === i ? e.target.checked : v))} className="mt-0.5 accent-emerald-600" />
                   <span className="text-sm text-slate-700">{c}</span>
                 </label>
               ))}
             </div>
 
+            <label htmlFor="ftransfus-verificador" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>{tVer('label')}</label>
+            <select id="ftransfus-verificador" value={segundoVerificadorId} onChange={(e) => setSegundoVerificadorId(e.target.value)}
+              aria-describedby="ftransfus-verificador-ajuda"
+              className="w-full border border-slate-200 rounded-xl text-sm bg-white" style={{ padding: '10px 12px', marginBottom: '6px' }}>
+              <option value="">{verificadores.length ? tVer('choose') : tVer('none')}</option>
+              {verificadores.map((v) => <option key={v.id} value={v.id}>{v.nome} · {v.numeroFuncionario}</option>)}
+            </select>
+            <p id="ftransfus-verificador-ajuda" className="text-xs text-slate-500" style={{ marginBottom: '20px' }}>{tVer('hint')}</p>
+
             <div className="flex gap-3">
               <Button variant="secondary" className="flex-1" onClick={() => setModalAdmin(null)}  style={{ padding: '11px' }}>Cancelar</Button>
-              <Button variant="danger" className="flex-1" onClick={administrar} disabled={salvando || !bolsaSel || !todosCertos}  style={{ padding: '11px' }}>
-                {salvando ? 'A registar...' : todosCertos && bolsaSel ? 'Confirmar Transfusão' : 'Confirme bolsa + 3 certos'}
+              <Button variant="danger" className="flex-1" onClick={administrar} disabled={salvando || !bolsaSel || !todosCertos || !segundoVerificadorId}  style={{ padding: '11px' }}>
+                {salvando ? 'A registar...' : todosCertos && bolsaSel ? (segundoVerificadorId ? 'Confirmar Transfusão' : tVer('missing')) : 'Confirme bolsa + 3 certos'}
               </Button>
             </div>
           </div>

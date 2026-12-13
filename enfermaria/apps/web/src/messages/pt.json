@@ -1880,6 +1880,13 @@
     "transfusion": "Transfusão — {componente}",
     "transfusionReaction": "Reação transfusional"
   },
+  "transfusionCheck": {
+    "label": "Segundo profissional (dupla-verificação) *",
+    "choose": "Escolha quem confirma consigo",
+    "none": "Sem outro profissional disponível",
+    "hint": "Outro médico ou enfermeiro que confirmou à cabeceira o doente, a unidade e a validade.",
+    "missing": "Escolha o segundo profissional"
+  },
   "dueMedication": {
     "title": "Medicação a administrar neste turno",
     "late": "{n, plural, one {# em atraso} other {# em atraso}}",
