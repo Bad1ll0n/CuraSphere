@@ -7,21 +7,11 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Observable, from, of, switchMap } from 'rxjs';
-import { tap } from 'rxjs/operators';
-import { RedisService } from '../../redis/redis.service';
+import { concatMap, tap } from 'rxjs/operators';
+import { IdempotenciaStore } from './idempotencia.store';
 
 /** Métodos que criam ou alteram estado. Um GET repetido nunca precisa disto. */
 const METODOS_COM_ESTADO = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
-/** Tempo durante o qual um reenvio é reconhecido. Cobre com folga uma fila offline. */
-const TTL_SEGUNDOS = 24 * 60 * 60;
-
-/** Marcador de pedido em curso, para o caso de dois reenvios chegarem ao mesmo tempo. */
-const EM_CURSO = '__em_curso__';
-
-interface RespostaGuardada {
-  corpo: unknown;
-}
 
 /**
  * Idempotência por `Idempotency-Key` (MB-02).
@@ -39,12 +29,15 @@ interface RespostaGuardada {
  * A chave é sempre qualificada pelo utilizador e pela rota: uma chave gerada no
  * dispositivo de um enfermeiro nunca pode colidir com a de outro, nem servir para
  * um endpoint diferente.
+ *
+ * Ponto 4: as chaves vivem na BD (IdempotenciaStore), não no Redis. Com o Redis em baixo
+ * os reenvios executavam sem proteção — precisamente quando a fila está a reenviar.
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
   private readonly logger = new Logger(IdempotencyInterceptor.name);
 
-  constructor(private readonly redis: RedisService) {}
+  constructor(private readonly store: IdempotenciaStore) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = context.switchToHttp().getRequest();
@@ -61,47 +54,40 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const actor = req.user?.sub ?? req.user?.doenteId ?? 'anonimo';
     const chave = `idem:${actor}:${req.method}:${req.route?.path ?? req.url}:${chaveCliente}`;
 
-    return from(this.redis.setIfNotExists(chave, EM_CURSO, TTL_SEGUNDOS)).pipe(
-      switchMap((reservou) => {
-        // Três respostas possíveis, e tratá-las como duas apagava registo clínico:
-        //   true  → a chave é nova; executar.
-        //   false → a chave já existe; é um reenvio.
-        //   null  → o REDIS ESTÁ EM BAIXO e nada se sabe.
-        //
-        // O Redis é uma dependência declarada não-crítica (o health check devolve
-        // `degraded`, não 503). Tratar `null` como reenvio devolvia 409, a fila offline
-        // da app classificava 409 como definitivo e descartava a operação — uma
-        // administração de medicação registada sem rede desaparecia porque uma
-        // dependência não-crítica caiu.
-        //
-        // Sem Redis não há como impor idempotência. Entre um duplicado possível, que fica
-        // visível no registo de auditoria, e uma perda garantida e silenciosa, escolhe-se
-        // o duplicado: segue sem idempotência.
-        if (reservou === null) {
+    return from(this.store.reservar(chave)).pipe(
+      switchMap((reserva) => {
+        // 'indisponivel' → a BD não respondeu à reserva. Tratá-lo como reenvio devolvia 409, e a
+        // fila descartava ou bloqueava o registo. Entre um duplicado possível (visível no registo
+        // de auditoria) e uma perda, escolhe-se o duplicado: segue sem idempotência. Na prática,
+        // com a BD em baixo o próprio registo também falha e volta para a fila.
+        if (reserva === 'indisponivel') {
           this.logger.warn(
-            `Redis indisponível — pedido idempotente executado SEM protecção contra ` +
+            `Idempotency-Key sem armazém — pedido executado SEM protecção contra ` +
               `duplicação (${req.method} ${req.route?.path ?? req.url}).`,
           );
           return next.handle();
         }
 
-        if (reservou) {
-          // Primeira vez que esta chave aparece: executa e guarda o resultado.
+        if (reserva === 'nova') {
+          // Primeira vez que esta chave aparece: executa e guarda o resultado. A resposta só
+          // sai depois de guardada — senão um reenvio imediato (a fila a repetir logo a seguir)
+          // ainda encontrava a chave sem resposta e recebia 409.
           return next.handle().pipe(
+            concatMap(async (corpo) => {
+              await this.store.guardar(chave, corpo);
+              return corpo;
+            }),
             tap({
-              next: (corpo) => {
-                void this.redis.set(chave, { corpo } as RespostaGuardada, TTL_SEGUNDOS);
-              },
               error: () => {
                 // Um pedido falhado não deve ficar memorizado: o cliente tem de poder
                 // tentar outra vez com a mesma chave.
-                void this.redis.del(chave);
+                void this.store.libertar(chave);
               },
             }),
           );
         }
 
-        return from(this.redis.get<RespostaGuardada | string>(chave)).pipe(
+        return from(this.store.ler(chave)).pipe(
           switchMap((guardado) => {
             if (guardado && typeof guardado === 'object' && 'corpo' in guardado) {
               return of(guardado.corpo);
