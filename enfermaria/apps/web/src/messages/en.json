@@ -1880,6 +1880,13 @@
     "transfusion": "Transfusion — {componente}",
     "transfusionReaction": "Transfusion reaction"
   },
+  "transfusionCheck": {
+    "label": "Second professional (double check) *",
+    "choose": "Choose who is checking with you",
+    "none": "No other professional available",
+    "hint": "Another doctor or nurse who confirmed the patient, unit and expiry at the bedside.",
+    "missing": "Choose the second professional"
+  },
   "dueMedication": {
     "title": "Medication due this shift",
     "late": "{n, plural, one {# overdue} other {# overdue}}",

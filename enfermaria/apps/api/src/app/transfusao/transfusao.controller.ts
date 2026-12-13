@@ -61,6 +61,16 @@ export class TransfusaoController {
     return this.service.reservarBolsa(id, bolsaId);
   }
 
+  /** Para escolher o segundo profissional da dupla-verificação. */
+  @AcessoDoentePor('pedidoTransfusao')
+  @Get('pedido/:id/verificadores')
+  @Roles('medico', 'enfermeiro', 'chefe_enfermeiros')
+  async verificadores(@Param('id') id: string, @Request() req: PedidoAutenticado) {
+    const doenteId = await this.service.doenteIdDoPedido(id);
+    await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
+    return this.service.verificadoresPossiveis(req.user.sub);
+  }
+
   @AcessoDoentePor('pedidoTransfusao')
   @Post('pedido/:id/administrar')
   @Roles('medico', 'enfermeiro', 'chefe_enfermeiros')

@@ -19,6 +19,16 @@ export class RegistarTransfusaoDto {
   @IsBoolean()
   verificacaoValidade: boolean; // dentro da validade
 
+  /**
+   * O segundo profissional da dupla-verificação (não pode ser quem administra). Obrigatório no
+   * serviço; aqui opcional para a mensagem de erro ser a do serviço e não a do ValidationPipe.
+   * Antes não estava no DTO: com forbidNonWhitelisted, nenhum cliente conseguia administrar.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  segundoVerificadorId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(1000)

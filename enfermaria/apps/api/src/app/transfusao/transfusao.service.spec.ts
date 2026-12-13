@@ -107,7 +107,7 @@ describe('TransfusaoService.verificarCompatibilidade', () => {
 describe('TransfusaoService — métodos com BD (mock)', () => {
   const prisma: any = {
     doente: { findUnique: jest.fn() },
-    utilizador: { findUnique: jest.fn() },
+    utilizador: { findUnique: jest.fn(), findMany: jest.fn() },
     consentimentoInformado: { findMany: jest.fn() },
     pedidoTransfusao: { findUnique: jest.fn(), create: jest.fn(), findMany: jest.fn(), update: jest.fn() },
     bolsaSangue: { findUnique: jest.fn(), create: jest.fn(), findMany: jest.fn(), updateMany: jest.fn(), update: jest.fn() },
@@ -225,7 +225,7 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
         id: 'b1', numeroUnidade: 'U1', grupoABO: 'O', rhD: 'negativo',
         estado: 'reservada', dataValidade: validade,
       });
-      prisma.utilizador.findUnique.mockResolvedValue({ id: 'enf-2', ativo: true });
+      prisma.utilizador.findUnique.mockResolvedValue({ id: 'enf-2', ativo: true, role: 'enfermeiro' });
       prisma.consentimentoInformado.findMany.mockResolvedValue([
         { id: 'c1', recusado: false, motivoRecusa: null, assinadoDoenteEm: new Date() },
       ]);
@@ -258,7 +258,7 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
 
     it('rejeita segundo verificador inactivo', async () => {
       prepararCenario();
-      prisma.utilizador.findUnique.mockResolvedValue({ id: 'enf-2', ativo: false });
+      prisma.utilizador.findUnique.mockResolvedValue({ id: 'enf-2', ativo: false, role: 'enfermeiro' });
 
       await expect(svc.administrar('p1', dtoBase as any, 'enf-1')).rejects.toBeInstanceOf(BadRequestException);
     });
@@ -270,6 +270,24 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
 
       expect(r.segundoVerificadorId).toBe('enf-2');
       expect(r.administradoPorId).toBe('enf-1');
+    });
+
+    it('recusa um segundo verificador que não é médico nem enfermeiro', async () => {
+      prepararCenario();
+      prisma.utilizador.findUnique.mockResolvedValue({ id: 'enf-2', ativo: true, role: 'administrativo' });
+
+      await expect(svc.administrar('p1', dtoBase as any, 'enf-1')).rejects.toThrow(/médico ou enfermeiro/);
+      expect(prisma.registoTransfusao.create).not.toHaveBeenCalled();
+    });
+
+    it('lista os verificadores possíveis: clínicos ativos, sem quem administra', async () => {
+      prisma.utilizador.findMany.mockResolvedValue([]);
+
+      await svc.verificadoresPossiveis('enf-1');
+
+      const { where, select } = prisma.utilizador.findMany.mock.calls[0][0];
+      expect(where).toEqual({ ativo: true, role: { in: ['medico', 'enfermeiro', 'chefe_enfermeiros'] }, id: { not: 'enf-1' } });
+      expect(Object.keys(select).sort()).toEqual(['id', 'nome', 'numeroFuncionario', 'role']);
     });
 
     it('ponto 4: um registo enviado mais tarde pela fila fica com a hora a que a transfusão começou', async () => {

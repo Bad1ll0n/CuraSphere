@@ -8,6 +8,9 @@ import { RegistarReacaoDto } from './dto/registar-reacao.dto';
 import { registarFalha } from '../common/infra/falhas';
 import { resolverHoraDoAto } from '../common/clinico/hora-do-ato';
 
+/** Quem pode fazer a dupla-verificação à cabeceira — os mesmos papéis que administram. */
+export const ROLES_VERIFICADOR_TRANSFUSAO: readonly string[] = ['medico', 'enfermeiro', 'chefe_enfermeiros'];
+
 // ── Compatibilidade ABO/Rh ────────────────────────────────────────────────────
 // Regras de compatibilidade DADOR → RECETOR. Núcleo de segurança da transfusão.
 const RECETOR_ACEITA_ERITROCITOS: Record<string, string[]> = {
@@ -250,10 +253,13 @@ export class TransfusaoService {
 
       const segundo = await tx.utilizador.findUnique({
         where: { id: segundoVerificadorId },
-        select: { id: true, ativo: true },
+        select: { id: true, ativo: true, role: true },
       });
       if (!segundo || !segundo.ativo) {
         throw new BadRequestException('Segundo verificador inexistente ou inactivo');
+      }
+      if (!ROLES_VERIFICADOR_TRANSFUSAO.includes(segundo.role)) {
+        throw new BadRequestException('O segundo verificador tem de ser um médico ou enfermeiro');
       }
 
       const consentimentoId = await this.validarConsentimentoTransfusao(tx, pedido.doenteId, pedido.urgencia);
@@ -318,6 +324,19 @@ export class TransfusaoService {
     ).catch(registarFalha('alerta:reacao-transfusional', 'erro'));
 
     return reacao;
+  }
+
+  /**
+   * Quem pode ser o segundo verificador desta administração: profissionais clínicos ativos, sem
+   * quem está a administrar. Só o necessário para os escolher (nome e número mecanográfico).
+   */
+  async verificadoresPossiveis(administradoPorId: string) {
+    return this.prisma.utilizador.findMany({
+      where: { ativo: true, role: { in: [...ROLES_VERIFICADOR_TRANSFUSAO] }, id: { not: administradoPorId } },
+      select: { id: true, nome: true, numeroFuncionario: true, role: true },
+      orderBy: { nome: 'asc' },
+      take: 500,
+    });
   }
 
   // ── Resolução de doente (para o guard IDOR no controller) ────────────────────
