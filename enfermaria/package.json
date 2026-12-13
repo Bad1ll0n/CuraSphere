@@ -16,7 +16,7 @@
     "@expo/cli": "~57.0.35",
     "@nestjs/schematics": "^12.0.17",
     "@nestjs/testing": "^12.3.3",
-    "@next/eslint-plugin-next": "~16.4.5",
+    "@next/eslint-plugin-next": "~16.5.1",
     "@nx/eslint": "22.7.12",
     "@nx/eslint-plugin": "22.7.12",
     "@nx/expo": "22.7.12",
