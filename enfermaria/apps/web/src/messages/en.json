@@ -1875,7 +1875,10 @@
     "refusedTitle": "Not recorded: {descricao}.",
     "dismiss": "Got it",
     "queued": "No response from the server: the record is queued and will be sent automatically.",
-    "vitals": "Vital signs at {hora}"
+    "vitals": "Vital signs at {hora}",
+    "chemo": "Chemotherapy — cycle {n}",
+    "transfusion": "Transfusion — {componente}",
+    "transfusionReaction": "Transfusion reaction"
   },
   "dueMedication": {
     "title": "Medication due this shift",

@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean, MaxLength } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsISO8601, MaxLength } from 'class-validator';
 
 /**
  * Administração de uma bolsa a um doente — dupla-verificação à cabeceira
@@ -23,4 +23,9 @@ export class RegistarTransfusaoDto {
   @IsString()
   @MaxLength(1000)
   observacoes?: string;
+
+  /** Hora do início à cabeceira (registo enviado mais tarde pela fila). Ver common/clinico/hora-do-ato.ts. */
+  @IsOptional()
+  @IsISO8601()
+  ocorridoEm?: string;
 }

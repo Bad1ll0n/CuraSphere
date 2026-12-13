@@ -1,7 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
+import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
+import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 import { useToast } from '@/components/toast';
 import { Button } from '@/components/ui';
 
@@ -52,6 +54,7 @@ export function TransfusaoPanel({ doenteId, utilizador }: Props) {
   const [compativeis, setCompativeis] = useState<any[]>([]);
   const [bolsaSel, setBolsaSel] = useState('');
   const [certos, setCertos] = useState([false, false, false]);
+  const tFila = useTranslations('pendingRecords'); const chaveAto = useChaveAto(); // ponto 4: chave do registo + fila
 
   const [modalReacao, setModalReacao] = useState<string | null>(null); // registoId
   const [reacao, setReacao] = useState({ tipo: 'febril_nao_hemolitica', gravidade: 'ligeira', sintomas: '', medidas: '' });
@@ -102,11 +105,14 @@ export function TransfusaoPanel({ doenteId, utilizador }: Props) {
     if (!modalAdmin || !bolsaSel || !certos.every(Boolean)) return;
     setSalvando(true);
     try {
-      await api.post(`/transfusao/pedido/${modalAdmin.id}/administrar`, {
+      // ocorridoEm: se a API não responder, o registo segue mais tarde com a hora do início.
+      const r = await enviarRegisto(`/transfusao/pedido/${modalAdmin.id}/administrar`, {
         bolsaId: bolsaSel,
         verificacaoABO: certos[0], verificacaoUnidade: certos[1], verificacaoValidade: certos[2],
-      });
-      toast.success('Transfusão registada');
+        ocorridoEm: new Date().toISOString(),
+      }, { chave: chaveAto.de(`adm:${modalAdmin.id}:${bolsaSel}`), descricao: tFila('transfusion', { componente: COMPONENTES[modalAdmin.componente] ?? modalAdmin.componente }) });
+      chaveAto.esquecer();
+      if (r.estado === 'enviado') toast.success('Transfusão registada'); else toast.warning(tFila('queued'));
       setModalAdmin(null);
       carregar();
     } catch (e: any) {
@@ -118,8 +124,10 @@ export function TransfusaoPanel({ doenteId, utilizador }: Props) {
     if (!modalReacao || !reacao.sintomas.trim()) return;
     setSalvando(true);
     try {
-      await api.post(`/transfusao/registo/${modalReacao}/reacao`, reacao);
-      toast.success('Reação registada');
+      const r = await enviarRegisto(`/transfusao/registo/${modalReacao}/reacao`, reacao,
+        { chave: chaveAto.de(`reacao:${modalReacao}`), descricao: tFila('transfusionReaction') });
+      chaveAto.esquecer();
+      if (r.estado === 'enviado') toast.success('Reação registada'); else toast.warning(tFila('queued'));
       setModalReacao(null);
       setReacao({ tipo: 'febril_nao_hemolitica', gravidade: 'ligeira', sintomas: '', medidas: '' });
       carregar();
