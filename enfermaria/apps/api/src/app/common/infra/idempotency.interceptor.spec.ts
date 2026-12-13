@@ -84,6 +84,29 @@ describe('IdempotencyInterceptor', () => {
     expect(segunda).toEqual({ id: 'registo-1' });
   });
 
+  it('a resposta só sai depois de guardada: o reenvio imediato recebe-a, não 409', async () => {
+    // Visto ao vivo: a fila reenviou logo a seguir e apanhou a chave ainda sem resposta.
+    let libertarGuardar!: () => void;
+    store.guardar.mockImplementationOnce(async (k: string, corpo: unknown) => {
+      await new Promise<void>((ok) => { libertarGuardar = ok; });
+      store.linhas.set(k, { corpo });
+    });
+    const handler = { handle: jest.fn(() => of({ id: 'registo-1' })) };
+    let respondeu = false;
+    const primeira = firstValueFrom(interceptor.intercept(contexto(pedido()), handler as any)).then((r) => {
+      respondeu = true;
+      return r;
+    });
+    await new Promise((ok) => setImmediate(ok));
+    expect(respondeu).toBe(false);
+
+    libertarGuardar();
+    expect(await primeira).toEqual({ id: 'registo-1' });
+    const segunda = await firstValueFrom(interceptor.intercept(contexto(pedido()), handler as any));
+    expect(segunda).toEqual({ id: 'registo-1' });
+    expect(handler.handle).toHaveBeenCalledTimes(1);
+  });
+
   it('recusa com 409 enquanto o pedido original ainda está a decorrer', async () => {
     // Reserva feita, resposta ainda não guardada — é o estado de dois reenvios em
     // paralelo. Executar o segundo criaria o registo duplicado que queremos evitar.

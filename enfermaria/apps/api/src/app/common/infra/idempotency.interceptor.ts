@@ -7,7 +7,7 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Observable, from, of, switchMap } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { concatMap, tap } from 'rxjs/operators';
 import { IdempotenciaStore } from './idempotencia.store';
 
 /** Métodos que criam ou alteram estado. Um GET repetido nunca precisa disto. */
@@ -69,12 +69,15 @@ export class IdempotencyInterceptor implements NestInterceptor {
         }
 
         if (reserva === 'nova') {
-          // Primeira vez que esta chave aparece: executa e guarda o resultado.
+          // Primeira vez que esta chave aparece: executa e guarda o resultado. A resposta só
+          // sai depois de guardada — senão um reenvio imediato (a fila a repetir logo a seguir)
+          // ainda encontrava a chave sem resposta e recebia 409.
           return next.handle().pipe(
+            concatMap(async (corpo) => {
+              await this.store.guardar(chave, corpo);
+              return corpo;
+            }),
             tap({
-              next: (corpo) => {
-                void this.store.guardar(chave, corpo);
-              },
               error: () => {
                 // Um pedido falhado não deve ficar memorizado: o cliente tem de poder
                 // tentar outra vez com a mesma chave.
