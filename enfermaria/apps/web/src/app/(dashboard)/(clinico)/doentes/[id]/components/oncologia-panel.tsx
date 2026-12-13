@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
-import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
+import { enviarRegisto, lerFila, ouvirFila, useChaveAto } from '@/lib/envio-clinico';
+import { ErroCarregamento } from '@/components/erro-carregamento';
 import { useToast } from '@/components/toast';
 import { Button } from '@/components/ui';
 
@@ -57,19 +58,33 @@ export function OncologiaPanel({ doenteId, utilizador }: Props) {
   const [notasAdm, setNotasAdm] = useState('');
   const tFila = useTranslations('pendingRecords'); const chaveCiclo = useChaveAto(); // ponto 4: chave do registo + fila
 
+  // F-08: uma falha a carregar não é "sem plano" — mostrava "Registar plano" a um doente que já
+  // tem um. Fica o último plano lido; sem nenhum, diz-se que não foi possível carregar.
+  const [erroCarga, setErroCarga] = useState(false);
   const carregar = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await api.get<Plano | null>(`/oncologia/doente/${doenteId}/plano`);
       setPlano(data);
+      setErroCarga(false);
     } catch {
-      setPlano(null);
+      setErroCarga(true);
     } finally {
       setLoading(false);
     }
   }, [doenteId]);
 
   useEffect(() => { carregar(); }, [carregar]);
+
+  // Quando a fila acaba de enviar (o registo feito sem rede chegou), relê o plano.
+  useEffect(() => {
+    let tinhaPendentes = lerFila().pendentes.length > 0;
+    return ouvirFila(() => {
+      const ha = lerFila().pendentes.length > 0;
+      if (tinhaPendentes && !ha) void carregar();
+      tinhaPendentes = ha;
+    });
+  }, [carregar]);
 
   if (!podeVer(utilizador?.role)) return null;
 
@@ -135,6 +150,14 @@ export function OncologiaPanel({ doenteId, utilizador }: Props) {
       <div className="bg-white rounded-2xl border border-slate-200 p-5">
         <h3 className="text-base font-semibold text-slate-900">Oncologia / Quimioterapia</h3>
         <div className="text-sm text-slate-500" style={{ marginTop: '8px' }}>A carregar…</div>
+      </div>
+    );
+  }
+
+  if (!plano && erroCarga) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-5">
+        <ErroCarregamento onTentarNovamente={() => void carregar()} />
       </div>
     );
   }
