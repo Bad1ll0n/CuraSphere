@@ -45,6 +45,9 @@ export class BarramentoService implements OnModuleInit, OnModuleDestroy {
       this.ligado = false;
     });
     this.sub.on('end', () => { this.ligado = false; });
+    // O estado é registado pelo `sub` acima; sem este handler, cada tentativa de reconexão do
+    // `pub` saía como "[ioredis] Unhandled error event" nos logs (visto no corte do Redis, OPS-01).
+    this.pub.on('error', () => undefined);
     this.pub.connect().catch(() => undefined);
     this.sub.connect().catch(() => undefined);
   }
