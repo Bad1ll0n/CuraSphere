@@ -1,4 +1,4 @@
-import { doseComSeparadorAmbiguo, eSOS, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
+import { doseComSeparadorAmbiguo, motivoDoseIlegivel, eSOS, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
 
 // QA-07 — "Morfina 1000 mg 1/1h" e "x / abc / quando apetecer" eram aceites sem aviso.
 describe('parsearDose', () => {
@@ -64,5 +64,12 @@ describe('dose com separador de milhares (BE-06)', () => {
     expect(parsearDose('0,5 mg')).toMatchObject({ valor: 0.5, mg: 0.5 });
     expect(parsearDose('100 μg')).toMatchObject({ unidade: 'mcg', mg: 0.1 });
     expect(parsearDose('100 µg')).toMatchObject({ unidade: 'mcg', mg: 0.1 });
+  });
+});
+
+describe('motivoDoseIlegivel (BE-06)', () => {
+  it('distingue a dose ambígua da ilegível', () => {
+    expect(motivoDoseIlegivel('1.000 mg')).toMatch(/ambígua.*"1000 mg"/);
+    expect(motivoDoseIlegivel('x')).toMatch(/não é legível/);
   });
 });

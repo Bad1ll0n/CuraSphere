@@ -58,6 +58,14 @@ export function doseComSeparadorAmbiguo(dose: string | null | undefined): boolea
   return /^[1-9]\d{0,2}(\.\d{3})+(?![\d.,])/.test((dose ?? '').trim());
 }
 
+/** Porque é que a dose foi recusada (para o 400): ambígua (BE-06) ou ilegível (QA-07). */
+export function motivoDoseIlegivel(dose: string | null | undefined): string {
+  if (doseComSeparadorAmbiguo(dose)) {
+    return `Dose "${dose}" é ambígua — o ponto pode ser separador de milhares. Escreva sem separador ("1000 mg") ou noutra unidade ("1 g"); para decimais use a vírgula ("1,5 mg").`;
+  }
+  return `Dose "${dose}" não é legível — indique valor e unidade (ex.: "500 mg", "1 g", "1 comp", "10 UI").`;
+}
+
 /** Frequência aceitável: com horário (Nx/dia, N/Nh…), SOS ou perfusão contínua. */
 export function frequenciaValida(frequencia: string | null | undefined): boolean {
   const f = (frequencia ?? '').trim();
