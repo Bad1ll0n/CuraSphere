@@ -26,6 +26,11 @@ export interface RegistoPendente {
   descricao: string;
   criadoEm: number;
   tentativas: number;
+  /**
+   * FE-02: quem registou. Só se reenvia com a sessão desse utilizador — sem isto, depois de um
+   * logout no mesmo posto, as administrações em fila saíam em nome do enfermeiro seguinte.
+   */
+  dono: string | null;
 }
 
 export interface RegistoFalhado {
@@ -83,14 +88,34 @@ let estado: EstadoFila = { pendentes: [], falhados: [], aEnviar: false };
 const ouvintes = new Set<() => void>();
 let temporizador: ReturnType<typeof setInterval> | null = null;
 
+let donoAtual: string | null = null;
+
+/** O utilizador com sessão neste separador (o auth-context chama a cada login/logout). */
+export function definirDonoFila(utilizadorId: string | null): void {
+  donoAtual = utilizadorId;
+  ouvintes.forEach((fn) => { try { fn(); } catch { /* um ouvinte não pára os outros */ } });
+  agendar();
+  if (utilizadorId && doDono().length) void reenviarPendentes();
+}
+
+function doDono(): RegistoPendente[] {
+  return donoAtual ? estado.pendentes.filter((p) => p.dono === donoAtual) : [];
+}
+
+/** Registos por enviar deste utilizador (para avisar antes de sair). */
+export function pendentesDe(utilizadorId: string | null | undefined): number {
+  return utilizadorId ? estado.pendentes.filter((p) => p.dono === utilizadorId).length : 0;
+}
+
 function mudar(novo: Partial<EstadoFila>) {
   estado = { ...estado, ...novo };
   ouvintes.forEach((fn) => { try { fn(); } catch { /* um ouvinte não pára os outros */ } });
   agendar();
 }
 
+/** A fila vista por quem tem sessão: os registos de outro utilizador não se mostram nem enviam. */
 export function lerFila(): EstadoFila {
-  return estado;
+  return { ...estado, pendentes: doDono() };
 }
 
 export function ouvirFila(fn: () => void): () => void {
@@ -102,7 +127,7 @@ function aoVoltarRede() { void reenviarPendentes(); }
 
 function agendar() {
   if (typeof window === 'undefined') return;
-  const ha = estado.pendentes.length > 0;
+  const ha = doDono().length > 0;
   if (ha && !temporizador) {
     temporizador = setInterval(() => void reenviarPendentes(), INTERVALO_REENVIO_MS);
     window.addEventListener('online', aoVoltarRede);
@@ -135,7 +160,7 @@ export async function enviarRegisto<T = unknown>(
       mudar({
         pendentes: [
           ...estado.pendentes,
-          { chave: opcoes.chave, url, corpo, descricao: opcoes.descricao, criadoEm: Date.now(), tentativas: 1 },
+          { chave: opcoes.chave, url, corpo, descricao: opcoes.descricao, criadoEm: Date.now(), tentativas: 1, dono: donoAtual },
         ],
       });
     }
@@ -164,10 +189,12 @@ let emCurso: Promise<void> | null = null;
 /** Tenta enviar tudo o que está em fila, pela ordem em que foi registado. */
 export function reenviarPendentes(): Promise<void> {
   if (emCurso) return emCurso;
-  emCurso = (async () => {
+  const corrida = (async () => {
     mudar({ aEnviar: true });
     try {
-      for (const p of [...estado.pendentes]) {
+      for (const p of doDono()) {
+        // O dono pode ter saído a meio (logout): o resto fica para quando voltar.
+        if (p.dono !== donoAtual) break;
         try {
           await api.post(p.url, p.corpo, cabecalhos(p.chave));
           mudar({ pendentes: estado.pendentes.filter((x) => x.chave !== p.chave) });
@@ -188,9 +215,12 @@ export function reenviarPendentes(): Promise<void> {
       }
     } finally {
       mudar({ aEnviar: false });
-      emCurso = null;
     }
   })();
+  // Sem nada para enviar, a corrida acaba de forma síncrona: limpar `emCurso` dentro dela (como
+  // antes) corria ANTES de a atribuição acontecer, e `emCurso` ficava preso a uma promessa já
+  // resolvida — nenhum reenvio seguinte enviava fosse o que fosse. Limpa-se depois de atribuir.
+  emCurso = corrida.finally(() => { emCurso = null; });
   return emCurso;
 }
 
@@ -204,5 +234,6 @@ export function _reporFila(): void {
   temporizador = null;
   if (typeof window !== 'undefined') window.removeEventListener('online', aoVoltarRede);
   estado = { pendentes: [], falhados: [], aEnviar: false };
+  donoAtual = null;
   emCurso = null;
 }

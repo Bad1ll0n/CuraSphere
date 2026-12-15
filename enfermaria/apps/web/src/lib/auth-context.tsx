@@ -4,9 +4,10 @@ import { createContext, useContext, useState, useEffect, useCallback, ReactNode 
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Utilizador } from '@org/shared';
-import api from './api';
+import api, { definirAoExpirarSessao } from './api';
 import { useLigacaoServidor } from './estado-ligacao';
 import { definirUtilizadorRascunhos, limparRascunhos } from './rascunhos';
+import { definirDonoFila, pendentesDe } from './envio-clinico';
 import { destinoInicial } from '@/app/(dashboard)/nav-data';
 import {
   startAuthentication,
@@ -128,8 +129,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // UX-21: os rascunhos de notas (memória do separador) são deste utilizador.
   useEffect(() => { definirUtilizadorRascunhos(utilizador?.id ?? null); }, [utilizador?.id]);
+  // FE-02: a fila de registos só envia com a sessão de quem registou.
+  useEffect(() => { definirDonoFila(utilizador?.id ?? null); }, [utilizador?.id]);
+  // FE-02: sessão expirada — navegação no cliente (a fila em memória sobrevive), não um recarregar.
+  useEffect(() => {
+    definirAoExpirarSessao(() => { setUtilizador(null); router.push('/login'); });
+  }, [router]);
 
   const logout = (opcoes: { manterRascunhos?: boolean; motivo?: 'inatividade' } = {}) => {
+    const porEnviar = pendentesDe(utilizador?.id);
+    if (porEnviar > 0 && !opcoes.motivo && !window.confirm(
+      `${porEnviar} registo(s) clínico(s) ainda por enviar. Ficam guardados neste separador e são enviados quando voltar a entrar com a sua conta. Sair na mesma?`,
+    )) return;
     if (!opcoes.manterRascunhos) limparRascunhos(utilizador?.id ?? null);
     api.post('/auth/logout').catch(() => { /* vazio */ });
     sessionStorage.removeItem('mfaSetupToken');

@@ -36,6 +36,7 @@ import { NovidadesModal } from '@/components/novidades-modal';
 import { PrimeirosPassos } from '@/components/primeiros-passos';
 import { gravarOnboarding, lerOnboarding } from '@/lib/onboarding';
 import { NOVIDADE_MAIS_RECENTE } from '@/lib/novidades';
+import { pendentesDe } from '@/lib/envio-clinico';
 import { Button } from '@/components/ui';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -119,7 +120,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // UX-21: aviso aos 13 min, fim aos 15 (os rascunhos ficam para o mesmo profissional) e bloqueio
   // rápido do posto. Antes: `api.post('/auth/logout')` em silêncio, sem limpar a cache de dados.
-  const sessao = useSessaoPosto(utilizador?.id ?? null, () => logout({ manterRascunhos: true, motivo: 'inatividade' }));
+  // FE-02: com registos por enviar, o fim por inatividade bloqueia o posto em vez de terminar a sessão.
+  const sessao = useSessaoPosto(utilizador?.id ?? null, () => (
+    pendentesDe(utilizador?.id) > 0 ? sessao.bloquear() : logout({ manterRascunhos: true, motivo: 'inatividade' })
+  ));
 
   useEffect(() => {
     // Servidor em baixo não é falta de sessão: fica o ecrã de servidor indisponível.

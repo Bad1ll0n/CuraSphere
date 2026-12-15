@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import api from './api';
+import api, { definirAoExpirarSessao } from './api';
 
 // O 401 antes de haver sessão (código MFA ou passkey recusados) tem de chegar ao ecrã de login.
 // Antes tentava renovar a sessão, falhava e recarregava o /login sem mostrar o erro.
@@ -34,9 +34,51 @@ describe('api — 401 e renovação da sessão', () => {
     },
   );
 
-  it('os outros pedidos continuam a renovar a sessão e a repetir uma vez', async () => {
+  it('os outros pedidos renovam a sessão (pela instância, com CSRF) e repetem uma vez', async () => {
+    const expirou = jest.fn();
+    definirAoExpirarSessao(expirou);
+    const urls: string[] = [];
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      urls.push(String(config.url));
+      throw new AxiosError('401', undefined, config, null, { status: 401, statusText: 'Unauthorized', data: {}, headers: {}, config });
+    };
     await expect(api.get('/doentes')).rejects.toMatchObject({ response: { status: 401 } });
-    expect(renovar).toHaveBeenCalledWith(expect.stringContaining('/v1/auth/refresh'), {}, { withCredentials: true });
-    expect(pedidos).toBe(2);
+    expect(urls).toEqual(['/doentes', '/auth/refresh']);
+    expect(renovar).not.toHaveBeenCalled(); // já não é o axios.post direto (sem CSRF)
+    expect(expirou).toHaveBeenCalledTimes(1);
+  });
+});
+
+// FE-01 (revisão da equipa, 14/12): a renovação saía por `axios.post` sem X-CSRF-Token, a API
+// respondia 403 e o enfermeiro ia parar ao /login ao fim de 15 minutos de trabalho.
+describe('api — renovação da sessão com CSRF (FE-01)', () => {
+  const adaptadorOriginal = api.defaults.adapter;
+  afterEach(() => { api.defaults.adapter = adaptadorOriginal; jest.restoreAllMocks(); });
+
+  it('o refresh leva o X-CSRF-Token e o pedido original é repetido com sucesso', async () => {
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { token: 'csrf' } });
+    let renovada = false;
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config });
+      if (config.url === '/auth/refresh') {
+        if (config.headers['X-CSRF-Token'] !== 'csrf') throw new AxiosError('403', undefined, config, null, { status: 403, statusText: 'Forbidden', data: {}, headers: {}, config });
+        renovada = true;
+        return ok({});
+      }
+      if (!renovada) throw new AxiosError('401', undefined, config, null, { status: 401, statusText: 'Unauthorized', data: {}, headers: {}, config });
+      return ok({ mar: [] });
+    };
+    await expect(api.get('/medicacao/mar')).resolves.toMatchObject({ data: { mar: [] } });
+  });
+
+  it('o /auth/me sem sessão não manda para o /login (é só "não há sessão")', async () => {
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { token: 'csrf' } });
+    const expirou = jest.fn();
+    definirAoExpirarSessao(expirou);
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError('401', undefined, config, null, { status: 401, statusText: 'Unauthorized', data: {}, headers: {}, config });
+    };
+    await expect(api.get('/auth/me')).rejects.toMatchObject({ response: { status: 401 } });
+    expect(expirou).not.toHaveBeenCalled();
   });
 });

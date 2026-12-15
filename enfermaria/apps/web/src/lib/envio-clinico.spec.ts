@@ -1,6 +1,6 @@
 import api from './api';
 import {
-  _reporFila, dispensarFalhado, eFalhaTransitoria, enviarRegisto, lerFila, novaChaveIdempotencia, reenviarPendentes,
+  _reporFila, definirDonoFila, dispensarFalhado, pendentesDe, eFalhaTransitoria, enviarRegisto, lerFila, novaChaveIdempotencia, reenviarPendentes,
 } from './envio-clinico';
 
 jest.mock('./api', () => ({ __esModule: true, default: { post: jest.fn() } }));
@@ -9,7 +9,7 @@ const post = api.post as jest.Mock;
 const semResposta = () => Object.assign(new Error('Network Error'), { response: undefined });
 const http = (status: number, message = `HTTP ${status}`) => Object.assign(new Error(message), { response: { status, data: { message } } });
 
-beforeEach(() => { _reporFila(); post.mockReset(); });
+beforeEach(() => { _reporFila(); definirDonoFila('enf-a'); post.mockReset(); });
 afterAll(() => _reporFila());
 
 describe('envio de registos clínicos (revisão PM 06/12, ponto 4)', () => {
@@ -99,5 +99,37 @@ describe('envio de registos clínicos (revisão PM 06/12, ponto 4)', () => {
     const a = novaChaveIdempotencia();
     expect(a).toMatch(/^[0-9a-f-]{32,36}$/);
     expect(novaChaveIdempotencia()).not.toBe(a);
+  });
+});
+
+// FE-02 (revisão da equipa, 14/12): a fila não tinha dono. Depois de um logout no mesmo posto, as
+// administrações em fila eram reenviadas com a sessão do enfermeiro seguinte.
+describe('fila de registos com dono (FE-02)', () => {
+  it('não envia os registos de A com a sessão de B, e envia-os quando A volta', async () => {
+    post.mockRejectedValueOnce(semResposta());
+    await enviarRegisto('/medicacao/m1/administrar', { doenteId: 'd1' }, { chave: 'kA', descricao: 'Paracetamol' });
+    expect(pendentesDe('enf-a')).toBe(1);
+
+    definirDonoFila(null);          // A sai
+    definirDonoFila('enf-b');       // B entra no mesmo separador
+    expect(lerFila().pendentes).toHaveLength(0); // B não vê nem envia os de A
+    post.mockResolvedValue({ data: {} });
+    await reenviarPendentes();
+    expect(post).toHaveBeenCalledTimes(1); // só a tentativa original de A
+
+    definirDonoFila('enf-a');       // A volta: os seus registos seguem
+    await reenviarPendentes();
+    expect(post).toHaveBeenLastCalledWith('/medicacao/m1/administrar', { doenteId: 'd1' }, { headers: { 'Idempotency-Key': 'kA' } });
+    expect(pendentesDe('enf-a')).toBe(0);
+  });
+
+  it('sem sessão nada é enviado', async () => {
+    post.mockRejectedValueOnce(semResposta());
+    await enviarRegisto('/x', {}, { chave: 'k1', descricao: 'x' });
+    definirDonoFila(null);
+    post.mockResolvedValue({ data: {} });
+    await reenviarPendentes();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(pendentesDe('enf-a')).toBe(1);
   });
 });

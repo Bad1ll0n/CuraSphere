@@ -37,6 +37,14 @@ api.interceptors.request.use(async (config) => {
 // ecrã, que mostra "Não está atribuído a este doente" com "Pedir atribuição" e "Acesso de
 // emergência" (components/sem-acesso-doente.tsx); concedido o acesso, a ficha volta a carregar.
 
+/**
+ * FE-02: com registos clínicos por enviar, ir para o /login recarregava a página e a fila (em
+ * memória) perdia-se sem aviso. O layout pode trocar este comportamento (p. ex. pedir login sem
+ * sair da página).
+ */
+let aoExpirarSessao: () => void = () => { window.location.href = '/login'; };
+export function definirAoExpirarSessao(fn: () => void): void { aoExpirarSessao = fn; }
+
 let refreshingToken = false;
 let refreshSubscribers: (() => void)[] = [];
 
@@ -63,8 +71,7 @@ api.interceptors.response.use(
       original.url?.includes('/auth/webauthn/auth/') ||
       // UX-21: no desbloqueio do posto, 401 é password errada — renovar e repetir contava a
       // mesma tentativa duas vezes no bloqueio por falhas.
-      original.url?.includes('/auth/desbloquear') ||
-      original.url?.includes('/auth/me')
+      original.url?.includes('/auth/desbloquear')
     ) {
       return Promise.reject(err);
     }
@@ -80,16 +87,16 @@ api.interceptors.response.use(
     refreshingToken = true;
 
     try {
-      await axios.post(
-        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'}/v1/auth/refresh`,
-        {},
-        { withCredentials: true },
-      );
+      // FE-01: pela instância `api`, para levar o X-CSRF-Token. Com o `axios.post` direto de antes
+      // a API respondia 403 (CSRF) e o enfermeiro ia parar ao /login ao fim de 15 min de trabalho.
+      await api.post('/auth/refresh', {});
       onRefreshed();
       return api(original);
     } catch {
       refreshSubscribers = [];
-      window.location.href = '/login';
+      // O /auth/me sem sessão é só "não há sessão" (o ecrã de login trata disso). Nos outros
+      // pedidos, quem decide é quem está a ouvir (por omissão, ir para o /login).
+      if (!original.url?.includes('/auth/me')) aoExpirarSessao();
       return Promise.reject(err);
     } finally {
       refreshingToken = false;
