@@ -18,7 +18,7 @@ import { AlertasService } from '../alertas/alertas.service';
 import { detetarConflitoAlergia, nomeReconhecido } from './alergias.helper';
 import { parsearFrequenciaHoras, tomasPlaneadas, classificarTomas, horaLocal, JANELA_ANTES_MS, JANELA_DEPOIS_MS } from './posologia';
 import { eAltoRisco } from './alto-risco';
-import { eSOS, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
+import { doseComSeparadorAmbiguo, eSOS, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
 import { camposPrescricaoEstruturada, doseComposta, type EntradaPrescricao } from './prescricao-entrada';
 
 import { inicioDoDiaClinico } from '../common/clinico/dia-clinico.helper';
@@ -342,6 +342,11 @@ export class MedicacaoService {
    * chama decidir entre recusar e aceitar com override justificado.
    */
   private verificarPlausibilidade(d: { nome: string; dose: string; frequencia: string; intervaloMinimoH?: number; maxDosesDia?: number }) {
+    if (doseComSeparadorAmbiguo(d.dose)) {
+      throw new BadRequestException(
+        `Dose "${d.dose}" é ambígua — o ponto pode ser separador de milhares. Escreva sem separador ("1000 mg") ou noutra unidade ("1 g"); para decimais use a vírgula ("1,5 mg").`,
+      );
+    }
     const dose = parsearDose(d.dose);
     if (!dose) {
       throw new BadRequestException(`Dose "${d.dose}" não é legível — indique valor e unidade (ex.: "500 mg", "1 g", "1 comp", "10 UI").`);

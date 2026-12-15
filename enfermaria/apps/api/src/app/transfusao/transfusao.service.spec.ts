@@ -173,7 +173,7 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
 
   describe('reservarBolsa()', () => {
     const pedido = { id: 'p1', doenteId: 'd1', componente: 'concentrado_eritrocitos', grupoABO: 'O', rhD: 'negativo', estado: 'pendente', deletedAt: null };
-    const bolsa = { id: 'b1', numeroUnidade: 'U-001', grupoABO: 'O', rhD: 'negativo', estado: 'disponivel' };
+    const bolsa = { id: 'b1', numeroUnidade: 'U-001', componente: 'concentrado_eritrocitos', grupoABO: 'O', rhD: 'negativo', estado: 'disponivel', reservadaParaId: null };
 
     beforeEach(() => {
       prisma.pedidoTransfusao.findUnique.mockResolvedValue(pedido);
@@ -193,6 +193,12 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
         data: { estado: 'reservada', reservadaParaId: 'p1' },
       });
       expect(prisma.pedidoTransfusao.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { estado: 'reservado' } });
+    });
+
+    it('BE-01: não reserva uma bolsa de outro componente', async () => {
+      prisma.bolsaSangue.findUnique.mockResolvedValue({ ...bolsa, componente: 'plasma_fresco_congelado' });
+      await expect(svc.reservarBolsa('p1', 'b1')).rejects.toThrow(/plasma_fresco_congelado, mas o pedido é de concentrado_eritrocitos/);
+      expect(prisma.bolsaSangue.updateMany).not.toHaveBeenCalled();
     });
 
     it('F3: se outro pedido reservou a mesma unidade entretanto, recusa e não mexe no pedido', async () => {
@@ -223,7 +229,7 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
       });
       prisma.bolsaSangue.findUnique.mockResolvedValue({
         id: 'b1', numeroUnidade: 'U1', grupoABO: 'O', rhD: 'negativo',
-        estado: 'reservada', dataValidade: validade,
+        componente: 'concentrado_eritrocitos', estado: 'reservada', reservadaParaId: 'p1', dataValidade: validade,
       });
       prisma.utilizador.findUnique.mockResolvedValue({ id: 'enf-2', ativo: true, role: 'enfermeiro' });
       prisma.consentimentoInformado.findMany.mockResolvedValue([
@@ -323,7 +329,7 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
       prisma.doente.findUnique.mockResolvedValue({ grupoSanguineo: 'O+' });
       prisma.bolsaSangue.findUnique.mockResolvedValue({
         id: 'b1', numeroUnidade: 'U1', grupoABO: 'A', rhD: 'positivo',
-        estado: 'reservada', dataValidade: validade,
+        componente: 'concentrado_eritrocitos', estado: 'reservada', reservadaParaId: 'p1', dataValidade: validade,
       });
 
       await expect(svc.administrar('p1', dtoBase as any, 'enf-1')).rejects.toBeInstanceOf(BadRequestException);
@@ -338,9 +344,40 @@ describe('TransfusaoService — métodos com BD (mock)', () => {
 
       prisma.bolsaSangue.findUnique.mockResolvedValue({
         id: 'b1', numeroUnidade: 'U1', grupoABO: 'O', rhD: 'positivo',
-        estado: 'reservada', dataValidade: validade,
+        componente: 'concentrado_eritrocitos', estado: 'reservada', reservadaParaId: 'p1', dataValidade: validade,
       });
       await expect(svc.administrar('p1', dtoBase as any, 'enf-1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    // ── BE-01 (revisão da equipa, 14/12): componente e estado da bolsa ─────────
+
+    it('BE-01: eritrócitos AB num pedido de plasma, doente sem grupo → recusa (antes passava como compatível)', async () => {
+      prepararCenario({ componente: 'plasma_fresco_congelado', urgencia: 'emergencia' });
+      prisma.doente.findUnique.mockResolvedValue({ grupoSanguineo: null });
+      prisma.bolsaSangue.findUnique.mockResolvedValue({
+        id: 'b1', numeroUnidade: 'U1', componente: 'concentrado_eritrocitos', grupoABO: 'AB', rhD: 'positivo',
+        estado: 'disponivel', reservadaParaId: null, dataValidade: validade,
+      });
+      await expect(svc.administrar('p1', dtoBase as any, 'enf-1')).rejects.toThrow(/concentrado_eritrocitos, mas o pedido é de plasma/);
+      expect(prisma.registoTransfusao.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['descartada', null, /não pode ser usada/],
+      ['reservada', 'outro-pedido', /reservada para outro pedido/],
+    ])('BE-01: bolsa %s (reservada para %s) → recusa', async (estado, reservadaParaId, erro) => {
+      prepararCenario();
+      prisma.bolsaSangue.findUnique.mockResolvedValue({
+        id: 'b1', numeroUnidade: 'U1', componente: 'concentrado_eritrocitos', grupoABO: 'O', rhD: 'negativo',
+        estado, reservadaParaId, dataValidade: validade,
+      });
+      await expect(svc.administrar('p1', dtoBase as any, 'enf-1')).rejects.toThrow(erro);
+      expect(prisma.registoTransfusao.create).not.toHaveBeenCalled();
+    });
+
+    it('BE-01: pedido já administrado → recusa mais unidades', async () => {
+      prepararCenario({ estado: 'administrado' });
+      await expect(svc.administrar('p1', dtoBase as any, 'enf-1')).rejects.toThrow(/já administrado/);
     });
 
     // ── BA-08: consentimento informado ─────────────────────────────────────
