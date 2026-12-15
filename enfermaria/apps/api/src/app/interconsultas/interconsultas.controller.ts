@@ -32,6 +32,7 @@ export class InterconsultasController {
     return this.interconsultasService.listarPorDoente(doenteId);
   }
 
+  @Roles('medico') // SEC-01: listagem com dados de doentes
   @Get('pendentes')
   listarPendentes(@Query('especialidade') especialidade: string) {
     return this.interconsultasService.listarPendentes(especialidade);

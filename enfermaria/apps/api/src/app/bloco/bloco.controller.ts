@@ -6,7 +6,7 @@ import { BlocoService } from './bloco.service';
 import { AgendarCirurgiaDto } from './dto/agendar-cirurgia.dto';
 import { RegistarNotasPosDto } from './dto/registar-notas-pos.dto';
 import { ChecklistBlocoDto } from './dto/checklist-bloco.dto';
-import { AcessoDoenteIsento, AcessoDoentePor } from '../doentes/acesso-doente.decorator';
+import { AcessoDoenteIsento, AcessoDoentePor } from '../doentes/acesso-doente.decorator';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -22,11 +22,13 @@ export class BlocoController {
     return this.service.agendar({ cirurgiaoId: req.user.sub, ...dto });
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo') // SEC-01: listagem com dados de doentes
   @Get('salas/status')
   salaStatus() {
     return this.service.salaStatus();
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo') // SEC-01: listagem com dados de doentes
   @Get('agenda/mes')
   agendaMes(@Query('mes') mes: string, @Query('ano') ano: string) {
     const agora = new Date();
@@ -36,11 +38,13 @@ export class BlocoController {
     );
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo') // SEC-01: listagem com dados de doentes
   @Get('agenda')
   agenda(@Query('data') data?: string, @Query('sala') sala?: string) {
     return this.service.agenda(data, sala);
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo') // SEC-01: listagem com dados de doentes
   @Get('cirurgia/:id')
   detalhe(@Param('id') id: string) {
     return this.service.detalhe(id);
