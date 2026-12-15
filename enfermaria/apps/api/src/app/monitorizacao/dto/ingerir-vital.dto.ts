@@ -19,5 +19,5 @@ export class IngerirVitalDto {
   @IsOptional() @IsNumber() @Min(25) @Max(45) temperatura?: number;
   @IsOptional() @IsInt() @Min(0) @Max(100) saturacaoO2?: number;
   @IsOptional() @IsInt() @Min(0) @Max(80) frequenciaRespiratoria?: number;
-  @IsOptional() @IsIn(['A', 'V', 'P', 'U']) avpu?: string;
+  @IsOptional() @IsIn(['A', 'C', 'V', 'P', 'U']) avpu?: string;
 }

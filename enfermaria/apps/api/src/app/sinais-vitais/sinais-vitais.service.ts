@@ -16,6 +16,7 @@ import { calcularPEWS, idadeEmMeses, PEWS_IDADE_MAX_MESES } from '../common/clin
 import { ESCALAS_DOR, proximaAvaliacaoSinaisVitais } from '../common/clinico/vigilancia';
 import { eRegistoDiferido, resolverHoraDoAto } from '../common/clinico/hora-do-ato';
 import { avaliarCoerenciaVitais } from '@org/shared';
+import { ultimoNews2 } from '../common/clinico/ultimos-registos';
 
 const ROLES_PODEM_REGISTAR = [
   'enfermeiro', 'auxiliar', 'medico',
@@ -299,11 +300,17 @@ export class SinaisVitaisService {
   }
 
   async ultimo(doenteId: string) {
-    return this.prisma.sinalVital.findFirst({
-      where: { doenteId },
-      orderBy: { data: 'desc' },
-      include: { registadoPor: { select: { id: true, nome: true } } },
-    });
+    const [sv, comScore] = await Promise.all([
+      this.prisma.sinalVital.findFirst({
+        where: { doenteId },
+        orderBy: { data: 'desc' },
+        include: { registadoPor: { select: { id: true, nome: true } } },
+      }),
+      ultimoNews2(this.prisma, doenteId),
+    ]);
+    if (!sv) return sv;
+    // QA-02: os valores são os do último registo; o NEWS2 é o último calculado (com a sua hora).
+    return { ...sv, news2: comScore?.news2 ?? null, news2Em: comScore?.data ?? null };
   }
 
   async calcularScores(doenteId: string) {
@@ -454,7 +461,8 @@ export class SinaisVitaisService {
         nota: componentesDisponiveis < 4 ? `Apenas ${componentesDisponiveis}/6 componentes com dados (registar Glasgow e aguardar labs)` : undefined,
       },
       ultimoRegisto: sv.data,
-      news2Atual: sv.news2,
+      // QA-02: o último NEWS2 calculado, não o do último registo (que pode ser parcial).
+      news2Atual: (await ultimoNews2(this.prisma, doenteId))?.news2 ?? null,
     };
   }
 
@@ -532,10 +540,11 @@ export class SinaisVitaisService {
       });
     }
 
-    const ultimoScore = registos[registos.length - 1].news2 ?? 0;
+    // QA-02: o último NEWS2 calculado; um registo parcial no fim não o faz passar a 0.
+    const ultimoScore = [...scoresNews2].reverse().find((n): n is number => n != null) ?? null;
     const risco =
-      alertasCount >= 2 || ultimoScore >= 7 ? 'alto' :
-      alertasCount === 1 || ultimoScore >= 5 ? 'moderado' : 'baixo';
+      alertasCount >= 2 || (ultimoScore ?? 0) >= 7 ? 'alto' :
+      alertasCount === 1 || (ultimoScore ?? 0) >= 5 ? 'moderado' : 'baixo';
 
     return {
       risco,

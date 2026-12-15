@@ -5,6 +5,7 @@ import { VigilanciaService } from '../vigilancia/vigilancia.service';
 import { chaveDiaClinico } from '../common/clinico/dia-clinico.helper';
 import { temPapel } from '../common/seguranca/roles.util';
 import { turnoDaHora } from '@org/shared';
+import { ultimoNews2 } from '../common/clinico/ultimos-registos';
 
 export type Turno = 'manha' | 'tarde' | 'noite';
 export interface ConteudoIsbar { identificacao: string; situacao: string; antecedentes: string; avaliacao: string; recomendacoes: string }
@@ -117,6 +118,8 @@ export class PassagemIsbarService {
     const idade = d.dataNascimento ? Math.floor((Date.now() - d.dataNascimento.getTime()) / (365.25 * 86_400_000)) : null;
     const dias = Math.max(0, Math.floor((Date.now() - (ep?.dataAdmissao ?? d.dataAdmissao).getTime()) / 86_400_000));
     const sv = d.sinaisVitais[0];
+    // QA-02: o NEWS2 é o último calculado; os valores ao lado são os do último registo.
+    const news2 = sv?.news2 != null ? { news2: sv.news2, data: sv.data } : await ultimoNews2(this.prisma, doenteId);
     const braden = d.avaliacoesRisco.find((r) => r.tipo === 'braden');
     const morse = d.avaliacoesRisco.find((r) => r.tipo === 'morse');
     const emAtraso = (await this.vigilancia.doDoente(doenteId)).filter((o) => o.atrasoMinutos > 0);
@@ -133,7 +136,7 @@ export class PassagemIsbarService {
       ]),
       situacao: juntar([
         `Diagnóstico: ${d.diagnosticoPrincipal ?? '—'}. Estado: ${d.estado}.`,
-        sv && `NEWS2 ${sv.news2 ?? '?'} (${fmtHora(sv.data)}).`,
+        news2 && `NEWS2 ${news2.news2} (${fmtHora(news2.data)}).`,
         sv?.dor != null && `Dor ${sv.dor}${sv.escalaDor === 'cpot' ? '/8 CPOT' : '/10'}.`,
         d.alertasSepsis[0] && `ALERTA DE SÉPSIS (${d.alertasSepsis[0].criterio}, score ${d.alertasSepsis[0].score}).`,
         ...d.sinalizacoes.map((s) => `Sinalizado${s.nivelUrgencia === 'urgente' ? ' (URGENTE)' : ''}: ${s.motivo}.`),

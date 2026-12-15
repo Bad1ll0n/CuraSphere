@@ -716,7 +716,12 @@ export class DoenteService {
       orderBy: { dataAdmissao: 'desc' },
     });
     // PERF-03: último sinal vital de cada doente por LATERAL … LIMIT 1 (não o histórico inteiro).
-    const ultimos = await ultimosSinaisVitais(this.prisma, doentes.map((d) => d.id));
+    const ids = doentes.map((d) => d.id);
+    // QA-02: o score é o do último registo COM NEWS2; um registo parcial não o apaga.
+    const [ultimos, comNews2] = await Promise.all([
+      ultimosSinaisVitais(this.prisma, ids),
+      ultimosSinaisVitais(this.prisma, ids, { comNews2: true }),
+    ]);
 
     const hoje = chaveDiaClinico(new Date());
     return doentes.map(d => ({
@@ -727,7 +732,8 @@ export class DoenteService {
       dataAdmissao: d.dataAdmissao,
       dataAltaPrevista: d.dataAltaPrevista,
       cama: d.cama,
-      news2: ultimos.get(d.id)?.news2 ?? null,
+      news2: comNews2.get(d.id)?.news2 ?? null,
+      news2Em: comNews2.get(d.id)?.data ?? null,
       ultimoSinalEm: ultimos.get(d.id)?.data ?? null,
       altaPrevistHoje: d.dataAltaPrevista ? chaveDiaClinico(d.dataAltaPrevista) === hoje : false,
     }));

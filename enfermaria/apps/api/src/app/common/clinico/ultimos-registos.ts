@@ -31,6 +31,23 @@ export async function ultimosSinaisVitais(
   return new Map(linhas.map((l) => [l.doenteId, { news2: l.news2, data: l.data }]));
 }
 
+/**
+ * QA-02 — "NEWS2 atual" de um doente: o do último registo COM NEWS2 calculado. Um registo parcial
+ * (só o pulso, uma pesagem) mostra os seus valores, mas não substitui o score: antes, bastava um
+ * pulso registado pelo auxiliar para um NEWS2 de 19 desaparecer do ecrã e da passagem de turno.
+ */
+export async function ultimoNews2(
+  prisma: PrismaService,
+  doenteId: string,
+): Promise<{ news2: number; data: Date } | null> {
+  const sv = await prisma.sinalVital.findFirst({
+    where: { doenteId, news2: { not: null } },
+    orderBy: { data: 'desc' },
+    select: { news2: true, data: true },
+  });
+  return sv && sv.news2 != null ? { news2: sv.news2, data: sv.data } : null;
+}
+
 /** Última administração (efectiva) de cada medicação — índice `(medicacaoId, administradoEm DESC)`. */
 export async function ultimasAdministracoes(
   prisma: PrismaService,

@@ -63,7 +63,7 @@ export const NEWS2_LABELS: Record<News2Parametro, string> = {
   temperatura: 'Temperatura',
   pressaoSistolica: 'TA sistólica',
   pulso: 'Pulso',
-  avpu: 'Estado de consciência (AVPU)',
+  avpu: 'Estado de consciência (ACVPU)',
 };
 
 /** Limiar a partir do qual o NEWS2 obriga a resposta urgente (RCP: 5). */
@@ -225,4 +225,36 @@ export function calcularNEWS2Detalhado(params: News2Params): News2Detalhe {
  */
 export function calcularNEWS2(params: News2Params): number | null {
   return calcularNEWS2Detalhado(params).score;
+}
+
+/**
+ * Frequência MÍNIMA de vigilância pelo NEWS2 (RCP 2017, Chart 2). Fonte única para a API (que
+ * marca a próxima observação) e para o ecrã (que a explica). UX-01: o ecrã tinha o seu próprio
+ * mapa ("5–6 → 4h/4h", "1–4 → 12h/12h") e dizia ao enfermeiro para vigiar 4 vezes menos do que
+ * o protocolo e do que a própria lista de atrasos.
+ *
+ *   0 → 12 h · 1–4 → 4 h · 5–6 ou 3 num só parâmetro → 1 h · ≥ 7 → contínua
+ *   registo incompleto (sem os 7 parâmetros) → nunca mais de 4 h
+ */
+export type NivelVigilanciaNews2 = 'continua' | 'horaria' | 'quatroHoras' | 'dozeHoras';
+
+export const HORAS_VIGILANCIA_NEWS2: Record<NivelVigilanciaNews2, number> = {
+  continua: 0.25,
+  horaria: 1,
+  quatroHoras: 4,
+  dozeHoras: 12,
+};
+
+export function nivelVigilanciaNews2(
+  score: number | null | undefined,
+  opcoes: { parametroIsoladoTres?: boolean | null; completo?: boolean | null } = {},
+): NivelVigilanciaNews2 {
+  let nivel: NivelVigilanciaNews2;
+  if (score == null) nivel = 'quatroHoras';
+  else if (score >= NEWS2_LIMIAR_CRITICO) nivel = 'continua';
+  else if (score >= NEWS2_LIMIAR_ESCALADA || opcoes.parametroIsoladoTres) nivel = 'horaria';
+  else if (score >= 1) nivel = 'quatroHoras';
+  else nivel = 'dozeHoras';
+  if (opcoes.completo === false && nivel === 'dozeHoras') nivel = 'quatroHoras';
+  return nivel;
 }

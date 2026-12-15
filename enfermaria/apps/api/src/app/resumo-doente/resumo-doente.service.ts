@@ -35,7 +35,8 @@ export class ResumoDoenteService {
         decisaoNaoReanimar: true, decisaoNaoReanimarEm: true,
         cama: { select: { numero: true, quarto: true, servico: true } },
         alergias: { where: { deletedAt: null }, select: { alergenio: true, severidade: true }, orderBy: { severidade: 'asc' } },
-        sinaisVitais: { orderBy: { data: 'desc' }, take: 2, select: { news2: true, data: true } },
+        // QA-02: só registos com NEWS2 — um registo parcial não apaga o score nem a tendência.
+        sinaisVitais: { where: { news2: { not: null } }, orderBy: { data: 'desc' }, take: 2, select: { news2: true, data: true } },
         avaliacoesRisco: { orderBy: { criadaEm: 'desc' }, take: 6, select: { tipo: true, risco: true, pontuacao: true } },
         sinalizacoes: { where: { resolvida: false }, select: { motivo: true, nivelUrgencia: true }, take: 3 },
         alertasSepsis: { where: { resolvido: false }, select: { id: true }, take: 1 },
@@ -106,7 +107,7 @@ export class ResumoDoenteService {
         avaliacaoAlergias: true, decisaoNaoReanimar: true,
         cama: { select: { numero: true, quarto: true, servico: true } },
         alergias: { where: { deletedAt: null }, select: { alergenio: true } },
-        sinaisVitais: { orderBy: { data: 'desc' }, take: 2, select: { news2: true, data: true } },
+        sinaisVitais: { where: { news2: { not: null } }, orderBy: { data: 'desc' }, take: 2, select: { news2: true, data: true } },
         tarefas: { where: { estado: { in: ['pendente', 'em_progresso'] } }, select: { prioridade: true } },
         medicacoes: {
           where: { ativo: true, deletedAt: null },
