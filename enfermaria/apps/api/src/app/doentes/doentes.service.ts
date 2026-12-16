@@ -17,7 +17,7 @@ import { ultimosSinaisVitais } from '../common/clinico/ultimos-registos';
 import { abrirEpisodio, ocuparCama } from '../episodios/episodios.core';
 import { celulaCsv } from '../common/infra/csv';
 import { registarFalha } from '../common/infra/falhas';
-import { filtroHorarioTurnoAtivo } from '../common/clinico/turno-em-curso';
+import { filtroHorarioTurnoAtivo, turnoEmCurso } from '../common/clinico/turno-em-curso';
 import { minutosLimiteEdicao } from '@org/shared';
 import { minutosDoDiaClinico } from '../common/clinico/dia-clinico.helper';
 // ── Foto do doente (SEC-08) ──────────────────────────────────────────────────
@@ -367,7 +367,7 @@ export class DoenteService {
     });
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+  @Cron(CronExpression.EVERY_DAY_AT_8AM, { timeZone: 'Europe/Lisbon' })
   async lembrarFollowUps(): Promise<void> {
     if (!(await this.prisma.tryBecomeLeader('follow-ups', 3_600_000))) return;
 
@@ -438,27 +438,11 @@ export class DoenteService {
     const roles = rolesMap[grupo];
     if (!roles) return null;
 
-    const agora = new Date();
-    const min = agora.getHours() * 60 + agora.getMinutes();
-    let tipo: string;
-    const dataRef = new Date(agora);
-    if (min >= 8 * 60 && min < 16 * 60 + 30)      { tipo = 'manha'; }
-    else if (min >= 16 * 60 && min < 23 * 60 + 30) { tipo = 'tarde'; }
-    else {
-      tipo = 'noite';
-      if (min < 8 * 60 + 30) dataRef.setDate(dataRef.getDate() - 1);
-    }
-
-    const diaStr = chaveDiaClinico(dataRef);
-    const dataInicio = new Date(diaStr + 'T00:00:00.000Z');
-    const dataFim    = new Date(diaStr + 'T23:59:59.999Z');
-
+    // BE-04: o turno em curso pela regra única (hora de Lisboa). Na passagem, o responsável é
+    // quem ENTRA — o pedido novo fica com quem vai cuidar do doente.
+    const { tipo, data } = turnoEmCurso();
     const atribuicao = await this.prisma.atribuicaoHorarioTurno.findFirst({
-      where: {
-        doenteId,
-        utilizador: { role: { in: roles as any } },
-        horarioTurno: { tipo: tipo as any, data: { gte: dataInicio, lte: dataFim } },
-      },
+      where: { doenteId, utilizador: { role: { in: roles as any } }, horarioTurno: { tipo, data } },
       select: { utilizadorId: true },
     });
 

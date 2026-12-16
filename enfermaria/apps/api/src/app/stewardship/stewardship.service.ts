@@ -55,7 +55,7 @@ export class StewardshipService {
     }
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_6AM)
+  @Cron(CronExpression.EVERY_DAY_AT_6AM, { timeZone: 'Europe/Lisbon' })
   async incrementarDOT(): Promise<void> {
     if (!(await this.prisma.tryBecomeLeader('stewardship-dot', 3_600_000))) return;
 

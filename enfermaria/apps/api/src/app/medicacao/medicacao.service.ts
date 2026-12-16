@@ -25,7 +25,7 @@ import { inicioDoDiaClinico } from '../common/clinico/dia-clinico.helper';
 import { verificarTotpAssinatura } from '../common/seguranca/totp-assinatura';
 
 
-import { chaveDiaClinico } from '../common/clinico/dia-clinico.helper';
+import { filtroHorarioTurnoAtivo } from '../common/clinico/turno-em-curso';
 import { ultimasAdministracoes } from '../common/clinico/ultimos-registos';
 import { iaPermitida } from '../common/ia/funcoes-ia';
 import { tfgCkdEpi2021 } from '../common/clinico/antropometria';
@@ -668,23 +668,10 @@ export class MedicacaoService {
   }
 
   async mar(utilizadorId: string): Promise<LinhaMar<Date>[]> {
-    const agora = new Date();
-    const min = agora.getHours() * 60 + agora.getMinutes();
-    let tipo: string;
-    const dataRef = new Date(agora);
-    if (min >= 8 * 60 && min < 16 * 60 + 30) tipo = 'manha';
-    else if (min >= 16 * 60 && min < 23 * 60 + 30) tipo = 'tarde';
-    else { tipo = 'noite'; if (min < 8 * 60 + 30) dataRef.setDate(dataRef.getDate() - 1); }
-
-    const diaStr = chaveDiaClinico(dataRef);
-    const dataInicio = new Date(diaStr + 'T00:00:00.000Z');
-    const dataFim = new Date(diaStr + 'T23:59:59.999Z');
-
+    // BE-04: a regra única de turno (hora de Lisboa; na passagem, quem sai ainda vê os seus doentes).
+    // A cópia antiga usava a hora do servidor (UTC) e deixava o MAR vazio das 08:00 às 08:30.
     const atribuicoes = await this.prisma.atribuicaoHorarioTurno.findMany({
-      where: {
-        utilizadorId,
-        horarioTurno: { tipo: tipo as any, data: { gte: dataInicio, lte: dataFim } },
-      },
+      where: { utilizadorId, horarioTurno: filtroHorarioTurnoAtivo() },
       select: { doenteId: true },
     });
 

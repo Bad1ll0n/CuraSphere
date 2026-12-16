@@ -12,7 +12,7 @@ export class RelatoriosAgendadosService {
     private readonly mailer: MailerService,
   ) {}
 
-  @Cron('0 7 * * 1-5')
+  @Cron('0 7 * * 1-5', { timeZone: 'Europe/Lisbon' })
   async enviarRelatorioPassagemTurno(): Promise<void> {
     if (!(await this.prisma.tryBecomeLeader('relatorio-turno', 3_600_000))) return;
     try {

@@ -676,8 +676,8 @@ describe('estrutura — cascatas no schema (ARQ-03)', () => {
 describe('estrutura — tamanho dos ficheiros', () => {
   const LIMITE_LINHAS = 800;
   const GRANDES: Record<string, number> = {
-    'medicacao/medicacao.service.ts': 1305,
-    'doentes/doentes.service.ts': 1019,
+    'medicacao/medicacao.service.ts': 1292,
+    'doentes/doentes.service.ts': 1003,
   };
   const actuais = Object.fromEntries(
     ficheiros(RAIZ_APP, '.ts')
@@ -707,7 +707,7 @@ describe('estrutura — tamanho dos ficheiros', () => {
  * de resultados de análises e de outcomes como `undefined`. Agora o pedido é tipado
  * (auth/pedido-autenticado.ts) e o número de `any` no código da API só pode descer.
  */
-const TECTO_ANY = 387; // era ~720 antes do ARQ-08; actualizar só para BAIXO, quando se remove `any`
+const TECTO_ANY = 384; // era ~720 antes do ARQ-08; actualizar só para BAIXO, quando se remove `any`
 
 describe('estrutura — segurança de tipos', () => {
   const codigo = ficheiros(RAIZ_APP, '.ts').filter((f) => !f.endsWith('.spec.ts') && !f.includes('generated'));
