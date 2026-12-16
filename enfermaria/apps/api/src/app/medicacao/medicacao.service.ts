@@ -1,5 +1,6 @@
 import type { EtiquetaUnidose, LinhaMar, ResultadoLeitura, VerificacaoLeitura } from '@org/shared';
-import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { exigirSemConflitoAlergia, transicaoValidacao } from './validacao-prescricao';
 import * as crypto from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { PrismaService } from '../prisma/prisma.service';
@@ -706,23 +707,14 @@ export class MedicacaoService {
   }
 
   async validarPrescricao(id: string, validadoPorId: string) {
-    const med = await this.prisma.medicacao.findUnique({ where: { id } });
-    if (!med) throw new NotFoundException(`Medicação (ID ${id}) não encontrada`);
-    return this.prisma.medicacao.update({
-      where: { id },
-      data: { estadoValidacao: 'aprovada', validadoPorId, validadaEm: new Date() },
-      select: { id: true, nome: true, estadoValidacao: true, validadaEm: true },
-    });
+    await transicaoValidacao(this.prisma, id, { estadoValidacao: null, ativo: true }, { estadoValidacao: 'aprovada', validadoPorId, validadaEm: new Date() });
+    return this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true, estadoValidacao: true, validadaEm: true } });
   }
 
+  /** A rejeição é definitiva: só uma nova prescrição do médico a substitui (QA-04). */
   async rejeitarPrescricao(id: string, validadoPorId: string, motivoRejeicao: string) {
-    const med = await this.prisma.medicacao.findUnique({ where: { id } });
-    if (!med) throw new NotFoundException(`Medicação (ID ${id}) não encontrada`);
-    return this.prisma.medicacao.update({
-      where: { id },
-      data: { estadoValidacao: 'rejeitada', validadoPorId, validadaEm: new Date(), motivoRejeicao },
-      select: { id: true, nome: true, estadoValidacao: true, motivoRejeicao: true },
-    });
+    await transicaoValidacao(this.prisma, id, { estadoValidacao: null, ativo: true }, { estadoValidacao: 'rejeitada', validadoPorId, validadaEm: new Date(), motivoRejeicao });
+    return this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true, estadoValidacao: true, motivoRejeicao: true } });
   }
 
   // ── Propostas de prescrição por enfermeiro ───────────────────────────────────
@@ -753,6 +745,8 @@ export class MedicacaoService {
       );
     }
 
+    await exigirSemConflitoAlergia(this.prisma, data.doenteId, data.nome, 'proposta');
+
     const medicacao = await this.prisma.medicacao.create({
       data: {
         tenantId: this.tenantContext.tenantId,
@@ -762,6 +756,7 @@ export class MedicacaoService {
         via: data.via,
         frequencia: data.frequencia,
         prescritoPorId: data.prescritoPorId,
+        propostoPorId: data.prescritoPorId,
         ativo: false,
         estadoValidacao: 'pendente_medico',
       },
@@ -808,15 +803,12 @@ export class MedicacaoService {
       include: { prescritoPor: { select: { id: true, nome: true } }, doente: { select: { nome: true } } },
     });
     if (!med) throw new NotFoundException(`Medicação (ID ${id}) não encontrada`);
-    if (med.estadoValidacao !== 'pendente_medico') {
-      throw new BadRequestException(`Prescrição não está pendente de aprovação médica (estado: ${med.estadoValidacao})`);
-    }
+    await exigirSemConflitoAlergia(this.prisma, med.doenteId, med.nome, 'aprovacao');
 
-    const resultado = await this.prisma.medicacao.update({
-      where: { id },
-      data: { ativo: true, estadoValidacao: 'aprovada', validadoPorId: aprovadoPorId, validadaEm: new Date() },
-      include: { prescritoPor: { select: { id: true, nome: true } } },
-    });
+    // QA-03: aprovada pelo médico, a proposta passa a ser a prescrição DELE (é ele que a assina) e
+    // entra na fila da farmácia como as outras — antes ficava logo "aprovada" e saltava a farmácia.
+    await transicaoValidacao(this.prisma, id, { estadoValidacao: 'pendente_medico', ativo: false }, { ativo: true, estadoValidacao: null, prescritoPorId: aprovadoPorId });
+    const resultado = await this.prisma.medicacao.findUnique({ where: { id }, include: { prescritoPor: { select: { id: true, nome: true } } } });
 
     this.notificacoes.enviarParaUtilizador(
       med.prescritoPorId,
@@ -834,15 +826,8 @@ export class MedicacaoService {
       include: { prescritoPor: { select: { id: true } }, doente: { select: { nome: true } } },
     });
     if (!med) throw new NotFoundException(`Medicação (ID ${id}) não encontrada`);
-    if (med.estadoValidacao !== 'pendente_medico') {
-      throw new BadRequestException(`Prescrição não está pendente de aprovação médica (estado: ${med.estadoValidacao})`);
-    }
-
-    const resultado = await this.prisma.medicacao.update({
-      where: { id },
-      data: { estadoValidacao: 'rejeitada', validadoPorId: aprovadoPorId, validadaEm: new Date(), motivoRejeicao },
-      select: { id: true, nome: true, estadoValidacao: true, motivoRejeicao: true },
-    });
+    await transicaoValidacao(this.prisma, id, { estadoValidacao: 'pendente_medico', ativo: false }, { estadoValidacao: 'rejeitada', validadoPorId: aprovadoPorId, validadaEm: new Date(), motivoRejeicao });
+    const resultado = { id, nome: med.nome, estadoValidacao: 'rejeitada', motivoRejeicao };
 
     this.notificacoes.enviarParaUtilizador(
       med.prescritoPorId,
@@ -855,11 +840,13 @@ export class MedicacaoService {
   }
 
   async assinar(medicacaoId: string, utilizadorId: string, totpCode: string) {
-    await verificarTotpAssinatura(this.prisma, utilizadorId, totpCode, 'medicacao');
-
     const med = await this.prisma.medicacao.findUnique({ where: { id: medicacaoId } });
     if (!med) throw new NotFoundException(`Medicação (ID ${medicacaoId}) não encontrada`);
     if (med.assinadoEm) throw new BadRequestException('Medicação já assinada');
+    // QA-05: a assinatura é o ato legal da prescrição — só o prescritor a faz (antes do TOTP, para
+    // não gastar o código de quem não pode assinar).
+    if (med.prescritoPorId !== utilizadorId) throw new ForbiddenException('Só o médico que prescreveu pode assinar esta prescrição');
+    await verificarTotpAssinatura(this.prisma, utilizadorId, totpCode, 'medicacao');
 
     return this.prisma.medicacao.update({
       where: { id: medicacaoId },
