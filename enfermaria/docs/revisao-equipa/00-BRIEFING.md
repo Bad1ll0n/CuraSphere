@@ -19,8 +19,8 @@ CuraSphere: aplicação hospitalar (enfermaria, clínica, farmácia, gestão, po
 - Utilizadores: `00001` a `00017`, password `Teste1234!`.
   - 00001 direção; 00002 médico; 00003 enfermeiro; 00004 auxiliar; 00005 técnico de saúde; 00006 farmacêutico; 00007 administrativo; 00008 operacional; 00009 TI; 00010 qualidade; 00011 médico gestor; 00012 cardiologista; 00013 neurologista; 00014 supervisor de enfermagem; 00015 chefe de enfermeiros; 00016 TAE; 00017 técnico de radiologia.
 - Portal do doente: `https://localhost/portal/login`, com `doente.teste@curasphere.local` / `Teste1234!`.
-- **2FA:** todos os utilizadores têm o segredo TOTP `EWA62CRGBGCMZVKZOEQ7GL2YIMOUSIBV`. Para gerar o código (cada código só se usa uma vez por utilizador):
-  `cd C:\Users\Badillon\Projetos\CuraSphere\enfermaria\apps\api && node -e "import('otplib').then(async m=>console.log(await m.generate({secret:'EWA62CRGBGCMZVKZOEQ7GL2YIMOUSIBV'})))"`
+- **2FA:** todos os utilizadores têm o segredo TOTP `<TOTP_SECRET_TESTE de seed-test-users.ts>`. Para gerar o código (cada código só se usa uma vez por utilizador):
+  `cd C:\Users\Badillon\Projetos\CuraSphere\enfermaria\apps\api && node -e "import('otplib').then(async m=>console.log(await m.generate({secret:'<TOTP_SECRET_TESTE de seed-test-users.ts>'})))"`
 - **Fluxo da API:**
   1. `GET /csrf-token`: guarda os cookies; o cookie `csrf-token` vai no cabeçalho `X-CSRF-Token`.
   2. `POST /auth/login {numeroFuncionario,password}`. Se a resposta tiver `mfaPendente`, faz `POST /auth/mfa/verificar {mfaChallengeToken, code}`.
