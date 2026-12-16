@@ -21,6 +21,8 @@ export interface DoseInterpretada {
 const UNIDADES: Record<string, { canon: string; paraMg?: number }> = {
   mg: { canon: 'mg', paraMg: 1 }, g: { canon: 'g', paraMg: 1000 }, gr: { canon: 'g', paraMg: 1000 },
   mcg: { canon: 'mcg', paraMg: 0.001 }, ug: { canon: 'mcg', paraMg: 0.001 }, 'µg': { canon: 'mcg', paraMg: 0.001 },
+  // BE-06: o "μ" grego (U+03BC), que muitos teclados dão em vez do sinal de micro (U+00B5).
+  'μg': { canon: 'mcg', paraMg: 0.001 },
   ui: { canon: 'UI' }, u: { canon: 'UI' }, iu: { canon: 'UI' }, ml: { canon: 'ml' }, meq: { canon: 'mEq' },
   mmol: { canon: 'mmol' }, comp: { canon: 'comp' }, cp: { canon: 'comp' }, comprimido: { canon: 'comp' },
   comprimidos: { canon: 'comp' }, caps: { canon: 'cáps' }, capsula: { canon: 'cáps' }, gotas: { canon: 'gotas' },
@@ -37,12 +39,31 @@ export function parsearDose(dose: string | null | undefined): DoseInterpretada |
   // UX-17: sem acentos antes de ler a unidade — "1 cáps", "1 inalação" e "1 aplicação" (as próprias
   // formas canónicas) eram recusados como dose ilegível.
   const t = (dose ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
-  const m = t.match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*([a-zµ]+)/);
+  if (doseComSeparadorAmbiguo(t)) return null;
+  const m = t.match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*([a-zµμ]+)/);
   if (!m) return null;
   const valor = Number(m[1].replace(',', '.'));
   const u = UNIDADES[m[2].normalize('NFD').replace(/[̀-ͯ]/g, '')];
   if (!u || !(valor > 0)) return null;
   return { valor, unidade: u.canon, mg: u.paraMg ? valor * u.paraMg : null };
+}
+
+/**
+ * BE-06 (revisão da equipa, 14/12): em PT-PT o ponto separa os milhares — "1.000 mg" é mil, mas
+ * era lido como 1 mg e passava a verificação de dose máxima. Um número com ponto seguido de
+ * exatamente três algarismos (e sem começar por "0.") é ambíguo: recusa-se e pede-se a dose sem
+ * separador ("1000 mg") ou em gramas ("1 g"). A vírgula é o separador decimal.
+ */
+export function doseComSeparadorAmbiguo(dose: string | null | undefined): boolean {
+  return /^[1-9]\d{0,2}(\.\d{3})+(?![\d.,])/.test((dose ?? '').trim());
+}
+
+/** Porque é que a dose foi recusada (para o 400): ambígua (BE-06) ou ilegível (QA-07). */
+export function motivoDoseIlegivel(dose: string | null | undefined): string {
+  if (doseComSeparadorAmbiguo(dose)) {
+    return `Dose "${dose}" é ambígua — o ponto pode ser separador de milhares. Escreva sem separador ("1000 mg") ou noutra unidade ("1 g"); para decimais use a vírgula ("1,5 mg").`;
+  }
+  return `Dose "${dose}" não é legível — indique valor e unidade (ex.: "500 mg", "1 g", "1 comp", "10 UI").`;
 }
 
 /** Frequência aceitável: com horário (Nx/dia, N/Nh…), SOS ou perfusão contínua. */

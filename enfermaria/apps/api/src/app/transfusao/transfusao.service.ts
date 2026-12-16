@@ -81,6 +81,29 @@ export class TransfusaoService {
     return { compativel: true, motivo: `Compatível (${doenteABO}${doenteRh === 'negativo' ? ' Rh-' : ' Rh+'} recebe ${bolsaABO} ${bolsaRh})` };
   }
 
+  /**
+   * BE-01 (revisão da equipa, 14/12): a bolsa tem de ser do componente pedido e estar livre para
+   * este pedido. Antes só se recusava a bolsa `transfundida`, e a compatibilidade usava a tabela do
+   * componente do PEDIDO: eritrócitos AB num pedido de plasma, a um doente sem grupo, passavam como
+   * "compatíveis" (a regra do plasma aceita AB) — a reação hemolítica aguda clássica.
+   */
+  private confirmarBolsaDoPedido(
+    pedido: { id: string; componente: string },
+    bolsa: { numeroUnidade: string; componente: string; estado: string; reservadaParaId: string | null },
+  ): void {
+    if (bolsa.componente !== pedido.componente) {
+      throw new BadRequestException(
+        `Bolsa ${bolsa.numeroUnidade} é ${bolsa.componente}, mas o pedido é de ${pedido.componente}`,
+      );
+    }
+    if (bolsa.estado === 'reservada' && bolsa.reservadaParaId !== pedido.id) {
+      throw new BadRequestException(`Bolsa ${bolsa.numeroUnidade} está reservada para outro pedido`);
+    }
+    if (bolsa.estado !== 'disponivel' && bolsa.estado !== 'reservada') {
+      throw new BadRequestException(`Bolsa ${bolsa.numeroUnidade} não pode ser usada (estado: ${bolsa.estado})`);
+    }
+  }
+
   // ── Pedidos ────────────────────────────────────────────────────────────────
   listarPorDoente(doenteId: string) {
     return this.prisma.pedidoTransfusao.findMany({
@@ -191,8 +214,9 @@ export class TransfusaoService {
       const bolsa = await tx.bolsaSangue.findUnique({ where: { id: bolsaId } });
       if (!bolsa) throw new NotFoundException('Bolsa não encontrada');
       if (bolsa.estado !== 'disponivel') throw new BadRequestException(`Bolsa ${bolsa.numeroUnidade} não está disponível (estado: ${bolsa.estado})`);
+      this.confirmarBolsaDoPedido(pedido, bolsa);
       const { doenteABO, doenteRh } = await this.grupoValidadoDoPedido(tx as never, pedido);
-      const compat = this.verificarCompatibilidade(pedido.componente, doenteABO, doenteRh, bolsa.grupoABO, bolsa.rhD);
+      const compat = this.verificarCompatibilidade(bolsa.componente, doenteABO, doenteRh, bolsa.grupoABO, bolsa.rhD);
       if (!compat.compativel) throw new BadRequestException(`Não é possível reservar: ${compat.motivo}`);
       // F3: a escrita era incondicional e a transacção corria no isolamento por omissão. Duas
       // reservas simultâneas liam ambas `disponivel`, e a segunda sobrepunha-se à primeira: a
@@ -246,9 +270,11 @@ export class TransfusaoService {
       const pedido = await tx.pedidoTransfusao.findUnique({ where: { id: pedidoId } });
       if (!pedido || pedido.deletedAt) throw new NotFoundException('Pedido não encontrado');
       if (pedido.estado === 'cancelado') throw new BadRequestException('Pedido cancelado');
+      if (pedido.estado === 'administrado') throw new BadRequestException('Pedido já administrado — todas as unidades pedidas foram transfundidas');
       const bolsa = await tx.bolsaSangue.findUnique({ where: { id: dto.bolsaId } });
       if (!bolsa) throw new NotFoundException('Bolsa não encontrada');
       if (bolsa.estado === 'transfundida') throw new BadRequestException('Bolsa já foi transfundida');
+      this.confirmarBolsaDoPedido(pedido, bolsa);
       if (bolsa.dataValidade < new Date()) throw new BadRequestException('Bolsa fora da validade');
 
       const segundo = await tx.utilizador.findUnique({
@@ -266,7 +292,8 @@ export class TransfusaoService {
 
       // O grupo do doente vem do type & screen (`Doente.grupoSanguineo`), nunca do pedido.
       const { doenteABO, doenteRh } = await this.grupoValidadoDoPedido(tx as never, pedido);
-      const compat = this.verificarCompatibilidade(pedido.componente, doenteABO, doenteRh, bolsa.grupoABO, bolsa.rhD);
+      // A tabela de compatibilidade é a do componente da BOLSA (o que entra na veia).
+      const compat = this.verificarCompatibilidade(bolsa.componente, doenteABO, doenteRh, bolsa.grupoABO, bolsa.rhD);
       if (!compat.compativel) throw new BadRequestException(`Transfusão bloqueada — ${compat.motivo}`);
 
       const registo = await tx.registoTransfusao.create({

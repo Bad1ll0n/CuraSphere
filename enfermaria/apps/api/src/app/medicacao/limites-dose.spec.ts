@@ -1,4 +1,4 @@
-import { eSOS, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
+import { doseComSeparadorAmbiguo, motivoDoseIlegivel, eSOS, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
 
 // QA-07 — "Morfina 1000 mg 1/1h" e "x / abc / quando apetecer" eram aceites sem aviso.
 describe('parsearDose', () => {
@@ -43,5 +43,33 @@ describe('verificarDoseMaxima', () => {
   it('eSOS', () => {
     expect(eSOS('SOS')).toBe(true);
     expect(eSOS('8/8h')).toBe(false);
+  });
+});
+
+// BE-06 (revisão da equipa, 14/12): "1.000 mg" (mil, em PT-PT) era lido como 1 mg.
+describe('dose com separador de milhares (BE-06)', () => {
+  it.each([
+    ['1.000 mg', true], ['2.500 mg', true], ['1.000.000 UI', true], ['10.000 UI', true],
+    ['0.125 mg', false], ['1,5 g', false], ['0,5 mg', false], ['1000 mg', false], ['2.5 mg', false], ['1.25 mg', false],
+  ])('%s → ambígua: %s', (dose, ambigua) => {
+    expect(doseComSeparadorAmbiguo(dose)).toBe(ambigua);
+  });
+
+  it('a dose ambígua não é interpretada (nunca 1 mg)', () => {
+    expect(parsearDose('1.000 mg')).toBeNull();
+  });
+
+  it('vírgula decimal e unidades: "1,5 g", "0,5 mg", "μg" grego', () => {
+    expect(parsearDose('1,5 g')).toMatchObject({ valor: 1.5, mg: 1500 });
+    expect(parsearDose('0,5 mg')).toMatchObject({ valor: 0.5, mg: 0.5 });
+    expect(parsearDose('100 μg')).toMatchObject({ unidade: 'mcg', mg: 0.1 });
+    expect(parsearDose('100 µg')).toMatchObject({ unidade: 'mcg', mg: 0.1 });
+  });
+});
+
+describe('motivoDoseIlegivel (BE-06)', () => {
+  it('distingue a dose ambígua da ilegível', () => {
+    expect(motivoDoseIlegivel('1.000 mg')).toMatch(/ambígua.*"1000 mg"/);
+    expect(motivoDoseIlegivel('x')).toMatch(/não é legível/);
   });
 });
