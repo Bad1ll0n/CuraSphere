@@ -65,8 +65,12 @@ export async function middleware(request: NextRequest) {
 
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
 
+  // FE-01: o access token dura 15 min; o refresh, mais. Sem access mas com refresh, a página
+  // segue e o cliente renova a sessão no primeiro pedido (o SSR sem sessão cai para o browser).
+  const temRefresh = Boolean(request.cookies.get('refresh_token')?.value);
+
   if (!token) {
-    if (!isPublic) {
+    if (!isPublic && !temRefresh) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
     return seguir();
@@ -81,7 +85,10 @@ export async function middleware(request: NextRequest) {
       audience: 'curasphere',
     });
   } catch {
-    // Token invalid or expired — clear cookies and redirect to login
+    // FE-01: access expirado mas refresh presente — segue; o cliente renova. Antes apagava-se
+    // também o refresh_token e qualquer navegação depois dos 15 min ia para o /login.
+    if (temRefresh) return seguir();
+    // Token inválido e sem refresh: limpa e vai para o login.
     const response = NextResponse.redirect(new URL('/login', request.url));
     response.cookies.delete('access_token');
     response.cookies.delete('refresh_token');
