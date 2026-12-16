@@ -104,6 +104,7 @@ model Utilizador {
   trocasAprovadas                    PedidoTrocaTurno[]          @relation("TrocaAprovadoPor")
   auditLogs                          AuditLog[]
   sinaisVitaisRegistados             SinalVital[]                @relation("SinaisVitaisRegistados")
+  glicemiasRegistadas                GlicemiaCapilar[]           @relation("GlicemiasRegistadas")
   leiturasMonitorValidadas           LeituraMonitor[]            @relation("LeiturasMonitorValidadas")
   referenciacoesCriadas              ReferenciacaoContinuidade[] @relation("ReferenciacoesCriadas")
   ensinosRealizados                  EnsinoDoente[]              @relation("EnsinosRealizados")
@@ -351,6 +352,7 @@ model Doente {
   notasTurno               NotaTurno[]
   passagensTurno           PassagemTurno[]
   sinaisVitais             SinalVital[]
+  glicemias                GlicemiaCapilar[]
   leiturasMonitor          LeituraMonitor[]
   referenciacoes           ReferenciacaoContinuidade[]
   ensinos                  EnsinoDoente[]
@@ -764,6 +766,9 @@ model Medicacao {
   overrideDuplicacaoMotivo String?              @db.VarChar(1000)
   overrideInteracao        Boolean              @default(false)
   overrideInteracaoMotivo  String?              @db.VarChar(1000)
+  // CLI-02: insulina por esquema de correção — faixas de glicemia (mg/dL) → unidades. A dose de
+  // cada toma é calculada no MAR a partir da glicemia registada (ver glicemias/esquema-insulina.ts).
+  esquemaInsulina          Json?
 
   doente            Doente                  @relation(fields: [doenteId], references: [id], onDelete: Restrict)
   prescritoPor      Utilizador              @relation("MedicacaoPrescritor", fields: [prescritoPorId], references: [id], onDelete: Restrict)
@@ -981,6 +986,27 @@ model AtribuicaoHorarioTurno {
 }
 
 // ─── Sinais Vitais ────────────────────────────────────────────────────────────
+
+// CLI-02 (revisão da equipa, 14/12) — glicemia capilar: o registo mais frequente do turno num
+// serviço de Medicina não tinha onde ser feito. O valor é em mg/dL; o momento (jejum, antes das
+// refeições, pós-prandial, ao deitar, madrugada ou SOS) e a hora do ato ficam registados.
+model GlicemiaCapilar {
+  id             String     @id @default(uuid())
+  doenteId       String
+  doente         Doente     @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  registadoPorId String
+  registadoPor   Utilizador @relation("GlicemiasRegistadas", fields: [registadoPorId], references: [id], onDelete: Restrict)
+  valor          Int // mg/dL
+  momento        String // jejum | pre_almoco | pre_jantar | pos_prandial | deitar | madrugada | sos
+  cetonemia      Float? // mmol/L, quando medida (hiperglicemia > 300)
+  medidoEm       DateTime
+  observacoes    String?    @db.VarChar(500)
+  criadoEm       DateTime   @default(now())
+
+  @@index([doenteId, medidoEm])
+  @@index([valor, medidoEm])
+  @@map("glicemias_capilares")
+}
 
 model SinalVital {
   id             String     @id @default(uuid())

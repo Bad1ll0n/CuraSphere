@@ -19,6 +19,7 @@ import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 import { PrismaService } from '../prisma/prisma.service';
 import { tomasDoTurno } from './tomas-do-turno';
+import { GlicemiasService, exigirEsquemaInsulinaValido } from '../glicemias/glicemias.service';
 
 export class VerificarLeituraDto {
   @IsUUID() @IsOptional() doenteId?: string;
@@ -35,6 +36,7 @@ export class MedicacaoController {
     private readonly doenteService: DoenteService,
     private readonly pdfService: PdfService,
     private readonly prisma: PrismaService,
+    private readonly glicemias: GlicemiasService,
   ) {}
 
   @Get('doente/:doenteId')
@@ -52,6 +54,12 @@ export class MedicacaoController {
   @Roles('medico')
   @Post('prescrever')
   prescrever(@Body() dto: PrescreverMedicacaoDto, @Request() req: PedidoAutenticado) {
+    if (dto.esquemaInsulina) {
+      // CLI-02: a dose da prescrição é a máxima do esquema (os limites de dose aplicam-se a ela).
+      const { faixas } = exigirEsquemaInsulinaValido(dto.nome, dto.esquemaInsulina);
+      const maxima = Math.max(...faixas.map((f) => f.unidades));
+      return this.medicacaoService.prescrever({ ...dto, dose: `${maxima} UI`, doseValor: undefined, doseUnidade: undefined, prescritoPorId: req.user.sub });
+    }
     return this.medicacaoService.prescrever({ ...dto, prescritoPorId: req.user.sub });
   }
 
@@ -85,11 +93,15 @@ export class MedicacaoController {
 
   @Roles('enfermeiro')
   @Post(':id/administrar')
-  registarAdministracao(
+  async registarAdministracao(
     @Param('id') id: string,
     @Body() dto: AdministrarMedicacaoDto,
     @Request() req: PedidoAutenticado,
   ) {
+    // CLI-02: insulina por esquema — a dose tem de ser a do esquema para a glicemia registada
+    // (até 60 min); o cálculo fica no registo. A dose prescrita é a máxima, por isso não se compara.
+    const notaEsquema = await this.glicemias.confirmarDoseEsquema(id, dto.dose);
+    if (notaEsquema) dto = { ...dto, dose: undefined, observacoes: [notaEsquema, dto.observacoes].filter(Boolean).join(' · ') };
     return this.medicacaoService.registarAdministracao({
       medicacaoId: id,
       doenteId: dto.doenteId,

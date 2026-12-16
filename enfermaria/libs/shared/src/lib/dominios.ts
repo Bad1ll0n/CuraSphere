@@ -13,6 +13,7 @@
  * Acrescentar um valor: aqui, numa nova migração (DROP/ADD do CHECK) e no comentário do schema.
  */
 import { LETRA_SENHA } from './senhas.js';
+import { MOMENTOS_GLICEMIA } from './glicemia.js';
 
 export const TIPOS_SENHA = Object.keys(LETRA_SENHA) as readonly string[];
 export const PRIORIDADES_SENHA = ['normal', 'prioritario', 'senior'] as const;
@@ -52,4 +53,5 @@ export const DOMINIOS: Record<string, readonly string[]> = {
   'CicloQuimioterapia.estado': ['agendado', 'administrado', 'adiado', 'cancelado'],
   'SessaoDialise.modalidade': ['hemodialise', 'dialise_peritoneal'],
   'SessaoDialise.acessoVascular': ['fistula', 'cateter', 'protese'],
+  'GlicemiaCapilar.momento': MOMENTOS_GLICEMIA,
 };

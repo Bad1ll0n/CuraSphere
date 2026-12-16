@@ -17,3 +17,4 @@ export * from './lib/dominios.js';
 export * from './lib/modulos.js';
 export * from './lib/escalas-mes.js';
 export * from './lib/pedidos-internos.js';
+export * from './lib/glicemia.js';

@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, IsDateString, IsNotEmpty, IsBoolean, IsInt, Min, Max, MaxLength, IsUUID, IsIn, IsNumber, IsPositive, ValidateIf } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsDateString, IsNotEmpty, IsBoolean, IsInt, Min, Max, MaxLength, IsUUID, IsIn, IsNumber, IsPositive, ValidateIf, IsObject } from 'class-validator';
 import { UNIDADES_DOSE } from '@org/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -31,7 +31,7 @@ export class PrescreverMedicacaoDto {
   // UX-17: a dose pode vir estruturada (doseValor + doseUnidade); então o texto é composto no
   // servidor e este campo é opcional.
   @ApiProperty()
-  @ValidateIf((o) => o.doseValor === undefined || o.doseUnidade === undefined)
+  @ValidateIf((o) => !o.esquemaInsulina && (o.doseValor === undefined || o.doseUnidade === undefined)) // CLI-02: o esquema dá a dose
   @IsString()
   @IsNotEmpty()
   dose: string;
@@ -156,4 +156,12 @@ export class PrescreverMedicacaoDto {
   @IsOptional()
   @MaxLength(1000)
   justificativaInteracao?: string;
+
+  @ApiPropertyOptional({
+    description: 'CLI-02: insulina por esquema de correção — { faixas: [{ min, max, unidades }] } (mg/dL → UI). ' +
+      'A dose fica a dose máxima do esquema; a de cada toma calcula-se pela glicemia.',
+  })
+  @IsOptional()
+  @IsObject()
+  esquemaInsulina?: { faixas: { min: number; max: number; unidades: number }[] };
 }

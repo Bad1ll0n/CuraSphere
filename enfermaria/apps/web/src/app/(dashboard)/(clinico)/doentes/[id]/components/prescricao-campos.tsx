@@ -1,6 +1,7 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { UNIDADES_DOSE } from '@org/shared';
+import { UNIDADES_DOSE, lerEsquemaTexto, validarEsquemaInsulina, type EsquemaInsulina } from '@org/shared';
 
 const ROTULO = 'block text-xs font-semibold text-slate-500 uppercase tracking-wide';
 const CAMPO = 'w-full border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500';
@@ -56,4 +57,29 @@ export function IndicacaoEFim({ indicacao, dataFimPrevista }: { indicacao?: stri
     dataFimPrevista ? t('until', { data: new Date(dataFimPrevista).toLocaleDateString('pt-PT') }) : null,
   ].filter(Boolean);
   return <p className="text-xs text-slate-500" style={{ marginTop: '2px' }}>{partes.join(' · ')}</p>;
+}
+
+/**
+ * CLI-02 — insulina por esquema de correção: faixas de glicemia (mg/dL) → unidades, no formato
+ * "150-199:2; 200-249:4". Só aparece para insulinas; devolve o esquema válido (ou null).
+ */
+export function CampoEsquemaInsulina({ nome, onEsquema }: { nome: string; onEsquema: (e: EsquemaInsulina | null) => void }) {
+  const tg = useTranslations('glycemia');
+  const [texto, setTexto] = useState('');
+  const insulina = /insulin/i.test(nome);
+  const esquema = insulina && texto.trim() ? lerEsquemaTexto(texto) : null;
+  const erros = texto.trim() ? (esquema ? validarEsquemaInsulina(esquema) : [tg('schemeFormat')]) : [];
+  const valido = esquema && erros.length === 0 ? esquema : null;
+  useEffect(() => { onEsquema(valido); }, [JSON.stringify(valido), onEsquema]);
+  if (!insulina) return null;
+  return (
+    <div style={{ marginTop: '10px' }}>
+      <label htmlFor="fmed-esquema" className={ROTULO} style={{ marginBottom: '8px' }}>{tg('schemeLabel')}</label>
+      <textarea id="fmed-esquema" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)}
+        placeholder="150-199:2; 200-249:4; 250-299:6" aria-describedby="fmed-esquema-ajuda" className={CAMPO} style={{ padding: '8px 12px' }} />
+      <p id="fmed-esquema-ajuda" className="text-xs text-slate-500" style={{ marginTop: '4px' }}>
+        {erros.length ? <span className="text-red-600">{erros.join('; ')}</span> : tg('schemeHint')}
+      </p>
+    </div>
+  );
 }

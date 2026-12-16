@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { turnoDaHora } from '@org/shared';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/empty-state';
 import { pedirTexto } from '@/components/motivo-remocao';
 import { LeituraBcma, LEITURA_VAZIA, camposLeitura, leituraBloqueia, type EstadoLeitura } from '@/components/leitura-bcma';
 import { RegistoDiferido } from '@/components/registo-diferido';
+import { DoseEsquemaInsulina } from '@/components/dose-esquema-insulina';
 import { Button } from '@/components/ui';
 import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 
@@ -105,6 +106,9 @@ export function MarCliente() {
 
   // UX-08: leitura da pulseira e da embalagem à cabeceira.
   const [leitura, setLeitura] = useState<EstadoLeitura>(LEITURA_VAZIA);
+  // CLI-02: insulina por esquema — unidades pela glicemia (null bloqueia; undefined = sem esquema).
+  const [doseEsquema, setDoseEsquema] = useState<number | null | undefined>(undefined);
+  const aoDose = useCallback((u: number | null | undefined) => setDoseEsquema(u), []);
   const mudarLeitura = (e: EstadoLeitura) => {
     setLeitura(e);
     setCertas((prev) => prev.map((v, i) => (i === 0 && e.pulseira ? e.pulseira.resultado.ok : i === 1 && e.medicamento ? e.medicamento.resultado.ok : v)));
@@ -114,7 +118,7 @@ export function MarCliente() {
     setModalId(id);
     setObs('');
     setCertas([false, false, false, false, false]);
-    setLeitura(LEITURA_VAZIA);
+    setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined);
   };
 
   const toggleCerta = (i: number) => {
@@ -145,7 +149,7 @@ export function MarCliente() {
 
   // QA-08 (SOS) e QA-15 (1.ª dose antes da validação): o servidor pede uma justificação com 409.
   const administrar = async (extra: { justificacaoSOS?: string; justificacaoNaoValidada?: string } = {}) => {
-    if (!modalId || !todasMarcadas || leituraBloqueia(leitura)) return;
+    if (!modalId || !todasMarcadas || leituraBloqueia(leitura) || doseEsquema === null) return;
     setAdministrando(modalId);
     try {
       // Ponto 4: a mesma chave em todas as tentativas deste ato; com a API em baixo fica em fila
@@ -160,6 +164,7 @@ export function MarCliente() {
         atestadoPeloEnfermeiro: todasMarcadas,
         observacoes: obs || undefined,
         ...camposLeitura(leitura),
+        ...(doseEsquema ? { dose: `${doseEsquema} UI` } : {}),
         ...extra,
       }, { chave: chaveAdmin.de(modalId), descricao: `${modalMed?.nome ?? ''} — ${modalMed?.doente.nome ?? ''}` });
       chaveAdmin.esquecer();
@@ -369,7 +374,7 @@ export function MarCliente() {
               )}
             </div>
             <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={() => setModalNaoAdmin(null)}
+              <Button variant="secondary" className="flex-1" onClick={() => setModalNaoAdmin(null)}
                 style={{ padding: '11px' }}>{tc('cancel')}</Button>
               <Button variant="danger" className="flex-1" onClick={registarNaoAdmin}
                 disabled={registandoNaoAdmin || (motivoSelecionado === 'outro' && !motivoOutro.trim())}
@@ -418,6 +423,11 @@ export function MarCliente() {
                 <LeituraBcma medicacaoId={modalMed.id} doenteId={modalMed.doente.id} estado={leitura} onChange={mudarLeitura} />
               </div>
             )}
+            {modalMed && (
+              <div style={{ marginBottom: '16px' }}>
+                <DoseEsquemaInsulina key={modalMed.id} medicacaoId={modalMed.id} nome={modalMed.nome} onDose={aoDose} />
+              </div>
+            )}
 
             {/* Checklist */}
             <div className="flex flex-col gap-3" style={{ marginBottom: '20px' }}>
@@ -464,11 +474,11 @@ export function MarCliente() {
             </div>
 
             <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={() => setModalId(null)}
+              <Button variant="secondary" className="flex-1" onClick={() => setModalId(null)}
                 style={{ padding: '11px' }}>{tc('cancel')}</Button>
               <button
                 onClick={() => administrar()}
-                disabled={!todasMarcadas || !!administrando || leituraBloqueia(leitura)}
+                disabled={!todasMarcadas || !!administrando || leituraBloqueia(leitura) || doseEsquema === null}
                 className="flex-1 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 style={{ padding: '11px' }}>
                 {administrando ? t('recording') : todasMarcadas ? t('confirmAdministration') : t('itemsLeft', { n: 5 - certas.filter(Boolean).length })}

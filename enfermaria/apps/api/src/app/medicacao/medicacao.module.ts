@@ -1,3 +1,4 @@
+import { GlicemiasModule } from '../glicemias/glicemias.module';
 import { Module } from '@nestjs/common';
 import { MedicacaoService } from './medicacao.service';
 import { MedicacaoController } from './medicacao.controller';
@@ -10,7 +11,7 @@ import { AlertasModule } from '../alertas/alertas.module';
 import { CatalogoModule } from '../catalogo/catalogo.module';
 
 @Module({
-  imports: [NotificacoesModule, DoenteModule, StewardshipModule, WebhooksModule, AlertasModule, CatalogoModule],
+  imports: [NotificacoesModule, DoenteModule, StewardshipModule, WebhooksModule, AlertasModule, CatalogoModule, GlicemiasModule],
   controllers: [MedicacaoController],
   providers: [MedicacaoService, PdfService],
   exports: [MedicacaoService],

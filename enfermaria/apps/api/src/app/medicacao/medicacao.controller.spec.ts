@@ -6,6 +6,7 @@ jest.mock('pdfmake', () => ({
   createPdf: jest.fn(() => ({ getBuffer: jest.fn().mockResolvedValue(Buffer.from('pdf')) })),
 }));
 
+import { GlicemiasService } from '../glicemias/glicemias.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MedicacaoController } from './medicacao.controller';
 import { MedicacaoService } from './medicacao.service';
@@ -53,6 +54,7 @@ describe('MedicacaoController', () => {
         { provide: DoenteService, useValue: mockDoenteService },
         { provide: PdfService, useValue: mockPdfService },
         { provide: PrismaService, useValue: {} },
+        { provide: GlicemiasService, useValue: { confirmarDoseEsquema: jest.fn().mockResolvedValue(null) } },
       ],
     })
       .overrideGuard(JwtAuthGuard).useValue(mockGuard)
@@ -86,11 +88,11 @@ describe('MedicacaoController', () => {
   // ── POST /medicacao/:id/administrar ───────────────────────────────────────────
 
   describe('registarAdministracao()', () => {
-    it('chama service.registarAdministracao com id e dto', () => {
+    it('chama service.registarAdministracao com id e dto', async () => {
       const dto = { doenteId: 'd1', administradoEm: new Date().toISOString() };
       mockMedicacaoService.registarAdministracao.mockResolvedValue({ id: 'reg-1' });
 
-      controller.registarAdministracao('med-1', dto as any, { user: { sub: 'enf-1' } } as any);
+      await controller.registarAdministracao('med-1', dto as any, { user: { sub: 'enf-1' } } as any);
 
       expect(mockMedicacaoService.registarAdministracao).toHaveBeenCalledWith(
         expect.objectContaining({ medicacaoId: 'med-1', doenteId: 'd1' }),
