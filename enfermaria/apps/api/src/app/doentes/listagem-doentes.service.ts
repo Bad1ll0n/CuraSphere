@@ -7,8 +7,14 @@ import { filtroHorarioTurnoAtivo } from '../common/clinico/turno-em-curso';
 
 /** Papéis que só veem, na lista, os doentes que lhes estão atribuídos no turno. */
 export const PAPEIS_LISTA_RESTRITA = ['enfermeiro', 'medico', 'auxiliar', 'chefe_turno', 'chefe_enfermeiros', 'chefe_medicos'];
-/** Papéis que, na lista, só recebem a identificação e o internamento (QA-11). */
-const PAPEIS_SO_IDENTIFICACAO = ['administrativo', 'ti'];
+/**
+ * QA-07 (revisão da equipa, 14/12): fora dos clínicos com lista do turno, só estes papéis recebem
+ * os campos clínicos da lista (diagnóstico, decisão de não reanimar, grupo sanguíneo…). Antes era
+ * por exclusão: operacional, técnicos de saúde, TAE e radiologia recebiam tudo — e a ficha dos
+ * mesmos doentes dava-lhes 403. Os restantes recebem a visão administrativa (QA-11).
+ */
+// 'todos': supervisão autorizada no controlador (`todos=true` com papel de chefia).
+const PAPEIS_LISTA_CLINICA_COMPLETA = ['todos', 'farmaceutico', 'direcao', 'qualidade'];
 const MAX_TERMO = 100;
 
 export interface OpcoesListagem { page?: number; limit?: number; search?: string }
@@ -54,7 +60,7 @@ export class ListagemDoentesService {
     };
 
     if (!PAPEIS_LISTA_RESTRITA.includes(role)) {
-      const soIdentificacao = PAPEIS_SO_IDENTIFICACAO.includes(role);
+      const soIdentificacao = !PAPEIS_LISTA_CLINICA_COMPLETA.includes(role);
       const filtro = termo ? (soIdentificacao ? porIdentificacao : porTermoClinico) : {};
       const r = await pagina$({ ...base, estadoRegisto: { not: 'pendente_cama' }, ...filtro });
       return soIdentificacao ? { ...r, data: r.data.map(visaoAdministrativa) } : r;

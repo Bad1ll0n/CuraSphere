@@ -58,8 +58,16 @@ export class AlertasController {
     return this.service.acionarSOS(doenteId, req.user.sub);
   }
 
+  /**
+   * QA-01: acusar um alerta pára a escalação. Antes qualquer conta (TI, operacional) o fazia, para
+   * qualquer doente — uma sépsis podia ser calada por quem não é clínico. Agora: só médicos e
+   * enfermeiros, e só com acesso ao doente (como o `:id/ler` ao lado).
+   */
+  @Roles('medico', 'enfermeiro')
   @Patch(':id/acusar')
-  acusar(@Param('id') id: string, @Request() req: PedidoAutenticado) {
+  async acusar(@Param('id') id: string, @Request() req: PedidoAutenticado) {
+    const doenteId = await this.service.getDoenteIdByAlertaId(id);
+    await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
     return this.service.acusar(id, req.user.sub);
   }
 }

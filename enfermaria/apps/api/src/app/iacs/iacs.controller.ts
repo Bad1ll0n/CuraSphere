@@ -14,6 +14,7 @@ import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 export class IacsController {
   constructor(private readonly service: IacsService) {}
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'qualidade') // SEC-01: listagem com dados de doentes
   @Get('dashboard')
   dashboard() {
     return this.service.dashboard();
@@ -25,6 +26,7 @@ export class IacsController {
     return this.service.registarCultura(dto, req.user.sub);
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'qualidade') // SEC-01: listagem com dados de doentes
   @Get('culturas')
   listarCulturas(
     @Query('doenteId') doenteId?: string,
@@ -46,6 +48,7 @@ export class IacsController {
     return this.service.registarSurto(dto, req.user.sub);
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'qualidade') // SEC-01: listagem com dados de doentes
   @Get('surtos')
   listarSurtos(@Query('estado') estado?: string) {
     return this.service.listarSurtos({ estado });

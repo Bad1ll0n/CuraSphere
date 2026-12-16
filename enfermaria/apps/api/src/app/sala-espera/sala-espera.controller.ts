@@ -11,11 +11,13 @@ import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 export class SalaEsperaController {
   constructor(private readonly service: SalaEsperaService) {}
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo') // SEC-01
   @Get()
   listar(@Query('todos') todos?: string) {
     return this.service.listar(todos === 'true');
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo') // SEC-01
   @Get('estatisticas')
   estatisticas() {
     return this.service.estatisticas();

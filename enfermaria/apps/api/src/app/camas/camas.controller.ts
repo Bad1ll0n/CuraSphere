@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Body, Param, UseGuards, Sse } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, UseGuards, Sse, Request } from '@nestjs/common';
+import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 import { map } from 'rxjs';
 import { CamasService } from './camas.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -14,9 +15,19 @@ import { AtributosCamaDto } from './dto/pedido-cama.dto';
 export class CamasController {
   constructor(private readonly camasService: CamasService) {}
 
+  /**
+   * SEC-01: a lista traz o doente de cada cama (nome, diagnóstico, estado). Antes qualquer conta a
+   * lia (TI, operacional). Agora: os papéis do mapa de camas na web; o administrativo (admissões)
+   * recebe a ocupação sem o diagnóstico nem o estado clínico.
+   */
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo')
   @Get()
-  listar() {
-    return this.camasService.listar();
+  async listar(@Request() req: PedidoAutenticado) {
+    const camas = await this.camasService.listar();
+    if (req.user.role !== 'administrativo') return camas;
+    return (camas as Array<{ doente?: Record<string, unknown> | null }>).map((c) => (
+      c.doente ? { ...c, doente: { ...c.doente, diagnosticoPrincipal: undefined, estado: undefined } } : c
+    ));
   }
 
   @Get('ocupacao')
@@ -24,6 +35,7 @@ export class CamasController {
     return this.camasService.ocupacao();
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo')
   @Sse('eventos')
   eventos() {
     return this.camasService.eventStream().pipe(
