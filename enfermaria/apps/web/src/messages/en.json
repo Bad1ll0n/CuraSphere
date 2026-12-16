@@ -328,9 +328,10 @@
     "trend": "Trend",
     "alert": "Alert",
     "interval": {
-      "high": "Continuous monitoring · emergency response",
-      "medium": "Monitor every 4 h · urgent response",
-      "low": "Monitor every 12 h"
+      "continua": "Continuous monitoring · emergency response",
+      "horaria": "Observe hourly · call the doctor",
+      "quatroHoras": "Observe every 4 h",
+      "dozeHoras": "Observe every 12 h"
     },
     "closeModal": "Close dialog",
     "saving": "Saving...",
@@ -395,9 +396,10 @@
     "deviation": "⚠ Deviation",
     "normal": "✓ Normal",
     "weightKg": "Weight (kg)",
-    "avpuLabel": "Consciousness (AVPU)",
+    "avpuLabel": "Consciousness (ACVPU)",
     "avpu": {
       "A": "A — Alert",
+      "C": "C — New confusion (recent-onset disorientation)",
       "V": "V — Responds to voice",
       "P": "P — Responds to pain",
       "U": "U — Unresponsive",
@@ -414,7 +416,6 @@
       "cpot": "CPOT — non-communicative (0–8)",
       "flacc": "FLACC — child/non-verbal (0–10)"
     },
-    "supplementalO2": "Supplemental O₂ in use",
     "news2Points": "(+2 NEWS2 points)",
     "notes": "Notes",
     "notesPlaceholder": "Observations...",
@@ -428,7 +429,12 @@
     "previewScore": "Predicted NEWS2: {score}",
     "previewPartial": "partial — {n, plural, one {# parameter missing} other {# parameters missing}}",
     "previewRed": "A single parameter scoring 3 — urgent clinical review, regardless of the total.",
-    "weightPlaceholder": "kg"
+    "weightPlaceholder": "kg",
+    "o2Label": "Oxygen",
+    "o2": {
+      "ar": "Room air",
+      "o2": "Supplemental O₂"
+    }
   },
   "ai": {
     "suggestions": "AI Suggestions",
@@ -1014,7 +1020,11 @@
       "error": "The history could not be loaded.",
       "retry": "Try again",
       "more": "Show more",
-      "shift": { "manha": "Morning", "tarde": "Afternoon", "noite": "Night" }
+      "shift": {
+        "manha": "Morning",
+        "tarde": "Afternoon",
+        "noite": "Night"
+      }
     },
     "specialtiesHint": "Only the specialty records that apply to this patient are shown.",
     "adminData": "Administrative details",
@@ -1560,7 +1570,12 @@
     "stale": "The update failed. This data may be out of date.",
     "retry": "Try again",
     "more": "and {n} more…",
-    "type": { "sinais_vitais": "Vital signs", "braden": "Braden", "morse": "Morse", "dor_pos_analgesia": "Pain after analgesia" }
+    "type": {
+      "sinais_vitais": "Vital signs",
+      "braden": "Braden",
+      "morse": "Morse",
+      "dor_pos_analgesia": "Pain after analgesia"
+    }
   },
   "alertScore": {
     "news2": "NEWS2 {valor} · {hora} · {ha}",

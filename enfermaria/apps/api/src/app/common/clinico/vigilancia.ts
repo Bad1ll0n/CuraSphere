@@ -1,3 +1,4 @@
+import { nivelVigilanciaNews2 } from '@org/shared';
 import { normalizarTermo, tokenizar } from '../../medicacao/alergias.helper';
 import { expandirMarcas } from '../../medicacao/marcas-dci';
 
@@ -59,13 +60,11 @@ export function proximaAvaliacaoSinaisVitais(
   servico?: string | null,
 ): Date {
   const i = intervalosDoServico(servico);
-  const n = registo.news2;
-  let horas: number;
-  if (n == null) horas = i.news2Incompleto;
-  else if (n >= 7) horas = i.news2Alto;
-  else if (n >= 5 || registo.news2ParametroIsolado3) horas = i.news2Medio;
-  else if (n >= 1) horas = i.news2Baixo;
-  else horas = i.news2Zero;
+  // UX-01: a escolha do nível é a mesma regra que o ecrã mostra (libs/shared); aqui só se
+  // traduz em horas, com os ajustes por serviço.
+  const nivel = nivelVigilanciaNews2(registo.news2, { parametroIsoladoTres: registo.news2ParametroIsolado3, completo: registo.news2Completo });
+  let horas = { continua: i.news2Alto, horaria: i.news2Medio, quatroHoras: i.news2Baixo, dozeHoras: i.news2Zero }[nivel];
+  if (registo.news2 == null) horas = i.news2Incompleto;
   if (registo.news2Completo === false) horas = Math.min(horas, i.news2Incompleto);
   return new Date(registo.data.getTime() + horas * H);
 }

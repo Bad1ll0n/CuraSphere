@@ -328,9 +328,10 @@
     "trend": "Tendência",
     "alert": "Alerta",
     "interval": {
-      "high": "Monitorização contínua · resposta imediata",
-      "medium": "Monitorizar de 4h/4h · resposta urgente",
-      "low": "Monitorizar de 12h/12h"
+      "continua": "Vigilância contínua · resposta de emergência",
+      "horaria": "Vigiar de hora a hora · chamar o médico",
+      "quatroHoras": "Vigiar de 4 em 4 h",
+      "dozeHoras": "Vigiar de 12 em 12 h"
     },
     "closeModal": "Fechar modal",
     "saving": "A guardar...",
@@ -395,9 +396,10 @@
     "deviation": "⚠ Desvio",
     "normal": "✓ Normal",
     "weightKg": "Peso (kg)",
-    "avpuLabel": "Consciência (AVPU)",
+    "avpuLabel": "Consciência (ACVPU)",
     "avpu": {
       "A": "A — Alerta",
+      "C": "C — Confusão nova (desorientação de início recente)",
       "V": "V — Responde à voz",
       "P": "P — Responde à dor",
       "U": "U — Sem resposta",
@@ -414,7 +416,6 @@
       "cpot": "CPOT — não comunicante (0–8)",
       "flacc": "FLACC — criança/não verbal (0–10)"
     },
-    "supplementalO2": "O₂ Suplementar em uso",
     "news2Points": "(+2 pts NEWS2)",
     "notes": "Notas",
     "notesPlaceholder": "Observações...",
@@ -428,7 +429,12 @@
     "previewScore": "NEWS2 previsto: {score}",
     "previewPartial": "parcial — {n, plural, one {falta # parâmetro} other {faltam # parâmetros}}",
     "previewRed": "Um parâmetro isolado com 3 pontos — revisão clínica urgente, independentemente do total.",
-    "weightPlaceholder": "kg"
+    "weightPlaceholder": "kg",
+    "o2Label": "Oxigénio",
+    "o2": {
+      "ar": "Ar ambiente",
+      "o2": "O₂ suplementar"
+    }
   },
   "ai": {
     "suggestions": "Sugestões IA",
@@ -1014,7 +1020,11 @@
       "error": "Não foi possível carregar o histórico.",
       "retry": "Tentar novamente",
       "more": "Ver mais",
-      "shift": { "manha": "Manhã", "tarde": "Tarde", "noite": "Noite" }
+      "shift": {
+        "manha": "Manhã",
+        "tarde": "Tarde",
+        "noite": "Noite"
+      }
     },
     "specialtiesHint": "Só aparecem os registos de especialidade aplicáveis a este doente.",
     "adminData": "Dados Administrativos",
@@ -1560,7 +1570,12 @@
     "stale": "Não foi possível atualizar. Estes dados podem estar desatualizados.",
     "retry": "Tentar novamente",
     "more": "e mais {n}…",
-    "type": { "sinais_vitais": "Sinais vitais", "braden": "Braden", "morse": "Morse", "dor_pos_analgesia": "Dor pós-analgesia" }
+    "type": {
+      "sinais_vitais": "Sinais vitais",
+      "braden": "Braden",
+      "morse": "Morse",
+      "dor_pos_analgesia": "Dor pós-analgesia"
+    }
   },
   "alertScore": {
     "news2": "NEWS2 {valor} · {hora} · {ha}",

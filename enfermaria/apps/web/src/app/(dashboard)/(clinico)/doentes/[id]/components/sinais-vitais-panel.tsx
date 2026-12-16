@@ -123,7 +123,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
   const [svPeso, setSvPeso] = useState('');
   const [svNotas, setSvNotas] = useState('');
   const [svAvpu, setSvAvpu] = useState('');
-  const [svO2Suplementar, setSvO2Suplementar] = useState(false);
+  const [svO2, setSvO2] = useState<'' | 'ar' | 'o2'>(''); // UX-02: '' por avaliar · ar ambiente · O₂ (a caixa não dizia "ar")
   // PROD-09: dor como 5.º sinal vital.
   const [svDor, setSvDor] = useState('');
   const [svEscalaDor, setSvEscalaDor] = useState('numerica');
@@ -167,7 +167,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
   const numOuNull = (v: string, f: (x: string) => number) => (v === '' || isNaN(f(v)) ? null : f(v));
   const previsao = calcularNEWS2Detalhado({
     pressaoSistolica: numOuNull(svPressaoS, parseInt), pulso: numOuNull(svPulso, parseInt), temperatura: numOuNull(svTemp, parseFloat),
-    saturacaoO2: numOuNull(svSpO2, parseInt), frequenciaRespiratoria: numOuNull(svFreqResp, parseInt), o2Suplementar: svO2Suplementar, avpu: svAvpu || null,
+    saturacaoO2: numOuNull(svSpO2, parseInt), frequenciaRespiratoria: numOuNull(svFreqResp, parseInt), o2Suplementar: svO2 === '' ? null : svO2 === 'o2', avpu: svAvpu || null,
   });
 
   const maxDor = svEscalaDor === 'cpot' ? 8 : 10;
@@ -199,7 +199,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
       peso:                   svPeso      ? parseFloat(svPeso)    : undefined,
       notas: svNotas || undefined,
       avpu: svAvpu || undefined,
-      o2Suplementar: svO2Suplementar || undefined,
+      o2Suplementar: svO2 === '' ? undefined : svO2 === 'o2',
       dor:       svDor !== '' ? parseInt(svDor) : undefined,
       escalaDor: svDor !== '' ? svEscalaDor : undefined,
     };
@@ -229,6 +229,9 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
     } finally { setSalvando(false); }
   };
 
+  const svComScore = sinaisVitais.find((s) => s.news2 != null); // QA-02: um registo parcial não apaga o banner
+  const intervaloUltimo = svComScore && news2Intervalo(svComScore.news2, { parametroIsoladoTres: svComScore.news2ParametroIsolado3, completo: svComScore.news2Completo });
+
   return (
     <>
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm" style={{ padding: '24px', marginBottom: '24px' }}>
@@ -241,7 +244,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
           <span className="text-sm font-semibold text-slate-700">{t('title')}</span>
           <HelpTooltip chave="news2" />
           {['enfermeiro', 'auxiliar', 'medico'].includes(utilizador?.role ?? '') && (
-            <BtnAdd label={t('record')} onClick={() => { setSvPressaoS(''); setSvPressaoD(''); setSvPulso(''); setSvTemp(''); setSvSpO2(''); setSvFreqResp(''); setSvPeso(''); setSvNotas(''); setSvAvpu(''); setSvO2Suplementar(false); setModalSinalVital(true); }} />
+            <BtnAdd label={t('record')} onClick={() => { setSvPressaoS(''); setSvPressaoD(''); setSvPulso(''); setSvTemp(''); setSvSpO2(''); setSvFreqResp(''); setSvPeso(''); setSvNotas(''); setSvAvpu(''); setSvO2(''); setModalSinalVital(true); }} />
           )}
         </div>
         <LeiturasMonitorPanel doenteId={doenteId} role={utilizador?.role} onValidadas={carregarSinaisVitais} />
@@ -278,13 +281,13 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
               </div>
             )}
             {/* Banner NEWS2 com intervalo recomendado */}
-            {sinaisVitais[0]?.news2 != null && (
-              <div className={`rounded-xl flex items-start gap-3 text-sm font-medium ${sinaisVitais[0].news2 >= 7 ? 'bg-red-50 border border-red-200 text-red-800' : sinaisVitais[0].news2 >= 5 ? 'bg-amber-50 border border-amber-200 text-amber-800' : 'bg-green-50 border border-green-200 text-green-800'}`} style={{ padding: '12px 16px', marginBottom: '12px' }}>
-                <span className={`text-xl font-black mt-0.5 ${sinaisVitais[0].news2 >= 7 ? 'text-red-600' : sinaisVitais[0].news2 >= 5 ? 'text-amber-600' : 'text-green-600'}`}>{sinaisVitais[0].news2}</span>
+            {svComScore && (
+              <div className={`rounded-xl flex items-start gap-3 text-sm font-medium ${svComScore.news2 >= 7 ? 'bg-red-50 border border-red-200 text-red-800' : svComScore.news2 >= 5 ? 'bg-amber-50 border border-amber-200 text-amber-800' : 'bg-green-50 border border-green-200 text-green-800'}`} style={{ padding: '12px 16px', marginBottom: '12px' }}>
+                <span className={`text-xl font-black mt-0.5 ${svComScore.news2 >= 7 ? 'text-red-600' : svComScore.news2 >= 5 ? 'text-amber-600' : 'text-green-600'}`}>{svComScore.news2}</span>
                 <div className="flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-semibold" style={{ margin: 0 }}>
-                      {t('news2Level', { nivel: news2Intervalo(sinaisVitais[0].news2).chave, score: sinaisVitais[0].news2 })}
+                      {t('news2Level', { nivel: intervaloUltimo!.gravidade, score: svComScore.news2 })}
                     </p>
                     {news2Slope !== null && (
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
@@ -297,8 +300,8 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
                       </span>
                     )}
                   </div>
-                  <p className={`text-xs font-medium ${news2Intervalo(sinaisVitais[0].news2).cor}`} style={{ margin: 0, marginTop: '2px' }}>
-                    {t(`interval.${news2Intervalo(sinaisVitais[0].news2).chave}`)}
+                  <p className={`text-xs font-medium ${intervaloUltimo!.cor}`} style={{ margin: 0, marginTop: '2px' }}>
+                    {t(`interval.${intervaloUltimo!.chave}`)}
                   </p>
                 </div>
               </div>
@@ -555,7 +558,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
               <label htmlFor="fsinaisvi-1" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '4px' }}>{t('avpuLabel')}</label>
               <select id="fsinaisvi-1" value={svAvpu} aria-label={t('avpuLabel')} onChange={(e) => setSvAvpu(e.target.value)} className="w-full border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" style={{ padding: '8px 12px' }}>
                 <option value="">{t('avpu.none')}</option>
-                {(['A', 'V', 'P', 'U'] as const).map((v) => <option key={v} value={v}>{t(`avpu.${v}`)}</option>)}
+                {(['A', 'C', 'V', 'P', 'U'] as const).map((v) => <option key={v} value={v}>{t(`avpu.${v}`)}</option>)}
               </select>
             </div>
           </div>
@@ -575,16 +578,11 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
             </div>
           </div>
           <div style={{ marginBottom: '14px' }}>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={svO2Suplementar}
-                onChange={(e) => setSvO2Suplementar(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span className="text-sm font-medium text-slate-700">{t('supplementalO2')}</span>
-              <span className="text-xs text-slate-500">{t('news2Points')}</span>
-            </label>
+            <label htmlFor="fsinaisvi-o2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '4px' }}>{t('o2Label')}</label>
+            <select id="fsinaisvi-o2" value={svO2} onChange={(e) => setSvO2(e.target.value as '' | 'ar' | 'o2')} className="w-full border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" style={{ padding: '8px 12px' }}>
+              <option value="">{t('avpu.none')}</option><option value="ar">{t('o2.ar')}</option><option value="o2">{t('o2.o2')}</option>
+            </select>
+            <p className="text-xs text-slate-500" style={{ margin: 0, marginTop: '2px' }}>{t('news2Points')}</p>
           </div>
           <div style={{ marginBottom: '14px' }}>
             <label htmlFor="fsinaisvi-2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '4px' }}>{t('notes')}</label>

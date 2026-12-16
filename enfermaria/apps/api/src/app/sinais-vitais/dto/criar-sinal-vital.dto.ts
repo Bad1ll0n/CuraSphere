@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 
 export enum AvpuEnum {
   A = 'A',
+  C = 'C', // UX-03: confusão nova (ACVPU, NEWS2 2017) — pontua 3
   V = 'V',
   P = 'P',
   U = 'U',

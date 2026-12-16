@@ -1,6 +1,6 @@
 'use client';
 import { useTranslations } from 'next-intl';
-import type { News2Detalhe, News2Parametro } from '@org/shared';
+import { nivelVigilanciaNews2, type News2Detalhe, type News2Parametro, type NivelVigilanciaNews2 } from '@org/shared';
 
 /**
  * UX-16: o formulário de sinais vitais mostrava "120 / 80 / 72…" como placeholder, a AVPU vinha
@@ -13,11 +13,19 @@ export const CAMPO_NEWS2: Record<string, News2Parametro | undefined> = {
   pressaoS: 'pressaoSistolica', pulso: 'pulso', temp: 'temperatura', spO2: 'saturacaoO2', freqResp: 'frequenciaRespiratoria',
 };
 
-/** UX-07: devolve a chave (vitals.interval.*) em vez do texto. */
-export function news2Intervalo(score: number): { chave: 'high' | 'medium' | 'low'; cor: string } {
-  if (score >= 7) return { chave: 'high', cor: 'text-red-600' };
-  if (score >= 5) return { chave: 'medium', cor: 'text-amber-600' };
-  return { chave: 'low', cor: 'text-green-600' };
+/**
+ * UX-01: a frequência de vigilância vem da mesma regra que a API usa para marcar a próxima
+ * observação (`nivelVigilanciaNews2`, libs/shared). `chave` → vitals.interval.*; `gravidade` →
+ * o rótulo do banner (vitals.news2Level).
+ */
+export function news2Intervalo(
+  score: number,
+  opcoes: { parametroIsoladoTres?: boolean | null; completo?: boolean | null } = {},
+): { chave: NivelVigilanciaNews2; gravidade: 'high' | 'medium' | 'low'; cor: string } {
+  const chave = nivelVigilanciaNews2(score, opcoes);
+  if (score >= 7) return { chave, gravidade: 'high', cor: 'text-red-600' };
+  if (score >= 5 || opcoes.parametroIsoladoTres) return { chave, gravidade: 'medium', cor: 'text-amber-600' };
+  return { chave, gravidade: 'low', cor: 'text-green-600' };
 }
 
 /** Cor de um valor pelos seus pontos NEWS2: vermelho = 3, âmbar = 1–2. */
@@ -40,7 +48,7 @@ export function News2Previsto({ previsao }: { previsao: News2Detalhe }) {
             {t('previewScore', { score })}
             {!previsao.completo && <span className="font-normal text-xs"> · {t('previewPartial', { n: previsao.parametrosEmFalta.length })}</span>}
           </p>
-          <p className="text-xs" style={{ margin: 0, marginTop: '2px' }}>{t(`interval.${news2Intervalo(score).chave}`)}</p>
+          <p className="text-xs" style={{ margin: 0, marginTop: '2px' }}>{t(`interval.${news2Intervalo(score, { parametroIsoladoTres: previsao.parametroIsoladoTres, completo: previsao.completo }).chave}`)}</p>
           {previsao.parametroIsoladoTres && score < 7 && (
             <p className="text-xs font-semibold" style={{ margin: 0, marginTop: '2px' }}>{t('previewRed')}</p>
           )}
