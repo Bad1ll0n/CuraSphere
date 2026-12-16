@@ -13,6 +13,7 @@ import { AppModule } from './app/app.module';
 import { problemaConfigJitsi } from './app/common/infra/jitsi';
 import { configurarApp } from './app/configurar-app';
 import { versaoDaAplicacao } from './versao';
+import { falhaTratada } from './app/common/infra/falhas';
 
 // placeholder conhecido, usado só para RECUSAR arrancar com ele
 const JWT_SECRET_PADRAO = 'substitui_por_um_secret_seguro_em_producao'; // nosemgrep
@@ -85,6 +86,11 @@ async function bootstrap() {
   } else {
     Logger.log('Swagger desativado em produção');
   }
+
+  // OPS-01: uma promessa rejeitada sem `catch` (p. ex. numa biblioteca) derrubava o processo da API
+  // inteiro — com ela, os pedidos em curso e todos os WebSockets. Regista-se (log + métrica
+  // `curasphere_falhas_tratadas_total{contexto="processo:unhandledRejection"}`) e continua-se.
+  process.on('unhandledRejection', (motivo) => falhaTratada('processo:unhandledRejection', motivo, 'erro'));
 
   // socket.io com adaptador Redis (broadcast entre instâncias em produção; fail-safe se Redis down).
   const redisIoAdapter = new RedisIoAdapter(app);

@@ -389,11 +389,15 @@ jobs:
 
       # Uma persona por papel (00001 direção … 00017), password Teste1234!, TOTP fixo de teste,
       # doente de teste com portal e link de família (e os consentimentos que exigem).
+      # OPS-06 (revisão da equipa, 14/12): a seed cifra o nome e os dados dos doentes — sem a
+      # ENCRYPTION_KEY (a MESMA da API, abaixo) falhava com "ENCRYPTION_KEY is required" e o
+      # E2E nocturno não correu durante seis semanas (issue de alerta #153).
       - name: Seed de utilizadores de teste
         working-directory: enfermaria/apps/api
         run: pnpm exec ts-node src/prisma/seed-test-users.ts
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/enfermaria_test
+          ENCRYPTION_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'
 
       # QA-22: o alvo `@org/api:serve` arrancava a API em modo watch e o `@org/web:serve`
       # NÃO EXISTE (o job morria aqui em silêncio, em background). Corre-se o que se

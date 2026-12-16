@@ -77,10 +77,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # OPS-06 (revisão da equipa, 14/12): o `prisma` é dependência de apps/api, não da raiz do
+      # workspace — na raiz dava `Command "prisma" not found` e o k6 nunca chegou a correr. Em
+      # apps/api, como o ci.yml; o prisma.config.ts de lá indica o schema.
       - name: Prisma migrate deploy + generate
+        working-directory: enfermaria/apps/api
         run: |
-          pnpm exec prisma migrate deploy --schema apps/api/prisma/schema.prisma
-          pnpm exec prisma generate --schema apps/api/prisma/schema.prisma
+          pnpm exec prisma migrate deploy
+          pnpm exec prisma generate
 
       # Sem os triggers, as escritas do teste de carga não pagam o custo real da
       # auditoria append-only — o número sairia optimista face a produção.
