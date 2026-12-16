@@ -193,7 +193,10 @@ jobs:
       # QA-26: verdes (web 82, mobile 49) mas o mobile não corria no CI. Agora ambos são gate,
       # e nos PRs só correm se o projecto for afectado.
       - name: Unit tests (web e mobile)
-        run: pnpm exec nx $NX_ALVO -t test --exclude=@org/api ${NX_BASE:+--base=$NX_BASE} --passWithNoTests
+        # `name:` — procura só pelo nome do projeto. Sem o rótulo, quando a api NÃO é afetada (PR
+        # só da web), o Nx tenta casar "@org/api" como pasta com `minimatch.makeRe`, que não existe
+        # no minimatch 11 (forçado pelo override de segurança do pnpm-workspace) e o passo rebentava.
+        run: pnpm exec nx $NX_ALVO -t test --exclude=name:@org/api ${NX_BASE:+--base=$NX_BASE} --passWithNoTests
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3333
 
