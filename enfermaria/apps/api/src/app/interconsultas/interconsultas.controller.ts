@@ -3,7 +3,7 @@ import { InterconsultasService } from './interconsultas.service';
 import { DoenteService } from '../doentes/doentes.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { CriarInterconsultaDto } from './dto/criar-interconsulta.dto';
 import { ResponderInterconsultaDto } from './dto/responder-interconsulta.dto';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
@@ -26,6 +26,7 @@ export class InterconsultasController {
     return this.interconsultasService.criar(doenteId, req.user.sub, dto);
   }
 
+  @QualquerProfissional()
   @Get('doente/:doenteId')
   async listarPorDoente(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
@@ -38,6 +39,7 @@ export class InterconsultasController {
     return this.interconsultasService.listarPendentes(especialidade);
   }
 
+  @QualquerProfissional()
   @Get('minhas')
   listarMinhas(@Request() req: PedidoAutenticado) {
     return this.interconsultasService.listarMinhas(req.user.sub);

@@ -14,6 +14,7 @@ import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 export class FornecedoresController {
   constructor(private readonly fornecedoresService: FornecedoresService) {}
 
+  @Roles('farmaceutico', 'administrativo')
   @Get()
   listar() {
     return this.fornecedoresService.listar();
@@ -37,6 +38,7 @@ export class FornecedoresController {
     return this.fornecedoresService.desativar(id);
   }
 
+  @Roles('farmaceutico', 'administrativo')
   @Get('encomendas')
   listarEncomendas(@Query('estado') estado?: string) {
     return this.fornecedoresService.listarEncomendas(estado);

@@ -1,14 +1,15 @@
 import { Reflector } from '@nestjs/core';
 import { RolesGuard } from './roles.guard';
-import { ROLES_KEY, SUB_ROLES_KEY } from './roles.decorator';
+import { QUALQUER_PROFISSIONAL_KEY, ROLES_KEY, SUB_ROLES_KEY } from './roles.decorator';
 
 // QA-21 — o guard que decide quem chega a cada rota não tinha um único teste.
 describe('RolesGuard', () => {
-  const contexto = (user: unknown, roles?: string[], subRoles?: string[]) => {
+  const contexto = (user: unknown, roles?: string[], subRoles?: string[], qualquer?: boolean) => {
     const handler = () => undefined;
     const reflector = new Reflector();
     if (roles) Reflect.defineMetadata(ROLES_KEY, roles, handler);
     if (subRoles) Reflect.defineMetadata(SUB_ROLES_KEY, subRoles, handler);
+    if (qualquer) Reflect.defineMetadata(QUALQUER_PROFISSIONAL_KEY, true, handler);
     const ctx: any = {
       getHandler: () => handler,
       getClass: () => class {},
@@ -18,8 +19,16 @@ describe('RolesGuard', () => {
   };
   const enf = { role: 'enfermeiro', subRole: null, tipoToken: 'pessoal' };
 
-  it('rota sem @Roles nem @SubRoles: passa', () => {
-    expect(contexto(enf)).toBe(true);
+  it('SEC-01: rota sem declaração nenhuma é RECUSADA (falha fechado; antes passava)', () => {
+    expect(contexto(enf)).toBe(false);
+  });
+
+  it('@QualquerProfissional(): qualquer sessão de pessoal passa; tokens de outro domínio não', () => {
+    expect(contexto(enf, undefined, undefined, true)).toBe(true);
+    expect(contexto({ role: 'ti', subRole: 'it_admin', tipoToken: 'pessoal' }, undefined, undefined, true)).toBe(true);
+    expect(contexto({ role: 'doente', tipoToken: 'portal' }, undefined, undefined, true)).toBe(false);
+    expect(contexto({ tipoToken: 'mfa' }, undefined, undefined, true)).toBe(false);
+    expect(contexto(undefined, undefined, undefined, true)).toBe(false);
   });
 
   it('papel base listado: passa; não listado: recusa', () => {

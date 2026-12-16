@@ -5,7 +5,7 @@ import { DoenteService } from '../doentes/doentes.service';
 import { PdfService } from '../common/infra/pdf.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { PrescreverMedicacaoDto } from './dto/prescrever-medicacao.dto';
 import { ProporMedicacaoDto } from './dto/propor-medicacao.dto';
 import { RejeitarMedicacaoDto } from './dto/rejeitar-medicacao.dto';
@@ -37,12 +37,14 @@ export class MedicacaoController {
     private readonly prisma: PrismaService,
   ) {}
 
+  @QualquerProfissional()
   @Get('doente/:doenteId')
   async listarPorDoente(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
     return this.medicacaoService.listarPorDoente(doenteId);
   }
 
+  @QualquerProfissional()
   @Get('doente/:doenteId/historico')
   async historicoAdministracao(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
@@ -171,6 +173,7 @@ export class MedicacaoController {
     return tomasDoTurno(this.prisma, req.user.sub);
   }
 
+  @QualquerProfissional() // só os doentes atribuídos ao próprio no turno
   @Get('mar')
   mar(@Request() req: PedidoAutenticado) {
     return this.medicacaoService.mar(req.user.sub);
@@ -200,6 +203,7 @@ export class MedicacaoController {
     return this.medicacaoService.assinar(id, req.user.sub, dto.totpCode);
   }
 
+  @QualquerProfissional()
   @Get('interacoes')
   async verificarInteracoes(@Query('doenteId') doenteId: string, @Query('nome') nome: string, @Request() req: PedidoAutenticado) {
     if (doenteId) {

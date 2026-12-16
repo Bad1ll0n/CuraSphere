@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, Request, ForbiddenException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { QualquerProfissional, Roles } from '../auth/roles.decorator';
 import { ConsultasService } from './consultas.service';
 import { DoenteService } from '../doentes/doentes.service';
 import { CriarAgendaDto } from './dto/criar-agenda.dto';
@@ -43,6 +43,7 @@ export class ConsultasController {
     return this.service.removerAgenda(id);
   }
 
+  @Roles('medico', 'administrativo', 'ti')
   @Get('agenda/:medicoId')
   agendaSemanal(@Param('medicoId') medicoId: string) {
     return this.service.agendaSemanal(medicoId);
@@ -50,6 +51,7 @@ export class ConsultasController {
 
   // ─── Slots disponíveis ────────────────────────────────────────────────────
 
+  @Roles('medico', 'administrativo')
   @Get('slots')
   slots(@Query('medicoId') medicoId: string, @Query('data') data: string) {
     return this.service.calcularSlots(medicoId, data);
@@ -72,6 +74,7 @@ export class ConsultasController {
   // A4: a lista sem `doenteId` devolve nome, data de nascimento e processo de todos os doentes
   // marcados — estava aberta a qualquer papel (ti, operacional…). Só quem marca e quem consulta.
   // Com `doenteId` (painel da ficha do doente, que toda a equipa vê) decide o acesso ao doente.
+  @QualquerProfissional() // o método decide: acesso ao doente, ou só médico/administrativo sem doente
   @Get()
   async listar(
     @Query('medicoId') medicoId?: string,

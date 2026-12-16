@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Re
 import { HorariosService } from './horarios.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { CriarEscalaDto } from './dto/criar-escala.dto';
 import { AdicionarTurnoDto } from './dto/adicionar-turno.dto';
 import { EditarTurnoDto } from './dto/editar-turno.dto';
@@ -14,11 +14,13 @@ import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 export class HorariosController {
   constructor(private readonly horariosService: HorariosService) {}
 
+  @QualquerProfissional()
   @Get()
   listar() {
     return this.horariosService.listar();
   }
 
+  @QualquerProfissional()
   @Get('ausencias')
   ausenciasMes(@Query('mes') mes: string, @Query('ano') ano: string) {
     const agora = new Date();
@@ -28,17 +30,20 @@ export class HorariosController {
     );
   }
 
+  @QualquerProfissional()
   @Get('mes')
   buscarPorMes(@Query('mes') mes: string, @Query('ano') ano: string, @Query('servico') servico?: string) {
     return this.horariosService.buscarPorMes(Number(mes), Number(ano), (servico ?? '').trim());
   }
 
+  @QualquerProfissional()
   @Get('escalas')
   escalasDoMes(@Query('mes') mes: string, @Query('ano') ano: string) {
     const agora = new Date();
     return this.horariosService.escalasDoMes(Number(mes) || agora.getMonth() + 1, Number(ano) || agora.getFullYear());
   }
 
+  @QualquerProfissional()
   @Get('meu')
   meuHorario(@Request() req: PedidoAutenticado, @Query('mes') mes: string, @Query('ano') ano: string) {
     const agora = new Date();
