@@ -2,12 +2,15 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventsGateway } from '../gateway/events.gateway';
 import { CriarResultadoDto } from './dto/criar-resultado.dto';
+import { AlertasService } from '../alertas/alertas.service';
+import { avaliarResultadoNumerico } from './resultado-critico';
 
 @Injectable()
 export class ExamesLabService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: EventsGateway,
+    private readonly alertas: AlertasService,
   ) {}
 
   async listarPorDoente(doenteId: string, painel?: string) {
@@ -24,7 +27,7 @@ export class ExamesLabService {
     });
   }
 
-  async criar(dto: CriarResultadoDto, registadoPorId: string) {
+  async criar(dto: CriarResultadoDto, registadoPorId: string, alertar = true) {
     const doente = await this.prisma.doente.findUnique({ where: { id: dto.doenteId }, select: { id: true } });
     if (!doente) throw new NotFoundException('Doente não encontrado');
 
@@ -33,6 +36,10 @@ export class ExamesLabService {
         ? dto.valor < dto.refMin || dto.valor > dto.refMax
         : false
     );
+
+    // CLI-01: crítico se quem regista o marca OU pela regra determinística (limites por analito).
+    const regra = avaliarResultadoNumerico({ parametro: dto.parametro, valor: dto.valor, unidade: dto.unidade });
+    const critico = dto.critico === true || regra.critico;
 
     const resultado = await this.prisma.resultadoAnalise.create({
       data: {
@@ -43,7 +50,7 @@ export class ExamesLabService {
         refMin: dto.refMin,
         refMax: dto.refMax,
         alterado,
-        critico: dto.critico ?? false,
+        critico,
         painel: dto.painel,
         observacoes: dto.observacoes,
         registadoPorId,
@@ -60,13 +67,23 @@ export class ExamesLabService {
         unidade: resultado.unidade,
         critico: true,
       });
+      // Antes só o via quem tinha a ficha aberta: agora é um alerta à equipa, por confirmar e escalado.
+      if (alertar) await this.alertas.alertarResultadosCriticos(dto.doenteId, [itemCritico(resultado, regra.motivo)]);
     }
 
     return resultado;
   }
 
+  /** Um alerta por doente com todos os críticos do lote (e não um por resultado). */
   async criarLote(resultados: CriarResultadoDto[], registadoPorId: string) {
-    return Promise.all(resultados.map(r => this.criar(r, registadoPorId)));
+    const criados = [];
+    for (const r of resultados) criados.push({ r: await this.criar(r, registadoPorId, false), motivo: avaliarResultadoNumerico(r).motivo });
+    const porDoente = new Map<string, ReturnType<typeof itemCritico>[]>();
+    for (const { r, motivo } of criados.filter((c) => c.r.critico)) {
+      porDoente.set(r.doenteId, [...(porDoente.get(r.doenteId) ?? []), itemCritico(r, motivo)]);
+    }
+    for (const [doenteId, itens] of porDoente) await this.alertas.alertarResultadosCriticos(doenteId, itens);
+    return criados.map((c) => c.r);
   }
 
   async obterResumo(doenteId: string) {
@@ -88,4 +105,8 @@ export class ExamesLabService {
       ultimoRegisto: todos[0]?.registadoEm ?? null,
     };
   }
+}
+
+function itemCritico(r: { parametro: string; valor: number | null; valorTexto?: string | null; unidade: string }, motivo?: string) {
+  return { parametro: r.parametro, resultado: r.valorTexto ?? `${r.valor} ${r.unidade}`, motivo: motivo ?? 'marcado como crítico por quem registou' };
 }

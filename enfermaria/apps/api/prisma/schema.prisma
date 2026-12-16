@@ -3545,7 +3545,10 @@ model ResultadoAnalise {
   id             String   @id @default(uuid())
   doenteId       String
   parametro      String // 'Hemoglobina', 'Leucócitos', 'PCR', etc.
-  valor          Float
+  // CLI-01: um resultado é numérico (`valor`) ou qualitativo (`valorTexto`: microbiologia,
+  // hemoculturas, pesquisas) — os textuais do HL7 eram descartados em silêncio.
+  valor          Float?
+  valorTexto     String?  @db.VarChar(2000)
   unidade        String // 'g/dL', '10^9/L', 'mg/L', etc.
   refMin         Float? // limite inferior de referência
   refMax         Float? // limite superior de referência

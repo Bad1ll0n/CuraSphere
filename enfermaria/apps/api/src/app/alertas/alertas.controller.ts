@@ -34,6 +34,13 @@ export class AlertasController {
     });
   }
 
+  /** CLI-01: tempo até à confirmação dos resultados críticos do laboratório (indicador de qualidade). */
+  @Get('indicadores/resultados-criticos')
+  @Roles('medico', 'chefe_enfermeiros', 'supervisor_enfermagem', 'direcao', 'qualidade')
+  indicadorResultadosCriticos(@Query('dias') dias?: string) {
+    return this.service.indicadorResultadosCriticos(Math.min(Math.max(parseInt(dias ?? '30', 10) || 30, 1), 365));
+  }
+
   @Get(':doenteId')
   async listar(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);

@@ -8,7 +8,8 @@ import { Button } from '@/components/ui';
 interface ResultadoAnalise {
   id: string;
   parametro: string;
-  valor: number;
+  valor: number | null;
+  valorTexto?: string | null; // CLI-01: resultado qualitativo (microbiologia, pesquisas)
   unidade: string;
   refMin: number | null;
   refMax: number | null;
@@ -173,7 +174,7 @@ export function ResultadosLabPanel({ doenteId, utilizador }: { doenteId: string;
               <div className="flex flex-wrap gap-2">
                 {resumo!.criticos.map(r => (
                   <span key={r.id} className="text-xs font-semibold bg-red-100 text-red-800 rounded-lg px-2 py-1 border border-red-200">
-                    {r.parametro}: {r.valor} {r.unidade}
+                    {r.parametro}: {r.valorTexto ?? `${r.valor} ${r.unidade}`}
                   </span>
                 ))}
               </div>
@@ -210,7 +211,7 @@ export function ResultadosLabPanel({ doenteId, utilizador }: { doenteId: string;
                         {r.parametro}
                       </td>
                       <td className={`py-2.5 pr-4 text-right font-mono font-semibold ${r.critico ? 'text-red-600' : r.alterado ? 'text-amber-600' : 'text-slate-700'}`}>
-                        {r.valor} <span className="text-slate-500 font-normal text-xs">{r.unidade}</span>
+                        {r.valorTexto ?? <>{r.valor} <span className="text-slate-500 font-normal text-xs">{r.unidade}</span></>}
                       </td>
                       <td className="py-2.5 pr-4 text-xs text-slate-500 font-mono">
                         {r.refMin != null && r.refMax != null ? `${r.refMin}–${r.refMax}` : '—'}

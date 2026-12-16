@@ -30,7 +30,8 @@ export class EscalacaoAlertasService {
         lido: false,
         escaladoEm: null,
         criadoEm: { lte: limite },
-        tipo: { in: ['news2_critico', 'sepsis', 'sos', 'ia_watchdog'] },
+        // CLI-01: os resultados críticos do laboratório também sobem à chefia sem confirmação.
+        tipo: { in: ['news2_critico', 'sepsis', 'sos', 'ia_watchdog', 'lab_critico', 'micro_positiva'] },
       },
       include: {
         doente: {

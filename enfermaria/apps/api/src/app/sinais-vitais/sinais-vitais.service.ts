@@ -327,7 +327,7 @@ export class SinaisVitaisService {
       }),
       this.prisma.doente.findUnique({ where: { id: doenteId }, select: { dataNascimento: true } }),
       this.prisma.resultadoAnalise.findMany({
-        where: { doenteId, registadoEm: { gte: ontem } },
+        where: { doenteId, registadoEm: { gte: ontem }, valor: { not: null } }, // CLI-01: só os numéricos
         orderBy: { registadoEm: 'desc' },
         select: { parametro: true, valor: true },
       }),
