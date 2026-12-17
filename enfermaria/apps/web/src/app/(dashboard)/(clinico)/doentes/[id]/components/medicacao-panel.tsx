@@ -99,9 +99,9 @@ function ModalFooter({ onCancel, onConfirm, loading, disabled, labelConfirm }: {
 }) {
   return (
     <div className="flex gap-3">
-      <Button variant="secondary" className="flex-1" onClick={onCancel}
+      <Button variant="secondary" className="flex-1" onClick={onCancel}
         style={{ padding: '11px' }}>Cancelar</Button>
-      <Button variant="primary" className="flex-1" onClick={onConfirm} disabled={disabled || loading}
+      <Button variant="primary" className="flex-1" onClick={onConfirm} disabled={disabled || loading}
         style={{ padding: '11px' }}>
         {loading ? 'A guardar...' : labelConfirm}
       </Button>
@@ -199,7 +199,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   const [aprovandoStewardship, setAprovandoStewardship] = useState<string | null>(null);
 
   const carregarPropostas = useCallback(async () => {
-    if (role !== 'medico' && role !== 'direcao') return;
+    if (role !== 'medico') return; // QA-03: só o médico aprova propostas
     try {
       const { data } = await api.get(`/medicacao/pendentes-aprovacao-medico`);
       setPropostasPendentes((data ?? []).filter((p: any) => p.doenteId === doenteId));
@@ -324,7 +324,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
     setSalvandoProposta('aprovar');
     try {
       await api.patch(`/medicacao/${medicacaoId}/aprovar-medico`);
-      toast.success('Prescrição aprovada e ativada');
+      toast.success('Prescrição aprovada — segue para validação da farmácia');
       onRefresh(); carregarPropostas();
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Erro ao aprovar');

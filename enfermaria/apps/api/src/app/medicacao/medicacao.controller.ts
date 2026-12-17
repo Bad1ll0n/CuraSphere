@@ -67,13 +67,13 @@ export class MedicacaoController {
     return this.medicacaoService.pendentesAprovacaoMedico(servico);
   }
 
-  @Roles('medico', 'direcao')
+  @Roles('medico') // QA-03: a direção não é prescritora
   @Patch(':id/aprovar-medico')
   aprovarPrescricaoMedico(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.medicacaoService.aprovarPrescricaoMedico(id, req.user.sub);
   }
 
-  @Roles('medico', 'direcao')
+  @Roles('medico')
   @Patch(':id/rejeitar-medico')
   rejeitarPrescricaoMedico(
     @Param('id') id: string,
@@ -194,7 +194,7 @@ export class MedicacaoController {
     return this.medicacaoService.rejeitarPrescricao(id, req.user.sub, dto.motivoRejeicao);
   }
 
-  @Roles('medico', 'enfermeiro')
+  @Roles('medico') // QA-05: só o prescritor assina (o serviço confirma que é o próprio)
   @Post(':id/assinar')
   assinar(@Param('id') id: string, @Body() dto: TotpCodeDto, @Request() req: PedidoAutenticado) {
     return this.medicacaoService.assinar(id, req.user.sub, dto.totpCode);

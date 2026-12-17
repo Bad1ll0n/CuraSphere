@@ -256,7 +256,19 @@ describe('NotasClinicasService', () => {
   // ── assinar() ────────────────────────────────────────────────────────────────
 
   describe('assinar()', () => {
+    // QA-05: a nota (do autor user-1) é lida antes do TOTP — só o autor chega à verificação do código.
+    beforeEach(() => {
+      mockPrisma.notaClinica.findUnique.mockResolvedValue({ id: 'nota-1', assinadaEm: null, autorId: 'user-1' });
+    });
+
+    it('QA-05: recusa quem não é o autor, sem gastar o código TOTP', async () => {
+      await expect(service.assinar('nota-1', 'user-2', '123456')).rejects.toThrow(ForbiddenException);
+      expect(verifyTotp).not.toHaveBeenCalled();
+      expect(mockPrisma.notaClinica.update).not.toHaveBeenCalled();
+    });
+
     it('lança NotFoundException quando utilizador não existe', async () => {
+      mockPrisma.notaClinica.findUnique.mockResolvedValue({ id: 'nota-1', assinadaEm: null, autorId: 'user-inexistente' });
       mockPrisma.utilizador.findUnique.mockResolvedValue(null);
 
       await expect(
@@ -305,7 +317,7 @@ describe('NotasClinicasService', () => {
       });
       verifyTotp.mockResolvedValue({ valid: true });
       mockPrisma.notaClinica.findUnique.mockResolvedValue({
-        id: 'nota-1', assinadaEm: null,
+        id: 'nota-1', assinadaEm: null, autorId: 'user-1',
       });
       mockPrisma.notaClinica.update.mockResolvedValue({
         id: 'nota-1',
