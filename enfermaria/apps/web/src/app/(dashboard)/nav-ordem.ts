@@ -27,7 +27,8 @@ const POR_PAPEL: Record<string, MenuDoPapel> = {
   medico: { inicio: CLINICO, dia: ['/meu-turno', '/pendentes', '/doentes', '/worklist', '/interconsultas', '/passagem-turno'] },
   enfermeiro: { inicio: CLINICO, dia: ['/meu-turno', '/pendentes', '/mar', '/doentes', '/tarefas', '/passagem-turno'] },
   auxiliar: { inicio: CLINICO, dia: ['/meu-turno', '/pendentes', '/tarefas', '/camas', '/doentes', '/dietas'] },
-  farmaceutico: { inicio: CLINICO, dia: ['/pendentes', '/farmacia', '/farmacia-clinica', '/catalogo', '/fornecedores', '/doentes'] },
+  // UX-08: validar prescrições é o trabalho principal do farmacêutico — primeiro do dia a dia.
+  farmaceutico: { inicio: CLINICO, dia: ['/validar-prescricoes', '/pendentes', '/farmacia', '/farmacia-clinica', '/catalogo', '/doentes'] },
   tecnico_saude: { inicio: CLINICO, dia: ['/pendentes', '/worklist', '/doentes', '/tarefas'] },
 };
 

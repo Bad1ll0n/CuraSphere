@@ -115,6 +115,8 @@ export const REGRAS_ROTA: Record<string, RegraAcesso> = {
   // API: GET /contingencia/folha = medico, enfermeiro (o serviço inteiro só às chefias).
   '/contingencia': { roles: [...ROLES_MEDICO, 'enfermeiro'] },
   '/farmacia-clinica': { roles: [...ROLES_FARMACIA, ...ROLES_MEDICO] },
+  // UX-08: API GET /medicacao/pendentes-validacao e /:id/contexto-validacao = farmaceutico.
+  '/validar-prescricoes': { roles: [...ROLES_FARMACIA] },
   // API: trocas sem @Roles — qualquer profissional com turnos.
   '/trocas': { roles: [...ROLES_CLINICO] },
   '/horarios': { roles: [...ROLES_CLINICO, ...ROLES_ADMIN] },

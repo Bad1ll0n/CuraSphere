@@ -26,6 +26,11 @@ const ANTIFUNGICOS: string[] = [
   'anfotericina',
 ];
 
+/** UX-08: antimicrobiano (antibiótico de largo espetro ou antifúngico) — sobe na fila de validação. */
+export function eAntimicrobiano(nome: string): boolean {
+  return classificarAntibiotico(nome) != null;
+}
+
 function classificarAntibiotico(nome: string): string | null {
   const n = nome.toLowerCase();
   if (ANTIFUNGICOS.some((af) => n.includes(af))) return 'antifungal';

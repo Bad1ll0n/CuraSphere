@@ -3,6 +3,7 @@
 // ARQ-24: os papéis e as regras de acesso por rota vivem em libs/shared (permissoes.ts) — a mesma
 // matriz serve a web (menu e guarda de rota) e o mobile. Aqui fica só a arrumação do menu.
 import { REGRAS_ROTA, papelPermitido as papelPermitidoRegra } from '@org/shared';
+import { itensFarmaciaClinica } from './nav-farmacia';
 export {
   ROLES_MEDICO, ROLES_ENFERMAGEM, ROLES_SAUDE, ROLES_FARMACIA, ROLES_ADMIN, ROLES_OPERACIONAL,
   ROLES_TI, ROLES_QUALIDADE, ROLES_DIRECAO, ROLES_CLINICO,
@@ -598,18 +599,8 @@ export const navItems = [
       </svg>
     ),
   },
-  {
-    href: '/farmacia-clinica',
-    ...REGRAS_ROTA['/farmacia-clinica'],
-    label: 'Farmácia Clínica',
-    servicos: null,
-    grupo: 'B',
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    ),
-  },
+  // UX-08: as entradas da farmácia clínica (nav-farmacia.tsx).
+  ...itensFarmaciaClinica,
   {
     href: '/trocas',
     ...REGRAS_ROTA['/trocas'],
