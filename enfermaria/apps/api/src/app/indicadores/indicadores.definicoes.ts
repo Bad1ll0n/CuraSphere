@@ -6,7 +6,7 @@
  * a mesma. As definições seguem as usadas em acreditação (JCI/ACSA) e nos contratos-programa,
  * mas a tradução para os dados do CuraSphere está aqui à vista para ser revista pela qualidade.
  */
-export type Unidade = 'por_1000_dias' | 'percentagem' | 'minutos';
+export type Unidade = 'por_1000_dias' | 'percentagem' | 'minutos' | 'dias';
 
 export interface Definicao {
   codigo: string;
@@ -62,6 +62,37 @@ export const DEFINICOES: Definicao[] = [
     numerador: 'Mediana dos minutos entre a entrada na urgência e a admissão no internamento.',
     denominador: 'Internamentos do período com origem num episódio de urgência.',
     exclusoes: 'Internamentos sem episódio de urgência associado.',
+  },
+  // CLI-15 — indicadores de gestão do serviço (ACSS / contrato-programa e segurança do doente).
+  {
+    codigo: 'taxa_ocupacao', versao: '1', nome: 'Taxa de ocupação', unidade: 'percentagem', melhor: 'alto',
+    numerador: 'Dias de internamento no período.',
+    denominador: 'Camas do serviço × dias do período (camas existentes hoje; sem histórico de camas encerradas).',
+    exclusoes: 'Camas sem serviço atribuído, quando se filtra por serviço.',
+  },
+  {
+    codigo: 'demora_media', versao: '1', nome: 'Demora média', unidade: 'dias', melhor: 'baixo',
+    numerador: 'Soma dos dias de internamento (admissão → alta) dos episódios com alta no período.',
+    denominador: 'Altas do período (incluindo óbitos, como na ACSS).',
+    exclusoes: 'Episódios ainda sem alta.',
+  },
+  {
+    codigo: 'altas_ate_12h', versao: '1', nome: 'Altas até às 12 h', unidade: 'percentagem', melhor: 'alto',
+    numerador: 'Altas do período registadas antes das 12:00 (hora de Lisboa).',
+    denominador: 'Altas do período.',
+    exclusoes: 'Altas por óbito e transferências.',
+  },
+  {
+    codigo: 'escalada_news2', versao: '1', nome: 'NEWS2 ≥ 5 reavaliado até 1 h', unidade: 'percentagem', melhor: 'alto',
+    numerador: 'Registos com NEWS2 ≥ 5 seguidos de novo registo de sinais vitais do mesmo doente até 60 min depois (vigilância horária, RCP 2017).',
+    denominador: 'Registos de sinais vitais com NEWS2 ≥ 5 durante um internamento, no período.',
+    exclusoes: 'Registos nos últimos 60 min do período (ainda sem tempo para reavaliar) e de doentes que tiveram alta nessa hora.',
+  },
+  {
+    codigo: 'contencoes', versao: '1', nome: 'Contenções por 1000 dias de internamento', unidade: 'por_1000_dias', melhor: 'baixo',
+    numerador: 'Contenções físicas ou químicas prescritas durante um internamento, no período (CLI-08).',
+    denominador: 'Dias de internamento no período.',
+    exclusoes: 'Renovações da mesma contenção (contam uma vez).',
   },
 ];
 
@@ -122,3 +153,15 @@ export function reinternamentos(episodios: EpisodioBase[], inicio: Date, fim: Da
 
 export const DISPOSITIVOS_VIGIADOS = ['cateter_venoso_central', 'sonda_vesical', 'tubo_orotaqueal'];
 export const H48 = 48 * H;
+
+/** CLI-15: hora de Lisboa (0–23) de um instante. */
+export function horaDeLisboa(d: Date): number {
+  return Number(new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Lisbon' }).format(d));
+}
+
+/** CLI-15: NEWS2 ≥ 5 com reavaliação até 1 h. `registos` de um doente, por ordem de data. */
+export function escaladasNews2(registos: { doenteId: string; data: Date; news2: number | null }[], inicio: Date, fim: Date) {
+  const elegiveis = registos.filter((r) => (r.news2 ?? 0) >= 5 && r.data >= inicio && r.data.getTime() <= fim.getTime() - H);
+  const cumpridas = elegiveis.filter((r) => registos.some((o) => o.doenteId === r.doenteId && o.data > r.data && o.data.getTime() - r.data.getTime() <= H));
+  return { elegiveis, cumpridas };
+}

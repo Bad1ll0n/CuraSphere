@@ -7,6 +7,7 @@ import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, BarC
 import { AltasProteladasCard } from './altas-proteladas';
 import { estadoCor, estadoLabel, StatCard, CardContainer, CardHeader, Vazio, DashboardHeader, Spinner } from '../partilhado';
 import { AgoraNoTurno } from '../agora';
+import { IndicadoresGestaoCard } from './indicadores-gestao';
 
 export function DashboardChefeEnfermagem({ utilizador }: { utilizador: any }) {
   const { data = {}, isLoading } = useQuery({
@@ -47,6 +48,7 @@ export function DashboardChefeEnfermagem({ utilizador }: { utilizador: any }) {
         <StatCard label="Doentes Críticos" value={criticos.length} color={criticos.length > 0 ? 'bg-red-500' : 'bg-emerald-500'} />
         <StatCard label="Trocas Pendentes" value={trocas.length} color={trocas.length > 0 ? 'bg-amber-500' : 'bg-slate-400'} />
       </div>
+      <IndicadoresGestaoCard />{/* CLI-15 / UX-15 */}
 
       <div className="grid grid-cols-2 gap-5" style={{ marginBottom: '24px' }}>
         {analytics?.cargaEnfermeiros && analytics.cargaEnfermeiros.length > 0 ? (

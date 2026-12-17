@@ -1690,6 +1690,11 @@
     "saved": "Parâmetros guardados",
     "categoriesValue": "I {I} · II {II} · III {III} · IV {IV}"
   },
+  "managementKpis": {
+    "title": "Indicadores do serviço ({inicio} a {fim})",
+    "details": "Ver todos e casos",
+    "fraction": "{n} / {d}"
+  },
   "indicators": {
     "title": "Indicadores de enfermagem",
     "back": "← Qualidade",
@@ -1719,6 +1724,7 @@
     "denominator": "Denominador:",
     "exclusions": "Exclusões:",
     "minutes": "{n} min",
+    "days": "{n} dias",
     "showCases": "Ver casos",
     "showGaps": "Ver falhas",
     "hideCases": "Fechar",

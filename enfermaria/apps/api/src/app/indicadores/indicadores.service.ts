@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { celulaCsv } from '../common/infra/csv';
 import {
-  DEFINICOES, DISPOSITIVOS_VIGIADOS, H48, diasInternamento, mediana, percentagem, por1000, reinternamentos, sobreposicao, turnosCompletos,
+  DEFINICOES, DISPOSITIVOS_VIGIADOS, H48, diasInternamento, escaladasNews2, horaDeLisboa, mediana, percentagem, por1000, reinternamentos, sobreposicao, turnosCompletos,
   type Definicao, type EpisodioBase,
 } from './indicadores.definicoes';
 
@@ -118,6 +118,33 @@ export class IndicadoresService {
         }).filter((t) => t.min >= 0);
         resultados.push({ ...def(codigo), valor: mediana(tempos.map((t) => t.min)), numeradorValor: tempos.length, denominadorValor: tempos.length,
           casos: await casosDe(tempos.sort((a, b) => b.min - a.min).map((t) => ({ doenteId: t.e.doenteId, quando: t.e.dataAdmissao, detalhe: `${t.min} min` }))) });
+      } else if (codigo === 'taxa_ocupacao') {
+        const camas = await this.prisma.cama.count({ where: q.servico ? { servico: q.servico } : {} });
+        const diasPeriodo = (fim.getTime() - inicio.getTime()) / DIA;
+        resultados.push({ ...def(codigo), valor: percentagem(dias, camas * diasPeriodo), numeradorValor: Math.round(dias * 10) / 10, denominadorValor: camas * diasPeriodo });
+      } else if (codigo === 'demora_media') {
+        const altas = noPeriodo.filter((e) => e.dataAlta && e.dataAlta >= inicio && e.dataAlta < fim);
+        const duracoes = altas.map((e) => ({ e, d: (e.dataAlta!.getTime() - e.dataAdmissao.getTime()) / DIA }));
+        const total = duracoes.reduce((t, x) => t + x.d, 0);
+        resultados.push({ ...def(codigo), valor: altas.length ? Math.round((total / altas.length) * 10) / 10 : null, numeradorValor: Math.round(total * 10) / 10, denominadorValor: altas.length,
+          casos: await casosDe(duracoes.sort((a, b) => b.d - a.d).slice(0, 200).map((x) => ({ doenteId: x.e.doenteId, quando: x.e.dataAlta, detalhe: `${x.d.toFixed(1)} dias` }))) });
+      } else if (codigo === 'altas_ate_12h') {
+        const altas = noPeriodo.filter((e) => e.dataAlta && e.dataAlta >= inicio && e.dataAlta < fim && !['obito', 'transferencia'].includes(e.motivoAlta ?? ''));
+        const cedo = altas.filter((e) => horaDeLisboa(e.dataAlta!) < 12);
+        resultados.push({ ...def(codigo), valor: percentagem(cedo.length, altas.length), numeradorValor: cedo.length, denominadorValor: altas.length,
+          casos: await casosDe(altas.filter((e) => !cedo.includes(e)).map((e) => ({ doenteId: e.doenteId, quando: e.dataAlta, detalhe: `alta às ${horaDeLisboa(e.dataAlta!)} h` }))) });
+      } else if (codigo === 'escalada_news2') {
+        const sv = await this.prisma.sinalVital.findMany({ where: { doenteId: { in: ids }, data: { gte: inicio, lt: new Date(fim.getTime() + H48) } }, orderBy: { data: 'asc' }, select: { doenteId: true, data: true, news2: true } });
+        const { elegiveis, cumpridas } = escaladasNews2(sv.filter((r) => dentro(r.doenteId, r.data) || r.data >= fim), inicio, fim);
+        const internados = elegiveis.filter((r) => dentro(r.doenteId, r.data));
+        const ok = cumpridas.filter((r) => internados.includes(r));
+        resultados.push({ ...def(codigo), valor: percentagem(ok.length, internados.length), numeradorValor: ok.length, denominadorValor: internados.length,
+          casos: await casosDe(internados.filter((r) => !ok.includes(r)).map((r) => ({ doenteId: r.doenteId, quando: r.data, detalhe: `NEWS2 ${r.news2} sem reavaliação até 1 h` }))) });
+      } else if (codigo === 'contencoes') {
+        const cs = await this.prisma.contencao.findMany({ where: { doenteId: { in: ids }, iniciadaEm: { gte: inicio, lt: fim } }, select: { doenteId: true, iniciadaEm: true, tipo: true, dispositivo: true } });
+        const conta = cs.filter((c) => dentro(c.doenteId, c.iniciadaEm));
+        resultados.push({ ...def(codigo), valor: por1000(conta.length, dias), numeradorValor: conta.length, denominadorValor: Math.round(dias * 10) / 10,
+          casos: await casosDe(conta.map((c) => ({ doenteId: c.doenteId, quando: c.iniciadaEm, detalhe: `${c.tipo}: ${c.dispositivo}` }))) });
       }
     }
     return { inicio: inicio.toISOString().slice(0, 10), fim: fim.toISOString().slice(0, 10), servico: q.servico || null, diasInternamento: Math.round(dias * 10) / 10, indicadores: resultados };

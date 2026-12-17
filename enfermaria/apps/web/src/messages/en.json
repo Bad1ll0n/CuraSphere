@@ -1690,6 +1690,11 @@
     "saved": "Parameters saved",
     "categoriesValue": "I {I} · II {II} · III {III} · IV {IV}"
   },
+  "managementKpis": {
+    "title": "Ward indicators ({inicio} to {fim})",
+    "details": "See all and cases",
+    "fraction": "{n} / {d}"
+  },
   "indicators": {
     "title": "Nursing-sensitive indicators",
     "back": "← Quality",
@@ -1719,6 +1724,7 @@
     "denominator": "Denominator:",
     "exclusions": "Exclusions:",
     "minutes": "{n} min",
+    "days": "{n} days",
     "showCases": "Show cases",
     "showGaps": "Show gaps",
     "hideCases": "Close",
