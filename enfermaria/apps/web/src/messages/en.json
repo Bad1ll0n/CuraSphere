@@ -316,6 +316,7 @@
     "administering": "Recording..."
   },
   "vitals": {
+    "actTimeInvalid": "Invalid time of act: over 1 h without a reason, more than 4 h ago or in the future.",
     "title": "Vital Signs",
     "heartRate": "Heart Rate",
     "bloodPressure": "Blood Pressure",
@@ -906,6 +907,17 @@
     "administer": "Administer",
     "care": "Nursing care ({n})",
     "careLate": "Nursing care overdue ({n})"
+  },
+  "actTime": {
+    "label": "Time of act:",
+    "now": "now",
+    "at": "{hora} ({min} min ago)",
+    "ago": "{min} min ago",
+    "other": "Other time",
+    "reasonLabel": "Reason for late entry",
+    "reasonPlaceholder": "Reason for recording more than 1 h later (required)",
+    "tooOld": "More than {h} h ago: record it as a retrospective note.",
+    "future": "The time of the act cannot be in the future."
   },
   "idBand": {
     "dnrPrompt": "Rationale for the do-not-resuscitate decision (it will be recorded):",

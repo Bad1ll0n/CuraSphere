@@ -14,6 +14,7 @@ import { avaliarCoerenciaVitais, calcularNEWS2Detalhado } from '@org/shared';
 import { CAMPO_NEWS2, News2Previsto, corPontosNews2 as cor, news2Intervalo } from './news2-previsto';
 import { LeiturasMonitorPanel } from './leituras-monitor-panel';
 import { Button } from '@/components/ui';
+import { HoraDoAtoCampo, HORA_DO_ATO_AGORA, estadoHoraDoAto, instanteDoAto, juntarNota, type HoraDoAto } from '@/components/hora-do-ato';
 
 interface Props {
   doenteId: string;
@@ -121,7 +122,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
   const [svSpO2, setSvSpO2] = useState('');
   const [svFreqResp, setSvFreqResp] = useState('');
   const [svPeso, setSvPeso] = useState('');
-  const [svNotas, setSvNotas] = useState('');
+  const [svNotas, setSvNotas] = useState(''); const [svHora, setSvHora] = useState<HoraDoAto>(HORA_DO_ATO_AGORA); // UX-09: hora da medição
   const [svAvpu, setSvAvpu] = useState('');
   const [svO2, setSvO2] = useState<'' | 'ar' | 'o2'>(''); // UX-02: '' por avaliar · ar ambiente · O₂ (a caixa não dizia "ar")
   // PROD-09: dor como 5.º sinal vital.
@@ -197,7 +198,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
       saturacaoO2:            svSpO2      ? parseInt(svSpO2)      : undefined,
       frequenciaRespiratoria: svFreqResp  ? parseInt(svFreqResp)  : undefined,
       peso:                   svPeso      ? parseFloat(svPeso)    : undefined,
-      notas: svNotas || undefined,
+      notas: juntarNota(svNotas, svHora),
       avpu: svAvpu || undefined,
       o2Suplementar: svO2 === '' ? undefined : svO2 === 'o2',
       dor:       svDor !== '' ? parseInt(svDor) : undefined,
@@ -206,7 +207,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
     // QA-16: a mesma regra da API (libs/shared) — PAD ≥ PAS é erro; valores incompatíveis com a
     // vida pedem confirmação explícita antes de chegarem ao NEWS2.
     const { erro, criticos } = avaliarCoerenciaVitais(corpo);
-    if (erro) { toast.error(erro); return; }
+    if (erro || estadoHoraDoAto(svHora) !== 'ok') { toast.error(erro ?? t('actTimeInvalid')); return; }
     if (criticos.length) {
       const ok = await pedirConfirmacao({
         titulo: t('criticalTitle'),
@@ -218,7 +219,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
     }
     setSalvando(true);
     try {
-      const r = await enviarRegisto(`/sinais-vitais/${doenteId}`, { ...corpo, medidoEm: new Date().toISOString(), ...(criticos.length ? { confirmarValorCritico: true } : {}) },
+      const r = await enviarRegisto(`/sinais-vitais/${doenteId}`, { ...corpo, medidoEm: instanteDoAto(svHora), ...(criticos.length ? { confirmarValorCritico: true } : {}) },
         { chave: chaveSv.de(doenteId), descricao: tFila('vitals', { hora: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) }) });
       chaveSv.esquecer(); setSvDor('');
       if (r.estado === 'enviado') toast.success(t('recorded')); else toast.warning(tFila('queued'));
@@ -244,7 +245,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
           <span className="text-sm font-semibold text-slate-700">{t('title')}</span>
           <HelpTooltip chave="news2" />
           {['enfermeiro', 'auxiliar', 'medico'].includes(utilizador?.role ?? '') && (
-            <BtnAdd label={t('record')} onClick={() => { setSvPressaoS(''); setSvPressaoD(''); setSvPulso(''); setSvTemp(''); setSvSpO2(''); setSvFreqResp(''); setSvPeso(''); setSvNotas(''); setSvAvpu(''); setSvO2(''); setModalSinalVital(true); }} />
+            <BtnAdd label={t('record')} onClick={() => { setSvPressaoS(''); setSvPressaoD(''); setSvPulso(''); setSvTemp(''); setSvSpO2(''); setSvFreqResp(''); setSvPeso(''); setSvNotas(''); setSvAvpu(''); setSvO2(''); setSvHora(HORA_DO_ATO_AGORA); setModalSinalVital(true); }} />
           )}
         </div>
         <LeiturasMonitorPanel doenteId={doenteId} role={utilizador?.role} onValidadas={carregarSinaisVitais} />
@@ -588,6 +589,7 @@ export function SinaisVitaisPanel({ doenteId, utilizador }: Props) {
             <label htmlFor="fsinaisvi-2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '4px' }}>{t('notes')}</label>
             <textarea id="fsinaisvi-2" rows={2} aria-label={t('notes')} value={svNotas} onChange={(e) => setSvNotas(e.target.value)} placeholder={t('notesPlaceholder')} className="w-full border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" style={{ padding: '8px 12px' }} />
           </div>
+          <div style={{ marginBottom: '14px' }}><HoraDoAtoCampo valor={svHora} onChange={setSvHora} /></div>{/* UX-09 */}
           <News2Previsto previsao={previsao} />
           <ModalFooter onCancel={() => setModalSinalVital(false)} onConfirm={submeterSinalVital} loading={salvando} disabled={salvando} labelConfirm={tc('save')} />
         </Modal>

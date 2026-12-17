@@ -107,8 +107,7 @@ export function MarCliente() {
       // não verificação: a dose e a via só se comparam pela etiqueta lida (QR/BCMA).
       const r = await enviarRegisto(`/medicacao/${modalId}/administrar`, {
         doenteId: modalMed?.doente.id,
-        ocorridoEm: new Date().toISOString(),
-        ...confirmacao,
+        ...confirmacao, // UX-09: inclui a hora do ato (ocorridoEm) escolhida no diálogo
         ...extra,
       }, { chave: chaveAdmin.de(modalId), descricao: `${modalMed?.nome ?? ''} — ${modalMed?.doente.nome ?? ''}` });
       chaveAdmin.esquecer();

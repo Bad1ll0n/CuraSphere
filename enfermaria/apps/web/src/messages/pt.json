@@ -316,6 +316,7 @@
     "administering": "A registar..."
   },
   "vitals": {
+    "actTimeInvalid": "Hora do ato inválida: mais de 1 h sem motivo, mais de 4 h para trás ou no futuro.",
     "title": "Sinais Vitais",
     "heartRate": "Frequência Cardíaca",
     "bloodPressure": "Tensão Arterial",
@@ -906,6 +907,17 @@
     "administer": "Administrar",
     "care": "Cuidados de enfermagem ({n})",
     "careLate": "Cuidados em atraso ({n})"
+  },
+  "actTime": {
+    "label": "Hora do ato:",
+    "now": "agora",
+    "at": "{hora} (há {min} min)",
+    "ago": "há {min} min",
+    "other": "Outra hora",
+    "reasonLabel": "Motivo do registo diferido",
+    "reasonPlaceholder": "Motivo do registo mais de 1 h depois (obrigatório)",
+    "tooOld": "Mais de {h} h para trás: registe como nota retrospetiva.",
+    "future": "A hora do ato não pode ser no futuro."
   },
   "idBand": {
     "dnrPrompt": "Fundamentação da decisão de não reanimar (fica registada):",
