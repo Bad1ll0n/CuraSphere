@@ -53,6 +53,7 @@ import { FhirModule } from './fhir/fhir.module';
 import { AiClinicoModule } from './ai-clinico/ai-clinico.module';
 // Session 52
 import { ExamesLabModule } from './exames-lab/exames-lab.module';
+import { GlicemiasModule } from './glicemias/glicemias.module';
 // Session 53
 import { DocumentosSaudeModule } from './documentos-saude/documentos-saude.module';
 // Session 58
@@ -86,6 +87,7 @@ const clinicalModules = [
   AiClinicoModule,
   // Session 52
   ExamesLabModule,
+  GlicemiasModule,
   // Session 53
   DocumentosSaudeModule,
   // Session 58

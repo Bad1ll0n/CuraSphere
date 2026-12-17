@@ -1913,5 +1913,40 @@
     "stateLate": "Overdue",
     "stateDue": "Due",
     "administer": "Administer"
+  },
+  "glycemia": {
+    "title": "Capillary blood glucose",
+    "lastDays": "Last {dias} days",
+    "protocolTitle": "Hypoglycaemia — 15/15 protocol (recheck in 15 min; a task was created)",
+    "protocolClose": "Close protocol",
+    "value": "Glucose (mg/dL)",
+    "valueShort": "mg/dL",
+    "moment": "Timing",
+    "ketones": "Ketones (mmol/L)",
+    "ketonesShort": "Ketones",
+    "register": "Record",
+    "loading": "Loading glucose readings…",
+    "empty": "No glucose readings in the last 7 days.",
+    "when": "Time",
+    "moments": {
+      "jejum": "Fasting",
+      "pre_almoco": "Before lunch",
+      "pre_jantar": "Before dinner",
+      "pos_prandial": "Post-prandial",
+      "deitar": "Bedtime",
+      "madrugada": "Overnight",
+      "sos": "As needed"
+    },
+    "hypoAlert": "Hypoglycaemia of {valor} mg/dL — apply the 15/15 protocol. The team was alerted.",
+    "hyperAlert": "Hyperglycaemia of {valor} mg/dL — the doctor was alerted.",
+    "saved": "Glucose recorded",
+    "saveError": "Could not record the glucose reading",
+    "schemeBlocked": "Sliding-scale insulin — no dose:",
+    "schemeZero": "for a glucose of {valor} mg/dL the scale gives no insulin; record as not given.",
+    "schemeOutOfRange": "a glucose of {valor} mg/dL is outside the scale; contact the doctor.",
+    "schemeDose": "Sliding-scale insulin: <b>{unidades} IU</b> for a glucose of {valor} mg/dL at {hora}.",
+    "schemeLabel": "Correction scale (mg/dL → IU)",
+    "schemeHint": "Optional. One range per line or separated by semicolons; each dose is calculated from the glucose.",
+    "schemeFormat": "Format: 150-199:2; 200-249:4 (contiguous ranges)"
   }
 }

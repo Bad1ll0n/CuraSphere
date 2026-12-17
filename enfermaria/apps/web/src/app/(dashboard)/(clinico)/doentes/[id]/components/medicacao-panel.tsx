@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CampoDoseEstruturada, CamposIndicacaoDuracao, IndicacaoEFim } from './prescricao-campos';
+import { CampoDoseEstruturada, CampoEsquemaInsulina, CamposIndicacaoDuracao, IndicacaoEFim } from './prescricao-campos';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { QRCode } from '@/components/qr-diferido';
 import api from '@/lib/api';
@@ -134,7 +134,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   // Prescrever medicação state
   const [modalMed, setModalMed] = useState(false);
   const [medNome, setMedNome] = useState('');
-  const [medDose, setMedDose] = useState(''); const [medUnidade, setMedUnidade] = useState<string>('mg'); const [medIndicacao, setMedIndicacao] = useState(''); const [medDuracao, setMedDuracao] = useState(''); // UX-17
+  const [medDose, setMedDose] = useState(''); const [medUnidade, setMedUnidade] = useState<string>('mg'); const [medIndicacao, setMedIndicacao] = useState(''); const [medDuracao, setMedDuracao] = useState(''); const [esquemaInsulina, setEsquemaInsulina] = useState<{ faixas: { min: number; max: number; unidades: number }[] } | null>(null); // UX-17, CLI-02
   const [medVia, setMedVia] = useState('');
   const [medFreq, setMedFreq] = useState('');
   const [erroModal, setErroModal] = useState('');
@@ -250,7 +250,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   };
 
   const submeterMed = async () => {
-    if (!medNome.trim() || !(Number(medDose.replace(',', '.')) > 0) || !medVia.trim() || !medFreq.trim()) return;
+    if (!medNome.trim() || !(esquemaInsulina || Number(medDose.replace(',', '.')) > 0) || !medVia.trim() || !medFreq.trim()) return;
     if (temInteracaoGrave && !justificativaInteracao.trim()) {
       setErroModal('Interação grave detetada — é obrigatório registar a justificação clínica.');
       return;
@@ -258,10 +258,10 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
     setSalvando(true); setErroModal('');
     try {
       const { data: criada } = await api.post('/medicacao/prescrever', {
-        doenteId, nome: medNome, doseValor: Number(medDose.replace(',', '.')), doseUnidade: medUnidade, via: medVia, frequencia: medFreq,
+        doenteId, nome: medNome, doseValor: Number(medDose.replace(',', '.')) || undefined, doseUnidade: medUnidade, via: medVia, frequencia: medFreq,
         ...(medIndicacao.trim() ? { indicacao: medIndicacao.trim() } : {}), ...(medDuracao ? { duracaoDias: Number(medDuracao) } : {}),
         ...(medFreq === 'SOS' ? { intervaloMinimoH: Number(sosIntervalo), ...(sosMaxDia ? { maxDosesDia: Number(sosMaxDia) } : {}) } : {}),
-        ...(catalogoItem ? { catalogoId: catalogoItem.id } : {}),
+        ...(catalogoItem ? { catalogoId: catalogoItem.id } : {}), ...(esquemaInsulina ? { esquemaInsulina } : {}),
         // A justificação da interacção grave, escrita ao ver o aviso, vai no campo certo (antes ia no da alergia).
         ...(temInteracaoGrave && justificativaInteracao ? { forcarInteracao: true, justificativaInteracao } : {}),
         ...(overrides.includes('dose') ? { forcarDoseAcimaMaximo: true, justificativaDose: justificacaoOverride } : {}),
@@ -276,7 +276,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
       if (criada?.avisoFrequencia) toast.warning(criada.avisoFrequencia);
       if (criada?.avisoForaCatalogo) toast.warning(criada.avisoForaCatalogo);
       if (criada?.avisoRenal) toast.warning(criada.avisoRenal);
-      setModalMed(false); setMedNome(''); setMedDose(''); setMedUnidade('mg'); setMedIndicacao(''); setMedDuracao(''); setMedVia(''); setMedFreq(''); setCatalogoItem(null);
+      setModalMed(false); setEsquemaInsulina(null); setMedNome(''); setMedDose(''); setMedUnidade('mg'); setMedIndicacao(''); setMedDuracao(''); setMedVia(''); setMedFreq(''); setCatalogoItem(null);
       setInteracoes([]); setJustificativaInteracao(''); setOverridePedido(null); setJustificacaoOverride('');
       onRefresh();
     } catch (e: any) {
@@ -568,7 +568,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><CampoDoseEstruturada valor={medDose} onValor={setMedDose} unidade={medUnidade} onUnidade={setMedUnidade} /></div>
+              <div><CampoDoseEstruturada valor={medDose} onValor={setMedDose} unidade={medUnidade} onUnidade={setMedUnidade} /><CampoEsquemaInsulina nome={medNome} onEsquema={setEsquemaInsulina} /></div>
               <div>
                 <label htmlFor="fmedicaca-2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Via *</label>
                 <select id="fmedicaca-2" value={medVia} onChange={(e) => setMedVia(e.target.value)}
@@ -662,7 +662,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
           )}
           <ModalFooter onCancel={() => setModalMed(false)} onConfirm={submeterMed}
             loading={salvando}
-            disabled={!medNome.trim() || !(Number(medDose.replace(',', '.')) > 0) || !medVia || !medFreq || (temInteracaoGrave && !justificativaInteracao.trim())
+            disabled={!medNome.trim() || !(esquemaInsulina || Number(medDose.replace(',', '.')) > 0) || !medVia || !medFreq || (temInteracaoGrave && !justificativaInteracao.trim())
               || (medFreq === 'SOS' && !(Number(sosIntervalo) >= 1))
               || (overridePedido && justificacaoOverride.trim().length < 20)}
             labelConfirm={overridePedido ? 'Prescrever com justificação' : 'Prescrever'} />

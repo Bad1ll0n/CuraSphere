@@ -1913,5 +1913,40 @@
     "stateLate": "Em atraso",
     "stateDue": "Por administrar",
     "administer": "Administrar"
+  },
+  "glycemia": {
+    "title": "Glicemia capilar",
+    "lastDays": "Últimos {dias} dias",
+    "protocolTitle": "Hipoglicemia — protocolo 15/15 (reavaliar aos 15 min; a tarefa foi criada)",
+    "protocolClose": "Fechar protocolo",
+    "value": "Glicemia (mg/dL)",
+    "valueShort": "mg/dL",
+    "moment": "Momento",
+    "ketones": "Cetonemia (mmol/L)",
+    "ketonesShort": "Cetonemia",
+    "register": "Registar",
+    "loading": "A carregar glicemias…",
+    "empty": "Sem glicemias nos últimos 7 dias.",
+    "when": "Hora",
+    "moments": {
+      "jejum": "Jejum",
+      "pre_almoco": "Antes do almoço",
+      "pre_jantar": "Antes do jantar",
+      "pos_prandial": "Pós-prandial",
+      "deitar": "Ao deitar",
+      "madrugada": "Madrugada",
+      "sos": "SOS"
+    },
+    "hypoAlert": "Hipoglicemia de {valor} mg/dL — aplique o protocolo 15/15. A equipa foi alertada.",
+    "hyperAlert": "Hiperglicemia de {valor} mg/dL — o médico foi alertado.",
+    "saved": "Glicemia registada",
+    "saveError": "Não foi possível registar a glicemia",
+    "schemeBlocked": "Insulina por esquema — sem dose:",
+    "schemeZero": "pela glicemia de {valor} mg/dL o esquema não leva insulina; registe como não administrada.",
+    "schemeOutOfRange": "a glicemia de {valor} mg/dL está fora das faixas do esquema; contacte o médico.",
+    "schemeDose": "Insulina por esquema: <b>{unidades} UI</b> pela glicemia de {valor} mg/dL às {hora}.",
+    "schemeLabel": "Esquema de correção (mg/dL → UI)",
+    "schemeHint": "Opcional. Uma faixa por linha ou separadas por ponto e vírgula; a dose de cada toma calcula-se pela glicemia.",
+    "schemeFormat": "Formato: 150-199:2; 200-249:4 (faixas contíguas)"
   }
 }

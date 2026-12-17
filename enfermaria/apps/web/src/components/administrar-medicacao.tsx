@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Modal } from '@/components/ui/modal';
 import { FaixaAlergias, type AlergiaResumo } from '@/components/faixa-alergias';
 import { LeituraBcma, LEITURA_VAZIA, camposLeitura, leituraBloqueia, type EstadoLeitura } from '@/components/leitura-bcma';
 import { Button } from '@/components/ui';
+import { DoseEsquemaInsulina } from '@/components/dose-esquema-insulina';
 
 export interface MedicacaoAAdministrar {
   medicacaoId: string;
@@ -30,6 +31,8 @@ export interface DoenteAAdministrar {
 export interface ConfirmacaoAdministracao {
   atestadoPeloEnfermeiro: true;
   observacoes?: string;
+  /** CLI-02: insulina por esquema — as unidades calculadas pela glicemia (o servidor confere). */
+  dose?: string;
   // UX-08: o que o leitor leu (o servidor verifica de novo).
   leituraPulseira?: string;
   leituraMedicamento?: string;
@@ -69,9 +72,11 @@ export function AdministrarMedicacaoDialog({
   const [duplaVerificacao, setDuplaVerificacao] = useState(false);
   const [segundoVerificador, setSegundoVerificador] = useState('');
   const [leitura, setLeitura] = useState<EstadoLeitura>(LEITURA_VAZIA);
+  const [doseEsquema, setDoseEsquema] = useState<number | null | undefined>(undefined);
+  const aoDose = useCallback((u: number | null | undefined) => setDoseEsquema(u), []);
 
   useEffect(() => {
-    if (aberto) { setMarcados({}); setDuplaVerificacao(false); setSegundoVerificador(''); setLeitura(LEITURA_VAZIA); }
+    if (aberto) { setMarcados({}); setDuplaVerificacao(false); setSegundoVerificador(''); setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined); }
   }, [aberto, medicacao?.medicacaoId]);
 
   // UX-08: uma leitura que confere dá o "certo" correspondente; uma que não confere tira-o.
@@ -88,7 +93,7 @@ export function AdministrarMedicacaoDialog({
 
   const todosCertos = CERTOS.every((c) => marcados[c.id]);
   const altoRiscoOk = !medicacao.altoRisco || (duplaVerificacao && segundoVerificador.trim().length >= 3);
-  const pode = todosCertos && altoRiscoOk && !aGravar && !leituraBloqueia(leitura);
+  const pode = todosCertos && altoRiscoOk && !aGravar && !leituraBloqueia(leitura) && doseEsquema !== null;
   const nasc = doente.dataNascimento ? new Date(doente.dataNascimento).toLocaleDateString('pt-PT') : null;
   const hora = medicacao.hora
     ? new Date(medicacao.hora).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
@@ -99,6 +104,7 @@ export function AdministrarMedicacaoDialog({
     onConfirmar({
       atestadoPeloEnfermeiro: true,
       ...camposLeitura(leitura),
+      ...(doseEsquema ? { dose: `${doseEsquema} UI` } : {}),
       ...(medicacao.altoRisco
         ? { observacoes: `Alto risco — dupla verificação com ${segundoVerificador.trim()}` }
         : {}),
@@ -119,6 +125,7 @@ export function AdministrarMedicacaoDialog({
         </div>
 
         <FaixaAlergias alergias={doente.alergias ?? null} compacta />
+        <DoseEsquemaInsulina medicacaoId={medicacao.medicacaoId} nome={medicacao.nome} onDose={aoDose} />
 
         {/* UX-08: pulseira e embalagem lidas, verificadas no servidor. */}
         <LeituraBcma medicacaoId={medicacao.medicacaoId} doenteId={doente.id} estado={leitura} onChange={mudarLeitura} />

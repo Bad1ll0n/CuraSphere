@@ -32,7 +32,7 @@ import { FaturacaoPanel } from './components/faturacao-panel';
 import { FeridasPanel } from './components/feridas-panel';
 import { TransfusaoPanel } from './components/transfusao-panel';
 import { OncologiaPanel } from './components/oncologia-panel';
-import { SinaisVitaisPanel, PediatriaPanel, BalancoHidricoPanel, MaternidadePanel, DialisePanel, PlanoCuidadosPanel } from './components/paineis-diferidos';
+import { SinaisVitaisPanel, PediatriaPanel, BalancoHidricoPanel, MaternidadePanel, DialisePanel, PlanoCuidadosPanel, GlicemiasPanel } from './components/paineis-diferidos';
 import { calcIdade, InfoRow } from './components/ficha-util';
 import { SepsisPanel } from './components/sepsis-panel';
 import { PlanoAltaPanel } from './components/plano-alta-panel';
@@ -787,13 +787,13 @@ export default function DoenteDetalhe() {
           <PanelErrorBoundary name="Sinais Vitais">
             <SinaisVitaisPanel doenteId={id!} utilizador={utilizador} />
           </PanelErrorBoundary>
-
-          {/* Escalas de Risco */}
+          <PanelErrorBoundary name="Glicemia capilar">
+            <GlicemiasPanel doenteId={id!} utilizador={utilizador} />
+          </PanelErrorBoundary>
           <PanelErrorBoundary name="Escalas de Risco">
             <RiscoEscalasPanel doenteId={id!} utilizador={utilizador} />
           </PanelErrorBoundary>
 
-          {/* Escalas Clínicas Especializadas */}
           <PanelErrorBoundary name="Escalas Clínicas">
             <EscalasClinicasPanel doenteId={id!} utilizador={utilizador} />
           </PanelErrorBoundary>

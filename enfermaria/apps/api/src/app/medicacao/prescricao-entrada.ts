@@ -26,6 +26,7 @@ export interface EntradaPrescricao {
     justificativaDuplicacao?: string;
     forcarInteracao?: boolean;
     justificativaInteracao?: string;
+    esquemaInsulina?: { faixas: { min: number; max: number; unidades: number }[] }; // CLI-02
 }
 
 /** O texto da dose a partir do valor e da unidade (vírgula decimal); sem estrutura, fica o texto. */
