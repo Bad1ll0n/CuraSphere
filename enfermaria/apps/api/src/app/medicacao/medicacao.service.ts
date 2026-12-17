@@ -37,6 +37,10 @@ import { assinarQR } from './qr-assinatura';
 import { verificarValidacaoFarmaceutica } from './politica-validacao';
 import { descontinuarMedicacao } from './descontinuacao';
 import { HORAS_TURNO } from '@org/shared';
+
+/** UX-07: janela de tomas planeadas que o MAR mostra (o turno que acabou e o seguinte). */
+const JANELA_MAR_ANTES_MS = 4 * 3_600_000;
+const JANELA_MAR_DEPOIS_MS = 8 * 3_600_000;
 /** Estado de verificação de um dos cinco certos. */
 export type EstadoCerto = 'ok' | 'falha' | 'nao_verificado';
 
@@ -678,10 +682,11 @@ export class MedicacaoService {
 
     const doenteIds = [...new Set(atribuicoes.map((a) => a.doenteId))];
 
-    return this.prisma.medicacao.findMany({
+    const linhas = (await this.prisma.medicacao.findMany({
       where: { doenteId: { in: doenteIds }, ativo: true, deletedAt: null },
       include: {
-        doente: { select: { id: true, nome: true, cama: { select: { numero: true, quarto: true } } } },
+        // UX-07: dois identificadores (nome + nascimento/processo) no diálogo — a cama não é um.
+        doente: { select: { id: true, nome: true, numeroProcesso: true, dataNascimento: true, cama: { select: { numero: true, quarto: true } } } },
         prescritoPor: { select: { nome: true } },
         registos: {
           include: { administradoPor: { select: { nome: true } } },
@@ -690,7 +695,31 @@ export class MedicacaoService {
         },
       },
       orderBy: [{ doenteId: 'asc' }, { iniciadoEm: 'asc' }],
+    })) ?? [];
+    if (!linhas.length) return linhas;
+
+    // UX-07: as tomas planeadas à volta de agora (4 h para trás, 8 h para a frente), cada uma com o
+    // estado — devida, em atraso ou administrada (e quando). As administrações vêm à parte: os
+    // últimos 5 registos não chegam para uma q1h.
+    const agora = new Date();
+    const inicio = new Date(agora.getTime() - JANELA_MAR_ANTES_MS);
+    const fim = new Date(agora.getTime() + JANELA_MAR_DEPOIS_MS);
+    const administracoes = await this.prisma.registoMedicacao.findMany({
+      where: {
+        medicacaoId: { in: linhas.map((l) => l.id) },
+        naoAdministrada: false,
+        administradoEm: { gte: new Date(inicio.getTime() - JANELA_DEPOIS_MS), lt: new Date(fim.getTime() + JANELA_ANTES_MS) },
+      },
+      select: { medicacaoId: true, administradoEm: true },
     });
+    return linhas.map((l) => ({
+      ...l,
+      tomas: classificarTomas(
+        tomasPlaneadas(l.frequencia, inicio, fim, l.iniciadoEm),
+        administracoes.filter((a) => a.medicacaoId === l.id).map((a) => a.administradoEm),
+        agora,
+      ),
+    }));
   }
 
   async pendentesValidacao(page = 1, limit = 100) {

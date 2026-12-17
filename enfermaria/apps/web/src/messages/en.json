@@ -811,6 +811,14 @@
     "tryAgain": "Try again"
   },
   "mar": {
+    "statusLate": "{hora} · Late {tempo}",
+    "statusNow": "{hora} · Now",
+    "statusNext": "Next {hora}",
+    "statusGiven": "Given at {hora}",
+    "filterNow": "Now (±60 min) · {n}",
+    "filterAll": "All · {n}",
+    "nothingNow": "Nothing late or due in the next hour.",
+    "seeAll": "See all",
     "title": "MAR — Medication Administration Record",
     "currentShift": "Current shift: {turno}",
     "shift": {
@@ -943,6 +951,10 @@
     "recordDnr": "Record DNR"
   },
   "administer": {
+    "notValidatedWarning": "Not yet validated by pharmacy: first dose only, if urgent, with a reason.",
+    "notValidatedLabel": "Why the first dose is urgent",
+    "notValidatedPlaceholder": "E.g. pain 9/10, no pharmacist until 8 am (at least 10 characters)",
+    "dueVsNow": "due {prevista} · given {agora} ({desvio} min)",
     "title": "Administer medication",
     "right": {
       "doente": "Right patient — I checked name and date of birth/record number (wristband)",

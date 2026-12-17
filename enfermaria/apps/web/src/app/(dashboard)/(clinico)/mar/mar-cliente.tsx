@@ -17,6 +17,20 @@ import { RegistoDiferido } from '@/components/registo-diferido';
 import { AdministrarMedicacaoDialog, type ConfirmacaoAdministracao } from '@/components/administrar-medicacao';
 import { Badge, Button } from '@/components/ui';
 import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
+import { compararEstados, eParaAgora, estadoLinhaMar, type EstadoLinhaMar } from '@/lib/mar-horas';
+
+const hhmm = (d: Date | string) => new Date(d).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+const duracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`);
+
+/** UX-07: hora prevista em destaque e o estado por cor E texto. */
+function EstadoToma({ e, t }: { e: EstadoLinhaMar; t: (k: string, v?: Record<string, string>) => string }) {
+  if (e.tipo === 'sem-horario') return null;
+  const [cls, txt] = e.tipo === 'atrasada' ? ['bg-red-100 text-red-800 border-red-300', t('statusLate', { hora: hhmm(e.hora), tempo: duracao(e.minutos) })]
+    : e.tipo === 'agora' ? ['bg-amber-100 text-amber-900 border-amber-300', t('statusNow', { hora: hhmm(e.hora) })]
+    : e.tipo === 'proxima' ? ['bg-slate-100 text-slate-700 border-slate-200', t('statusNext', { hora: hhmm(e.hora) })]
+    : ['bg-emerald-50 text-emerald-800 border-emerald-200', t('statusGiven', { hora: hhmm(e.administradaEm) })];
+  return <span className={`text-xs font-bold border rounded-md tabular-nums ${cls}`} style={{ padding: '2px 8px' }}>{txt}</span>;
+}
 
 // UX-07: o texto vem de mar.reason.<valor>.
 const MOTIVOS_NAO_ADMIN = ['recusou', 'contraindicacao', 'em_exame', 'indisponivel', 'outro'] as const;
@@ -62,6 +76,8 @@ export function MarCliente() {
   const [motivoSelecionado, setMotivoSelecionado] = useState('recusou');
   const [motivoOutro, setMotivoOutro] = useState('');
   const [registandoNaoAdmin, setRegistandoNaoAdmin] = useState(false);
+  // UX-07: por omissão, só o que está em atraso ou devido na próxima hora.
+  const [soAgora, setSoAgora] = useState(true);
 
   // Escape, armadilha de foco e devolução do foco nos dois diálogos desta página.
   const dlgNaoAdmin = useDialogoAcessivel({
@@ -143,7 +159,15 @@ export function MarCliente() {
     } finally { setAdministrando(null); }
   };
 
-  const porDoente = medicacoes.filter((m) => !doenteFiltro || m.doente.id === doenteFiltro).reduce<Record<string, { doente: Medicacao['doente']; meds: Medicacao[] }>>((acc, m) => {
+  // UX-07: ordem por hora (atrasadas primeiro) e depois por cama; os doentes pela linha mais urgente.
+  const agora = new Date();
+  const doFiltro = medicacoes.filter((m) => !doenteFiltro || m.doente.id === doenteFiltro)
+    .map((m) => ({ m, e: estadoLinhaMar(m, agora) }));
+  const nAgora = doFiltro.filter((x) => eParaAgora(x.e)).length;
+  const visiveis = doFiltro.filter((x) => !soAgora || eParaAgora(x.e)).sort((a, b) => compararEstados(a.e, b.e)
+    || (a.m.doente.cama?.numero ?? '').localeCompare(b.m.doente.cama?.numero ?? '', 'pt', { numeric: true }));
+  const estadoDe = new Map(doFiltro.map((x) => [x.m.id, x.e]));
+  const porDoente = visiveis.reduce<Record<string, { doente: Medicacao['doente']; meds: Medicacao[] }>>((acc, { m }) => {
     const did = m.doente.id;
     if (!acc[did]) acc[did] = { doente: m.doente, meds: [] };
     acc[did].meds.push(m);
@@ -155,6 +179,18 @@ export function MarCliente() {
   const turnoLabel = t(({ manha: 'shift.morning', tarde: 'shift.afternoon', noite: 'shift.night' } as const)[turnoDaHora(horaAtual)]);
 
   const modalMed = medicacoes.find((m) => m.id === modalId);
+
+  const FiltroAgora = () => (
+    <div role="group" aria-label={t('title')} className="flex gap-2">
+      {([true, false] as const).map((v) => (
+        <button key={String(v)} type="button" onClick={() => setSoAgora(v)} aria-pressed={soAgora === v}
+          className={`text-sm font-semibold rounded-xl border ${soAgora === v ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}
+          style={{ padding: '6px 14px', minHeight: '36px' }}>
+          {v ? t('filterNow', { n: String(nAgora) }) : t('filterAll', { n: String(doFiltro.length) })}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div style={{ padding: '40px 48px', maxWidth: '1280px', margin: '0 auto' }}>
@@ -188,12 +224,21 @@ export function MarCliente() {
             onTentarNovamente={carregar}
           />
         </div>
+      ) : doFiltro.length > 0 && Object.keys(porDoente).length === 0 ? (
+        <div className="flex flex-col gap-3">
+          <FiltroAgora />
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm text-sm text-slate-600 flex items-center gap-3" style={{ padding: '24px' }}>
+            {t('nothingNow')}
+            <Button variant="secondary" onClick={() => setSoAgora(false)}>{t('seeAll')}</Button>
+          </div>
+        </div>
       ) : Object.keys(porDoente).length === 0 ? (
         // UX-10: sem medicação a mostrar não é um beco sem saída — diz onde ver as atribuições.
         <EmptyState cartao icon="medication" title={t('emptyTitle')} description={t('emptyBody')}
           acoes={[{ label: t('emptyActionAssignments'), href: '/atribuicoes' }, { label: t('emptyActionPatients'), href: '/doentes' }]} />
       ) : (
         <div className="flex flex-col gap-6">
+          <FiltroAgora />
           {doenteFiltro && (
             <button type="button" onClick={() => { setDoenteFiltro(null); window.history.replaceState(null, '', '/mar'); }}
               className="self-start text-sm font-semibold text-blue-700 hover:underline">
@@ -222,6 +267,7 @@ export function MarCliente() {
                     <div key={m.id} className="flex items-center gap-4" style={{ padding: '14px 24px' }}>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
+                          <EstadoToma e={estadoDe.get(m.id) ?? { tipo: 'sem-horario' }} t={t} />
                           <span className="text-sm font-semibold text-slate-800">{m.nome}</span>
                           {m.altoRisco && <Badge tone="danger">{t('highRisk')}</Badge>}
                           <span className="text-xs text-slate-500">{m.dose}</span>
@@ -330,8 +376,16 @@ export function MarCliente() {
       {/* Modal 5 Corretas */}
       <AdministrarMedicacaoDialog
         aberto={!!modalMed}
-        medicacao={modalMed ? { medicacaoId: modalMed.id, nome: modalMed.nome, dose: modalMed.dose, via: modalMed.via, frequencia: modalMed.frequencia, altoRisco: modalMed.altoRisco } : null}
-        doente={modalMed ? { id: modalMed.doente.id, nome: modalMed.doente.nome, cama: modalMed.doente.cama ? `${modalMed.doente.cama.quarto}-${modalMed.doente.cama.numero}` : null } : null}
+        medicacao={modalMed ? {
+          medicacaoId: modalMed.id, nome: modalMed.nome, dose: modalMed.dose, via: modalMed.via, frequencia: modalMed.frequencia, altoRisco: modalMed.altoRisco,
+          // UX-07: a hora prevista da toma em causa e o aviso de "por validar" antes dos certos.
+          hora: (() => { const e = estadoDe.get(modalMed.id); return e && 'hora' in e && e.tipo !== 'dada' ? e.hora.toISOString() : null; })(),
+          porValidar: !modalMed.estadoValidacao,
+        } : null}
+        doente={modalMed ? {
+          id: modalMed.doente.id, nome: modalMed.doente.nome, numeroProcesso: modalMed.doente.numeroProcesso, dataNascimento: modalMed.doente.dataNascimento,
+          cama: modalMed.doente.cama ? `${modalMed.doente.cama.quarto}-${modalMed.doente.cama.numero}` : null,
+        } : null}
         aGravar={!!administrando}
         onCancelar={() => setModalId(null)}
         onConfirmar={(c) => void administrar(c)}

@@ -124,6 +124,13 @@ export interface RegistoMar<D = string> {
   motivoNaoAdmin: string | null;
 }
 
+/** UX-07: uma toma planeada e o seu estado (a API faz corresponder as administrações). */
+export interface TomaMar<D = string> {
+  hora: D;
+  estado: 'administrada' | 'em_atraso' | 'devida';
+  administradaEm?: D;
+}
+
 /** GET /medicacao/mar — uma prescrição ativa de um doente do turno, com os últimos 5 registos. */
 export interface LinhaMar<D = string> {
   id: string;
@@ -133,10 +140,13 @@ export interface LinhaMar<D = string> {
   frequencia: string;
   iniciadoEm: D;
   estadoValidacao: string | null;
-  doente: { id: string; nome: string; cama: { numero: string; quarto: string } | null };
+  /** UX-07: nome + processo/nascimento — os dois identificadores (a cama não é um). */
+  doente: { id: string; nome: string; numeroProcesso?: string | null; dataNascimento?: D | null; cama: { numero: string; quarto: string } | null };
   prescritoPor: { nome: string } | null;
   /** Mais recentes primeiro. */
   registos: RegistoMar<D>[];
+  /** UX-07: tomas planeadas de 4 h para trás a 8 h para a frente (vazio em SOS e contínuas). */
+  tomas?: TomaMar<D>[];
   /** FE-03: medicamento de alto risco (ISMP) — a administração exige dupla verificação autenticada. */
   altoRisco?: boolean;
 }
