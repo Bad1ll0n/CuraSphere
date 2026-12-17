@@ -15,7 +15,7 @@ import {
 import { calcularPEWS, idadeEmMeses, PEWS_IDADE_MAX_MESES } from '../common/clinico/pews.helper';
 import { ESCALAS_DOR, proximaAvaliacaoSinaisVitais } from '../common/clinico/vigilancia';
 import { eRegistoDiferido, resolverHoraDoAto } from '../common/clinico/hora-do-ato';
-import { avaliarCoerenciaVitais } from '@org/shared';
+import { avaliarCoerenciaVitais, escalaSpO2DoAlvo } from '@org/shared';
 import { ultimoNews2 } from '../common/clinico/ultimos-registos';
 
 const ROLES_PODEM_REGISTAR = [
@@ -157,7 +157,10 @@ export class SinaisVitaisService {
       dto.escalaDor = dto.escalaDor ?? 'numerica';
     }
 
-    const detalheNews2 = calcularNEWS2Detalhado(dto);
+    // CLI-06 / BE-22: a escala 2 de SpO₂ só com alvo 88–92 % PRESCRITO (nunca por omissão).
+    const o2 = await this.prisma.prescricaoOxigenio.findFirst({ where: { doenteId, terminadaEm: null }, select: { alvo: true } });
+    const escalaSpO2 = escalaSpO2DoAlvo(o2?.alvo);
+    const detalheNews2 = calcularNEWS2Detalhado({ ...dto, escalaSpO2 });
     const news2 = detalheNews2.score;
     // MB-05: a hora da MEDIÇÃO, não a da chegada ao servidor. Um registo feito offline
     // à cabeceira e sincronizado três horas depois ficava datado da sincronização, o que
@@ -184,6 +187,7 @@ export class SinaisVitaisService {
       data.news2Completo = detalheNews2.completo;
       data.news2ParametrosFalta = detalheNews2.parametrosEmFalta;
       data.news2ParametroIsolado3 = detalheNews2.parametroIsoladoTres;
+      data.news2EscalaSpO2 = escalaSpO2 === 2 ? 2 : null;
     }
 
     // PEWS (pediátrico) — calculado por faixa etária quando o doente tem < 16 anos.

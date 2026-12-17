@@ -35,6 +35,8 @@ export interface FaixaDoente<D = string> {
   pesoKg: number | null;
   alergias: { estado: string; lista: { alergenio: string; severidade: string }[] };
   isolamento: string | null;
+  /** CLI-06: O₂ prescrito em curso; alvo 88–92 % = NEWS2 na escala 2 de SpO₂. */
+  oxigenio?: { dispositivo: string; debito: string; alvo: string } | null;
   naoReanimar: { em: D | null } | null;
   riscoQueda: { risco: string; pontuacao: number } | null;
   riscoUlcera: { risco: string; pontuacao: number } | null;

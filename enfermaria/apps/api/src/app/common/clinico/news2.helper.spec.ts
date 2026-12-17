@@ -65,6 +65,18 @@ describe('news2.helper', () => {
     ])('SpO₂=%i → %i pontos', (valor, esperado) => expect(spo2(valor)).toBe(esperado));
   });
 
+  // CLI-06 / BE-22: escala 2 (alvo 88–92 % prescrito). Com O₂ a mais pontua; em ar, ≥ 88 % é 0.
+  describe('fronteiras — SpO₂, escala 2', () => {
+    const esc2 = (v: number, o2: boolean) => calcularNEWS2Detalhado({ ...normal, saturacaoO2: v, o2Suplementar: o2, escalaSpO2: 2 }).subscores.saturacaoO2;
+    it.each([
+      [83, false, 3], [84, false, 2], [85, false, 2], [86, false, 1], [87, false, 1], [88, false, 0], [92, false, 0], [97, false, 0],
+      [92, true, 0], [93, true, 1], [94, true, 1], [95, true, 2], [96, true, 2], [97, true, 3],
+    ])('SpO₂=%i, O₂=%p → %i pontos', (valor, o2, esperado) => expect(esc2(valor, o2)).toBe(esperado));
+    it('sem escala indicada é a escala 1 (nunca a 2 por omissão)', () => {
+      expect(calcularNEWS2Detalhado({ ...normal, saturacaoO2: 90 }).subscores.saturacaoO2).toBe(3);
+    });
+  });
+
   describe('fronteiras — temperatura', () => {
     const temp = (v: number) => calcularNEWS2({ ...normal, temperatura: v });
     it.each([

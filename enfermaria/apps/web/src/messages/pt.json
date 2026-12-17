@@ -1138,6 +1138,42 @@
     "checkerHint": "O segundo profissional confirma com o código do seu autenticador — fica identificado no registo.",
     "notes": "Observações (opcional)"
   },
+  "oxygen": {
+    "title": "Oxigenoterapia",
+    "none": "Sem O₂ prescrito.",
+    "hint": "Prescreva com alvo de SpO₂. Alvo 88–92 % (risco de hipercapnia) põe o NEWS2 na escala 2.",
+    "device": {
+      "oculos_nasais": "Óculos nasais",
+      "mascara_simples": "Máscara simples",
+      "venturi": "Máscara de Venturi",
+      "mascara_reservatorio": "Máscara com reservatório",
+      "alto_fluxo": "Alto fluxo",
+      "vni": "VNI"
+    },
+    "target": {
+      "alvo_88_92": "alvo 88–92 %",
+      "alvo_94_98": "alvo 94–98 %"
+    },
+    "deviceLabel": "Dispositivo",
+    "flow": "Débito / FiO₂",
+    "flowPlaceholder": "Ex.: 2 L/min, FiO₂ 28 %",
+    "targetLabel": "Alvo de SpO₂",
+    "scale2": "NEWS2 na escala 2",
+    "prescribe": "Prescrever O₂",
+    "change": "Alterar prescrição",
+    "prescribed": "O₂ prescrito",
+    "stop": "Suspender O₂",
+    "stopTitle": "Suspender oxigenoterapia",
+    "stopBody": "Indique o motivo (ex.: desmame, SpO₂ estável em ar).",
+    "reason": "Motivo",
+    "stopped": "O₂ suspenso",
+    "since": "desde {quando}, por {nome}",
+    "error": "Não foi possível registar",
+    "loadError": "Não foi possível carregar a oxigenoterapia.",
+    "cancel": "Cancelar",
+    "band": "O₂ {debito}",
+    "bandHypercapnic": "O₂ {debito} · alvo 88–92 %"
+  },
   "bcma": {
     "title": "Leitura à cabeceira",
     "wristband": "1. Pulseira do doente",

@@ -12,6 +12,7 @@ import { BaselinesService } from '../baselines/baselines.service';
 const mockPrisma = {
   doente: { findUnique: jest.fn() },
   sinalVital: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
+  prescricaoOxigenio: { findFirst: jest.fn() },
 };
 
 const mockAlertas = { criarAlerta: jest.fn().mockResolvedValue(undefined) };
@@ -84,6 +85,31 @@ describe('SinaisVitaisService', () => {
       expect(mockPrisma.sinalVital.create).not.toHaveBeenCalled();
       await service.criar('d1', 'u1', 'enfermeiro', { pulso: 0, confirmarValorCritico: true }).catch(() => undefined);
       expect(mockPrisma.doente.findUnique).toHaveBeenCalled();
+    });
+  });
+
+  // CLI-06 / BE-22: com alvo 88–92 % prescrito, a SpO₂ pontua na escala 2 (e fica registado).
+  describe('CLI-06 — escala 2 de SpO₂ pelo alvo prescrito', () => {
+    const vitais = { frequenciaRespiratoria: 16, saturacaoO2: 90, o2Suplementar: true, temperatura: 37, pressaoSistolica: 120, pulso: 70, avpu: 'A' };
+    beforeEach(() => {
+      mockPrisma.doente.findUnique.mockResolvedValue(mockDoente);
+      mockPrisma.sinalVital.create.mockImplementation(async ({ data }: any) => ({ id: 'sv1', ...data }));
+    });
+
+    it('alvo 88–92 %: SpO₂ 90 com O₂ pontua 0 na SpO₂ (só os 2 do O₂)', async () => {
+      mockPrisma.prescricaoOxigenio.findFirst.mockResolvedValue({ alvo: 'alvo_88_92' });
+      await service.criar('d1', 'u1', 'enfermeiro', vitais as any);
+      const data = mockPrisma.sinalVital.create.mock.calls[0][0].data;
+      expect(data.news2).toBe(2);
+      expect(data.news2EscalaSpO2).toBe(2);
+    });
+
+    it('sem prescrição: escala 1 (SpO₂ 90 = 3 pontos)', async () => {
+      mockPrisma.prescricaoOxigenio.findFirst.mockResolvedValue(null);
+      await service.criar('d1', 'u1', 'enfermeiro', vitais as any);
+      const data = mockPrisma.sinalVital.create.mock.calls[0][0].data;
+      expect(data.news2).toBe(5);
+      expect(data.news2EscalaSpO2).toBeNull();
     });
   });
 

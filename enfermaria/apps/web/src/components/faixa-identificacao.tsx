@@ -20,6 +20,7 @@ const hora = (d: string) => new Date(d).toLocaleTimeString('pt-PT', { hour: '2-d
 export function FaixaIdentificacao({ doenteId, podeRegistarDnr = false, className = '' }: { doenteId: string; podeRegistarDnr?: boolean; className?: string }) {
   const toast = useToast();
   const t = useTranslations('idBand');
+  const tO2 = useTranslations('oxygen');
   // ARQ-12/13: contrato partilhado (FaixaDoente) e react-query.
   const { data: f, isError: erro } = useFaixaDoente(doenteId);
   const dnr = useDefinirNaoReanimar(doenteId);
@@ -64,6 +65,7 @@ export function FaixaIdentificacao({ doenteId, podeRegistarDnr = false, classNam
         </p>
       </div>
       <span className={`text-xs font-bold border rounded-full ${corAlergias}`} style={{ padding: '3px 10px' }}>{alergiasTexto}</span>
+      {f.oxigenio && <span className="text-xs font-semibold border rounded-full bg-sky-100 text-sky-900 border-sky-300" style={{ padding: '3px 10px' }}>{tO2(f.oxigenio.alvo === 'alvo_88_92' ? 'bandHypercapnic' : 'band', { debito: f.oxigenio.debito })}</span>}
       {f.naoReanimar && <span className="text-xs font-bold border rounded-full bg-red-600 text-white border-red-700" style={{ padding: '3px 10px' }}>{t('dnr')}</span>}
       {f.isolamento && <span className="text-xs font-semibold border rounded-full bg-amber-100 text-amber-900 border-amber-300" style={{ padding: '3px 10px' }}>{t('isolation', { motivo: f.isolamento })}</span>}
       {f.contencao && (

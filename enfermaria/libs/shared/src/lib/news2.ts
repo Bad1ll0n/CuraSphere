@@ -20,6 +20,11 @@ export interface News2Params {
   pressaoSistolica?: number | null;
   pulso?: number | null;
   avpu?: string | null;
+  /**
+   * CLI-06 / BE-22: escala de SpO₂. A escala 2 é só para doentes com alvo prescrito de 88–92 %
+   * (insuficiência respiratória hipercápnica), definida pela prescrição de O₂ — nunca por omissão.
+   */
+  escalaSpO2?: 1 | 2 | null;
 }
 
 export type News2Parametro =
@@ -114,6 +119,20 @@ function pontuarSpO2(spo2: number): number {
   return 0;
 }
 
+/**
+ * NEWS2, escala 2 de SpO₂ (RCP 2017): com alvo 88–92 %, saturar acima do alvo COM O₂ também pontua
+ * (excesso de O₂ num doente hipercápnico); em ar ambiente, ≥ 88 % pontua 0.
+ */
+function pontuarSpO2Escala2(spo2: number, comO2: boolean | null | undefined): number {
+  if (spo2 <= 83) return 3;
+  if (spo2 <= 85) return 2;
+  if (spo2 <= 87) return 1;
+  if (spo2 <= 92 || !comO2) return 0;
+  if (spo2 <= 94) return 1;
+  if (spo2 <= 96) return 2;
+  return 3;
+}
+
 function pontuarTemperatura(t: number): number {
   if (t <= 35.0) return 3;
   if (t <= 36.0) return 1;
@@ -153,7 +172,9 @@ export function calcularNEWS2Detalhado(params: News2Params): News2Detalhe {
   }
   if (params.saturacaoO2 != null) {
     presentes.push('saturacaoO2');
-    subscores.saturacaoO2 = pontuarSpO2(params.saturacaoO2);
+    subscores.saturacaoO2 = params.escalaSpO2 === 2
+      ? pontuarSpO2Escala2(params.saturacaoO2, params.o2Suplementar)
+      : pontuarSpO2(params.saturacaoO2);
   }
   // O2 suplementar é um parâmetro independente do NEWS2: `false` é uma medição
   // (doente em ar ambiente), `null`/`undefined` é "não registado".

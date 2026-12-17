@@ -1138,6 +1138,42 @@
     "checkerHint": "The second professional confirms with their authenticator code — they are identified in the record.",
     "notes": "Notes (optional)"
   },
+  "oxygen": {
+    "title": "Oxygen therapy",
+    "none": "No oxygen prescribed.",
+    "hint": "Prescribe with an SpO₂ target. A 88–92% target (hypercapnia risk) moves NEWS2 to scale 2.",
+    "device": {
+      "oculos_nasais": "Nasal cannula",
+      "mascara_simples": "Simple mask",
+      "venturi": "Venturi mask",
+      "mascara_reservatorio": "Non-rebreather mask",
+      "alto_fluxo": "High flow",
+      "vni": "NIV"
+    },
+    "target": {
+      "alvo_88_92": "target 88–92%",
+      "alvo_94_98": "target 94–98%"
+    },
+    "deviceLabel": "Device",
+    "flow": "Flow / FiO₂",
+    "flowPlaceholder": "E.g. 2 L/min, FiO₂ 28%",
+    "targetLabel": "SpO₂ target",
+    "scale2": "NEWS2 on scale 2",
+    "prescribe": "Prescribe oxygen",
+    "change": "Change prescription",
+    "prescribed": "Oxygen prescribed",
+    "stop": "Stop oxygen",
+    "stopTitle": "Stop oxygen therapy",
+    "stopBody": "Give the reason (e.g. weaned, SpO₂ stable on air).",
+    "reason": "Reason",
+    "stopped": "Oxygen stopped",
+    "since": "since {quando}, by {nome}",
+    "error": "Could not record",
+    "loadError": "Could not load oxygen therapy.",
+    "cancel": "Cancel",
+    "band": "O₂ {debito}",
+    "bandHypercapnic": "O₂ {debito} · target 88–92%"
+  },
   "bcma": {
     "title": "Bedside scan",
     "wristband": "1. Patient wristband",

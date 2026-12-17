@@ -31,6 +31,7 @@ import { ConsultasPanel } from './components/consultas-panel';
 import { FaturacaoPanel } from './components/faturacao-panel';
 import { FeridasPanel } from './components/feridas-panel';
 import { TransfusaoPanel } from './components/transfusao-panel';
+import { OxigenioPanel } from './components/oxigenio-panel';
 import { OncologiaPanel } from './components/oncologia-panel';
 import { SinaisVitaisPanel, PediatriaPanel, BalancoHidricoPanel, MaternidadePanel, DialisePanel, PlanoCuidadosPanel, GlicemiasPanel, ReconciliacaoAdmissaoPanel, ContencaoPanel } from './components/paineis-diferidos';
 import { calcIdade, InfoRow } from './components/ficha-util';
@@ -158,7 +159,6 @@ export default function DoenteDetalhe() {
   const [motivoIsolamentoInput, setMotivoIsolamentoInput] = useState('');
   const [salvandoIsolamento, setSalvandoIsolamento] = useState(false);
 
-  // Modals kept in page
   const [modalQR, setModalQR] = useState(false);
   // UX-29: separador activo (fica no endereço: #vitais, #medicacao…).
   const [separador, setSeparador] = useState<string>('resumo');
@@ -782,7 +782,7 @@ export default function DoenteDetalhe() {
 
       {separador === 'vitais' && (
         <div role="tabpanel" className="painel-ficha" id="painel-vitais" aria-labelledby="tab-vitais">
-          {/* Sinais Vitais */}
+          <PanelErrorBoundary name="Oxigenoterapia"><OxigenioPanel doenteId={id!} utilizador={utilizador} /></PanelErrorBoundary>{/* CLI-06 */}
           <PanelErrorBoundary name="Sinais Vitais">
             <SinaisVitaisPanel doenteId={id!} utilizador={utilizador} />
           </PanelErrorBoundary>
