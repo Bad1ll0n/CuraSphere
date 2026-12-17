@@ -62,6 +62,7 @@ export class BlocoController {
     return this.service.registarNotasPos(id, dto, req.user.sub);
   }
 
+  @Roles('medico', 'enfermeiro', 'auxiliar', 'administrativo')
   @Get('cirurgia/:id/checklist')
   obterChecklist(@Param('id') id: string) {
     return this.service.obterChecklist(id);

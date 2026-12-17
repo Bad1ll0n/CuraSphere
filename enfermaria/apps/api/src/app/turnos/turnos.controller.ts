@@ -4,7 +4,7 @@ import { TurnosService } from './turnos.service';
 import { PdfService } from '../common/infra/pdf.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { TipoTurno } from '../common/infra/enums';
 import { CheckInDto } from './dto/check-in.dto';
 import { NotaTurnoDto } from './dto/nota-turno.dto';
@@ -21,16 +21,19 @@ export class TurnosController {
     private readonly pdfService: PdfService,
   ) {}
 
+  @QualquerProfissional()
   @Get('ativo')
   turnoAtivo() {
     return this.turnosService.turnoAtivo();
   }
 
+  @QualquerProfissional()
   @Get('passagem-turno')
   passagemTurno(@Request() req: PedidoAutenticado) {
     return this.turnosService.passagemTurno(req.user.sub);
   }
 
+  @QualquerProfissional()
   @Post('check-in')
   checkIn(
     @Request() req: PedidoAutenticado,
@@ -44,11 +47,13 @@ export class TurnosController {
     });
   }
 
+  @QualquerProfissional()
   @Post('iniciar-passagem')
   iniciarPassagem(@Request() req: PedidoAutenticado) {
     return this.turnosService.iniciarPassagem(req.user.sub);
   }
 
+  @QualquerProfissional()
   @Post('confirmar-passagem')
   confirmarPassagem(@Request() req: PedidoAutenticado) {
     return this.turnosService.confirmarPassagemTurno(req.user.sub);
@@ -70,6 +75,7 @@ export class TurnosController {
     return this.turnosService.atribuirDoentes(turnoId, dto.atribuicoes);
   }
 
+  @QualquerProfissional()
   @Post('nota')
   adicionarNota(
     @Body() dto: NotaTurnoDto,
@@ -84,6 +90,7 @@ export class TurnosController {
     return this.turnosService.criar({ ...dto, tipo: dto.tipo as TipoTurno, dataInicio: new Date(dto.dataInicio), dataFim: new Date(dto.dataFim) });
   }
 
+  @QualquerProfissional()
   @Get(':id/relatorio/pdf')
   async pdfRelatorio(@Param('id') turnoId: string, @Res() res: Response) {
     const buffer = await this.pdfService.gerarRelatorioTurno(turnoId);

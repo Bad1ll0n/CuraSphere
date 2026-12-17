@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { FisioterapiaService } from './fisioterapia.service';
 import { CriarPlanoReabilitacaoDto } from './dto/criar-plano-reabilitacao.dto';
 import { AgendarSessaoFisioterapiaDto } from './dto/agendar-sessao-fisioterapia.dto';
@@ -20,6 +20,7 @@ export class FisioterapiaController {
     return this.service.criarPlano(doenteId, dto, req.user.sub);
   }
 
+  @QualquerProfissional()
   @Get('plano/:doenteId')
   planoPorDoente(@Param('doenteId') doenteId: string) {
     return this.service.planoPorDoente(doenteId);
@@ -39,6 +40,7 @@ export class FisioterapiaController {
     return this.service.realizarSessao(id, dto);
   }
 
+  @Roles('tecnico_saude', 'medico', 'enfermeiro')
   @Get('agenda')
   agendaFisioterapeuta(@Request() req: PedidoAutenticado) {
     return this.service.agendaFisioterapeuta(req.user.sub);

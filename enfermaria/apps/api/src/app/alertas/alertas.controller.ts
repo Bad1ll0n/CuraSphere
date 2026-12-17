@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Param, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { AlertasService } from './alertas.service';
 import { ModuleRef } from '@nestjs/core';
 import { VERIFICADOR_ACESSO_DOENTE, type VerificadorAcessoDoente } from '../doentes/acesso-doente.token';
@@ -34,12 +34,14 @@ export class AlertasController {
     });
   }
 
+  @QualquerProfissional()
   @Get(':doenteId')
   async listar(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
     return this.service.listarNaoLidos(doenteId);
   }
 
+  @QualquerProfissional()
   @Patch(':id/ler')
   async marcarLido(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     const doenteId = await this.service.getDoenteIdByAlertaId(id);
@@ -47,12 +49,14 @@ export class AlertasController {
     return this.service.marcarLido(id);
   }
 
+  @QualquerProfissional()
   @Patch(':doenteId/ler-todos')
   async marcarTodosLidos(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
     return this.service.marcarTodosLidos(doenteId);
   }
 
+  @QualquerProfissional()
   @Post(':doenteId/sos')
   acionarSOS(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     return this.service.acionarSOS(doenteId, req.user.sub);

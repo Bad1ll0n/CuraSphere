@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Body, Param, UseGuards, Request } from '@
 import { ProtocolosService } from './protocolos.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { CriarProtocoloDto } from './dto/criar-protocolo.dto';
 import { AcessoDoentePor } from '../doentes/acesso-doente.decorator';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
@@ -18,6 +18,7 @@ export class ProtocolosController {
     return this.service.criar(dto.doenteId, dto.tipo, req.user.sub);
   }
 
+  @QualquerProfissional()
   @Get('doente/:doenteId')
   listarPorDoente(@Param('doenteId') doenteId: string) {
     return this.service.listarPorDoente(doenteId);

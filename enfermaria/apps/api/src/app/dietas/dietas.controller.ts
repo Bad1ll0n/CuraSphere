@@ -3,7 +3,7 @@ import { DietasService } from './dietas.service';
 import { DoenteService } from '../doentes/doentes.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { PrescreverDietaDto } from './dto/prescrever-dieta.dto';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 
@@ -24,12 +24,14 @@ export class DietasController {
     return this.service.prescrever({ ...dto, criadaPorId: req.user.sub });
   }
 
+  @QualquerProfissional()
   @Get('doente/:doenteId')
   async dietaAtual(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
     return this.service.dietaAtual(doenteId);
   }
 
+  @QualquerProfissional()
   @Get('doente/:doenteId/historico')
   async historico(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);

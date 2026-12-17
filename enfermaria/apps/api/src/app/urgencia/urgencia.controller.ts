@@ -67,6 +67,7 @@ export class UrgenciaController {
     return this.service.listaEspera();
   }
 
+  @Roles('enfermeiro', 'medico', 'administrativo')
   @Get('dashboard')
   dashboard() {
     return this.service.dashboard();

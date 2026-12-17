@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Re
 import { IsObject, IsOptional, IsBoolean } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { RhService } from './rh.service';
 import { CriarAusenciaDto } from './dto/criar-ausencia.dto';
 import { RegistarFormacaoDto } from './dto/registar-formacao.dto';
@@ -32,6 +32,7 @@ export class RhController {
 
   // ── Ausências ─────────────────────────────────────────────────────────────
 
+  @QualquerProfissional()
   @Post('ausencias')
   criarAusencia(@Body() dto: CriarAusenciaDto, @Request() req: PedidoAutenticado) {
     return this.rh.criarAusencia(req.user.sub, dto);
@@ -47,26 +48,31 @@ export class RhController {
     return this.rh.listarAusencias({ utilizadorId, estado, tipo });
   }
 
+  @QualquerProfissional()
   @Get('ausencias/minhas')
   minhasAusencias(@Request() req: PedidoAutenticado) {
     return this.rh.minhasAusencias(req.user.sub);
   }
 
+  @QualquerProfissional()
   @Get('ausencias/para-aprovar')
   ausenciasParaAprovar(@Request() req: PedidoAutenticado) {
     return this.rh.ausenciasParaAprovar(req.user.sub);
   }
 
+  @QualquerProfissional()
   @Patch('ausencias/:id/aprovar')
   aprovarAusencia(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.rh.aprovarAusencia(id, req.user.sub, req.user.role);
   }
 
+  @QualquerProfissional()
   @Patch('ausencias/:id/rejeitar')
   rejeitarAusencia(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.rh.rejeitarAusencia(id, req.user.sub, req.user.role);
   }
 
+  @QualquerProfissional()
   @Delete('ausencias/:id')
   cancelarAusencia(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.rh.cancelarAusencia(id, req.user.sub);
@@ -78,6 +84,7 @@ export class RhController {
     return this.rh.calcularSaldoFerias(id);
   }
 
+  @QualquerProfissional()
   @Get('saldo-ferias')
   meuSaldoFerias(@Request() req: PedidoAutenticado) {
     return this.rh.calcularSaldoFerias(req.user.sub);
@@ -103,6 +110,7 @@ export class RhController {
     });
   }
 
+  @QualquerProfissional()
   @Get('formacoes/minhas')
   minhasFormacoes(@Request() req: PedidoAutenticado) {
     return this.rh.minhasFormacoes(req.user.sub);
@@ -154,36 +162,43 @@ export class RhController {
 
   // ── Trocas de Folga ───────────────────────────────────────────────────────
 
+  @QualquerProfissional()
   @Post('trocas-folga')
   criarTrocaFolga(@Body() dto: CriarTrocaFolgaDto, @Request() req: PedidoAutenticado) {
     return this.rh.criarTrocaFolga(req.user.sub, dto);
   }
 
+  @QualquerProfissional()
   @Get('trocas-folga/minhas')
   minhasTrocasFolga(@Request() req: PedidoAutenticado) {
     return this.rh.minhasTrocasFolga(req.user.sub);
   }
 
+  @QualquerProfissional()
   @Get('trocas-folga/para-aprovar')
   trocasFolgaParaAprovar(@Request() req: PedidoAutenticado) {
     return this.rh.trocasFolgaParaAprovar(req.user.sub);
   }
 
+  @QualquerProfissional()
   @Patch('trocas-folga/:id/aceitar')
   aceitarTrocaFolga(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.rh.aceitarTrocaFolga(id, req.user.sub);
   }
 
+  @QualquerProfissional()
   @Patch('trocas-folga/:id/recusar')
   recusarTrocaFolga(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.rh.recusarTrocaFolga(id, req.user.sub);
   }
 
+  @QualquerProfissional()
   @Patch('trocas-folga/:id/aprovar')
   aprovarTrocaFolga(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.rh.aprovarTrocaFolga(id, req.user.sub, req.user.role);
   }
 
+  @QualquerProfissional()
   @Patch('trocas-folga/:id/cancelar')
   cancelarTrocaFolga(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     return this.rh.cancelarTrocaFolga(id, req.user.sub);
@@ -191,6 +206,7 @@ export class RhController {
 
   // ── Staff Wellbeing ───────────────────────────────────────────────────────
 
+  @QualquerProfissional()
   @Post('wellbeing/submeter')
   submeterWellbeing(
     @Body() dto: SubmeterWellbeingDto,

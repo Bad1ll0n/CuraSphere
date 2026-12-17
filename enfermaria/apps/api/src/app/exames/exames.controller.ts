@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { ExamesService } from './exames.service';
 import { DoenteService } from '../doentes/doentes.service';
 import { SolicitarExameDto } from './dto/solicitar-exame.dto';
@@ -30,6 +30,7 @@ export class ExamesController {
     return this.service.worklist(tipo, estado);
   }
 
+  @QualquerProfissional()
   @Get(':doenteId')
   async listar(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);

@@ -4,7 +4,7 @@ import { TarefasService } from './tarefas.service';
 import { DoenteService } from '../doentes/doentes.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { EstadoTarefa } from '../common/infra/enums';
 import { CriarTarefaDto } from './dto/criar-tarefa.dto';
 import { AtualizarEstadoTarefaDto } from './dto/atualizar-estado-tarefa.dto';
@@ -21,11 +21,13 @@ export class TarefasController {
     private readonly doenteService: DoenteService,
   ) {}
 
+  @QualquerProfissional()
   @Get('minhas')
   listarMinhas(@Request() req: PedidoAutenticado) {
     return this.tarefasService.listarPorResponsavel(req.user.sub);
   }
 
+  @QualquerProfissional()
   @Sse('eventos')
   eventos() {
     return this.tarefasService.eventStream().pipe(
@@ -33,6 +35,7 @@ export class TarefasController {
     );
   }
 
+  @QualquerProfissional()
   @Get('doente/:doenteId')
   async listarPorDoente(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
