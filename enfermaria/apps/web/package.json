@@ -19,7 +19,7 @@
     "dicom-parser": "^1.8.21",
     "jose": "^6.2.3",
     "next": "~16.5.1",
-    "next-intl": "^4.13.0",
+    "next-intl": "^4.17.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-grid-layout": "^2.2.3",
