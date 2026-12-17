@@ -49,7 +49,19 @@ export async function renovarSessao(refreshToken: string): Promise<{ accessToken
   return data;
 }
 
-const api = axios.create({ baseURL: `${API_URL}/v1`, headers: CABECALHO_CLIENTE });
+// FE-05 (revisão da equipa, 14/12): sem tempo máximo, numa rede que aceita a ligação e não responde
+// (corredores, elevadores, quartos de isolamento) o pedido ficava pendurado minutos e o registo nunca
+// entrava na fila. Escritas desistem aos 15 s, leituras aos 8 s, ficheiros aos 2 min; sem resposta,
+// `vaiMelhorarSeRepetir` trata-o como transitório e o registo fica em fila.
+export const TEMPO_MAXIMO_ESCRITA_MS = 15_000;
+export const TEMPO_MAXIMO_LEITURA_MS = 8_000;
+const api = axios.create({ baseURL: `${API_URL}/v1`, headers: CABECALHO_CLIENTE, timeout: TEMPO_MAXIMO_ESCRITA_MS });
+
+api.interceptors.request.use((config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) config.timeout = 120_000;
+  else if ((config.method ?? 'get') === 'get' && config.timeout === TEMPO_MAXIMO_ESCRITA_MS) config.timeout = TEMPO_MAXIMO_LEITURA_MS;
+  return config;
+});
 
 api.interceptors.request.use((config) => {
   if (memToken) config.headers.Authorization = `Bearer ${memToken}`;

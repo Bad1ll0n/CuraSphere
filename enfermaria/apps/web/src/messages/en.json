@@ -872,7 +872,8 @@
     "notValidatedButton": "Give first dose",
     "notValidatedPlaceholder": "E.g. pain 9/10, pharmacy closed until 8am",
     "emptyActionAssignments": "See assignments",
-    "emptyActionPatients": "See ward patients"
+    "emptyActionPatients": "See ward patients",
+    "highRisk": "high-alert"
   },
   "myShift": {
     "downtimeSheet": "Downtime sheet",
@@ -946,11 +947,15 @@
     "dueAt": " · Due at <b>{hora}</b>",
     "highRisk": "⚠️ HIGH-ALERT medication — independent double check required",
     "doubleCheck": "Another professional independently confirmed patient, drug, dose, route and time.",
-    "checkerPlaceholder": "Name or staff number of the checker",
-    "checkerLabel": "Professional who did the double check",
+    "checkerPlaceholder": "Staff number of the checker",
+    "checkerLabel": "Staff number of the second professional",
     "fiveRights": "5 rights",
     "recording": "Recording…",
-    "record_": "Record administration"
+    "record_": "Record administration",
+    "checkerCodePlaceholder": "Code (6 digits)",
+    "checkerCodeLabel": "Authenticator code of the second professional",
+    "checkerHint": "The second professional confirms with their authenticator code — they are identified in the record.",
+    "notes": "Notes (optional)"
   },
   "bcma": {
     "title": "Bedside scan",

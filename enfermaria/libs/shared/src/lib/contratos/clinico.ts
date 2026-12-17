@@ -137,6 +137,8 @@ export interface LinhaMar<D = string> {
   prescritoPor: { nome: string } | null;
   /** Mais recentes primeiro. */
   registos: RegistoMar<D>[];
+  /** FE-03: medicamento de alto risco (ISMP) — a administração exige dupla verificação autenticada. */
+  altoRisco?: boolean;
 }
 
 // ─── PROD-07 — processo de enfermagem ─────────────────────────────────────────

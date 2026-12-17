@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Modal } from '@/components/ui/modal';
-import { FaixaAlergias, type AlergiaResumo } from '@/components/faixa-alergias';
+import { FaixaAlergias, FaixaAlergiasDoente, type AlergiaResumo } from '@/components/faixa-alergias';
 import { LeituraBcma, LEITURA_VAZIA, camposLeitura, leituraBloqueia, type EstadoLeitura } from '@/components/leitura-bcma';
 import { Button } from '@/components/ui';
 import { DoseEsquemaInsulina } from '@/components/dose-esquema-insulina';
@@ -25,6 +25,7 @@ export interface DoenteAAdministrar {
   numeroProcesso?: string | null;
   dataNascimento?: string | null;
   cama?: string | null;
+  /** `undefined`: o diálogo carrega as alergias do doente (MAR). */
   alergias?: AlergiaResumo[] | null;
 }
 
@@ -33,6 +34,9 @@ export interface ConfirmacaoAdministracao {
   observacoes?: string;
   /** CLI-02: insulina por esquema — as unidades calculadas pela glicemia (o servidor confere). */
   dose?: string;
+  /** FE-03: alto risco — o segundo profissional autentica-se (o servidor confere o código). */
+  segundoVerificadorNumero?: string;
+  segundoVerificadorTotp?: string;
   // UX-08: o que o leitor leu (o servidor verifica de novo).
   leituraPulseira?: string;
   leituraMedicamento?: string;
@@ -71,12 +75,14 @@ export function AdministrarMedicacaoDialog({
   const [marcados, setMarcados] = useState<Record<string, boolean>>({});
   const [duplaVerificacao, setDuplaVerificacao] = useState(false);
   const [segundoVerificador, setSegundoVerificador] = useState('');
+  const [codigoVerificador, setCodigoVerificador] = useState('');
+  const [observacoes, setObservacoes] = useState('');
   const [leitura, setLeitura] = useState<EstadoLeitura>(LEITURA_VAZIA);
   const [doseEsquema, setDoseEsquema] = useState<number | null | undefined>(undefined);
   const aoDose = useCallback((u: number | null | undefined) => setDoseEsquema(u), []);
 
   useEffect(() => {
-    if (aberto) { setMarcados({}); setDuplaVerificacao(false); setSegundoVerificador(''); setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined); }
+    if (aberto) { setMarcados({}); setDuplaVerificacao(false); setSegundoVerificador(''); setCodigoVerificador(''); setObservacoes(''); setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined); }
   }, [aberto, medicacao?.medicacaoId]);
 
   // UX-08: uma leitura que confere dá o "certo" correspondente; uma que não confere tira-o.
@@ -92,7 +98,8 @@ export function AdministrarMedicacaoDialog({
   if (!medicacao || !doente) return null;
 
   const todosCertos = CERTOS.every((c) => marcados[c.id]);
-  const altoRiscoOk = !medicacao.altoRisco || (duplaVerificacao && segundoVerificador.trim().length >= 3);
+  // FE-03: a dupla verificação identifica e autentica o segundo profissional (n.º + código TOTP).
+  const altoRiscoOk = !medicacao.altoRisco || (duplaVerificacao && segundoVerificador.trim().length >= 3 && /^\d{6}$/.test(codigoVerificador));
   const pode = todosCertos && altoRiscoOk && !aGravar && !leituraBloqueia(leitura) && doseEsquema !== null;
   const nasc = doente.dataNascimento ? new Date(doente.dataNascimento).toLocaleDateString('pt-PT') : null;
   const hora = medicacao.hora
@@ -105,14 +112,22 @@ export function AdministrarMedicacaoDialog({
       atestadoPeloEnfermeiro: true,
       ...camposLeitura(leitura),
       ...(doseEsquema ? { dose: `${doseEsquema} UI` } : {}),
-      ...(medicacao.altoRisco
-        ? { observacoes: `Alto risco — dupla verificação com ${segundoVerificador.trim()}` }
-        : {}),
+      ...(observacoes.trim() ? { observacoes: observacoes.trim() } : {}),
+      ...(medicacao.altoRisco ? { segundoVerificadorNumero: segundoVerificador.trim(), segundoVerificadorTotp: codigoVerificador } : {}),
     });
   };
 
   return (
-    <Modal isOpen={aberto} onClose={onCancelar} titulo={t('title')} maxWidth="520px">
+    <Modal isOpen={aberto} onClose={onCancelar} titulo={t('title')} maxWidth="520px" rodape={(
+      <div className="flex gap-3">
+        <Button variant="secondary" className="flex-1" onClick={onCancelar} style={{ padding: '11px', minHeight: '44px' }}>
+          {tc('cancel')}
+        </Button>
+        <Button variant="primary" className="flex-1" onClick={confirmar} disabled={!pode} loading={aGravar} style={{ padding: '11px', minHeight: '44px' }}>
+          {aGravar ? t('recording') : t('record_')}
+        </Button>
+      </div>
+    )}>
       <div className="flex flex-col gap-3">
         {/* Identificação dupla */}
         <div className="rounded-lg border border-slate-200 bg-slate-50" style={{ padding: '10px 12px' }}>
@@ -124,7 +139,9 @@ export function AdministrarMedicacaoDialog({
           </div>
         </div>
 
-        <FaixaAlergias alergias={doente.alergias ?? null} compacta />
+        {doente.alergias === undefined
+          ? <FaixaAlergiasDoente doenteId={doente.id} compacta />
+          : <FaixaAlergias alergias={doente.alergias} compacta />}
         <DoseEsquemaInsulina medicacaoId={medicacao.medicacaoId} nome={medicacao.nome} onDose={aoDose} />
 
         {/* UX-08: pulseira e embalagem lidas, verificadas no servidor. */}
@@ -148,14 +165,28 @@ export function AdministrarMedicacaoDialog({
               <input type="checkbox" checked={duplaVerificacao} onChange={(e) => setDuplaVerificacao(e.target.checked)} />
               <span>{t('doubleCheck')}</span>
             </label>
-            <input
-              value={segundoVerificador}
-              onChange={(e) => setSegundoVerificador(e.target.value)}
-              placeholder={t('checkerPlaceholder')}
-              aria-label={t('checkerLabel')}
-              className="w-full rounded border border-red-200 bg-white text-xs"
-              style={{ padding: '6px 8px' }}
-            />
+            <div className="flex gap-2">
+              <input
+                value={segundoVerificador}
+                onChange={(e) => setSegundoVerificador(e.target.value.replace(/\s/g, ''))}
+                inputMode="numeric"
+                placeholder={t('checkerPlaceholder')}
+                aria-label={t('checkerLabel')}
+                className="flex-1 rounded border border-red-200 bg-white text-xs"
+                style={{ padding: '6px 8px' }}
+              />
+              <input
+                value={codigoVerificador}
+                onChange={(e) => setCodigoVerificador(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder={t('checkerCodePlaceholder')}
+                aria-label={t('checkerCodeLabel')}
+                className="rounded border border-red-200 bg-white text-xs"
+                style={{ padding: '6px 8px', width: 120 }}
+              />
+            </div>
+            <p style={{ marginTop: '4px' }}>{t('checkerHint')}</p>
           </div>
         )}
 
@@ -174,20 +205,11 @@ export function AdministrarMedicacaoDialog({
           ))}
         </fieldset>
 
-        <div className="flex gap-3" style={{ marginTop: '4px' }}>
-          <Button variant="secondary" className="flex-1"
-            onClick={onCancelar}
-            style={{ padding: '11px', minHeight: '44px' }}>
-            {tc('cancel')}
-          </Button>
-          <button
-            onClick={confirmar}
-            disabled={!pode}
-            className="flex-1 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ padding: '11px', minHeight: '44px' }}>
-            {aGravar ? t('recording') : t('record_')}
-          </button>
-        </div>
+        <label className="text-xs text-slate-600 flex flex-col gap-1">
+          {t('notes')}
+          <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} maxLength={500}
+            className="rounded border border-slate-200 text-sm" style={{ padding: '6px 8px' }} />
+        </label>
       </div>
     </Modal>
   );

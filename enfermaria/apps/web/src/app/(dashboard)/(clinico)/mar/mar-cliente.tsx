@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { turnoDaHora } from '@org/shared';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -8,16 +8,14 @@ import api from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { chavesClinicas, useInvalidarTurno } from '@/lib/hooks';
 import type { LinhaMar } from '@org/shared';
-import { FaixaAlergiasDoente } from '@/components/faixa-alergias';
 import { useToast } from '@/components/toast';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { ErroCarregamento } from '@/components/erro-carregamento';
 import { EmptyState } from '@/components/empty-state';
 import { pedirTexto } from '@/components/motivo-remocao';
-import { LeituraBcma, LEITURA_VAZIA, camposLeitura, leituraBloqueia, type EstadoLeitura } from '@/components/leitura-bcma';
 import { RegistoDiferido } from '@/components/registo-diferido';
-import { DoseEsquemaInsulina } from '@/components/dose-esquema-insulina';
-import { Button } from '@/components/ui';
+import { AdministrarMedicacaoDialog, type ConfirmacaoAdministracao } from '@/components/administrar-medicacao';
+import { Badge, Button } from '@/components/ui';
 import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
 
 // UX-07: o texto vem de mar.reason.<valor>.
@@ -41,28 +39,6 @@ const validacaoCor: Record<string, string> = {
   rejeitada: 'text-red-500',
 };
 
-type T = ReturnType<typeof useTranslations<'mar'>>;
-
-function getCertasValues(med: Medicacao | undefined, t: T): string[] {
-  if (!med) return ['', '', '', '', ''];
-  const agora = new Date();
-  const horaAtual = agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-  const ultimaAdmin = med.registos[0];
-  const tempoDesdeUltima = ultimaAdmin
-    ? Math.round((agora.getTime() - new Date(ultimaAdmin.administradoEm).getTime()) / 60000)
-    : null;
-  const horaObs = tempoDesdeUltima != null
-    ? t('lastMinAgo', { hora: horaAtual, min: tempoDesdeUltima })
-    : horaAtual;
-  return [
-    t('patientBedRoom', { nome: med.doente.nome, cama: med.doente.cama?.numero ?? '—', quarto: med.doente.cama?.quarto ?? '—' }),
-    `${med.nome}`,
-    `${med.dose}`,
-    horaObs,
-    med.via.toUpperCase(),
-  ];
-}
-
 export function MarCliente() {
   const toast = useToast();
   const tFila = useTranslations('pendingRecords');
@@ -81,9 +57,7 @@ export function MarCliente() {
   const [doenteFiltro, setDoenteFiltro] = useState<string | null>(null);
   useEffect(() => { setDoenteFiltro(new URLSearchParams(window.location.search).get('doente')); }, []);
   const [administrando, setAdministrando] = useState<string | null>(null);
-  const [obs, setObs] = useState('');
   const [modalId, setModalId] = useState<string | null>(null);
-  const [certas, setCertas] = useState<boolean[]>([false, false, false, false, false]);
   const [modalNaoAdmin, setModalNaoAdmin] = useState<string | null>(null);
   const [motivoSelecionado, setMotivoSelecionado] = useState('recusou');
   const [motivoOutro, setMotivoOutro] = useState('');
@@ -95,37 +69,13 @@ export function MarCliente() {
     onFechar: () => setModalNaoAdmin(null),
     titulo: t('notGivenTitle'),
   });
-  const dlg5Certas = useDialogoAcessivel({
-    aberto: !!modalId,
-    onFechar: () => setModalId(null),
-    titulo: t('fiveRightsTitle'),
-  });
-
   // F-08: uma falha de rede não pode terminar no estado vazio — "Sem medicações para este
   // turno" — senão o enfermeiro concluía que não havia nada a administrar (isError abaixo).
 
-  // UX-08: leitura da pulseira e da embalagem à cabeceira.
-  const [leitura, setLeitura] = useState<EstadoLeitura>(LEITURA_VAZIA);
-  // CLI-02: insulina por esquema — unidades pela glicemia (null bloqueia; undefined = sem esquema).
-  const [doseEsquema, setDoseEsquema] = useState<number | null | undefined>(undefined);
-  const aoDose = useCallback((u: number | null | undefined) => setDoseEsquema(u), []);
-  const mudarLeitura = (e: EstadoLeitura) => {
-    setLeitura(e);
-    setCertas((prev) => prev.map((v, i) => (i === 0 && e.pulseira ? e.pulseira.resultado.ok : i === 1 && e.medicamento ? e.medicamento.resultado.ok : v)));
-  };
-
-  const abrirModal = (id: string) => {
-    setModalId(id);
-    setObs('');
-    setCertas([false, false, false, false, false]);
-    setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined);
-  };
-
-  const toggleCerta = (i: number) => {
-    setCertas((prev) => prev.map((v, idx) => (idx === i ? !v : v)));
-  };
-
-  const todasMarcadas = certas.every(Boolean);
+  // FE-03: um único diálogo de administração (o da grelha do turno): 5 certos, leituras BCMA,
+  // alergias, dose por esquema (CLI-02) e dupla verificação autenticada no alto risco — antes o
+  // MAR tinha o seu próprio modal, sem alto risco.
+  const abrirModal = (id: string) => setModalId(id);
 
   const registarNaoAdmin = async () => {
     if (!modalNaoAdmin) return;
@@ -148,30 +98,22 @@ export function MarCliente() {
   };
 
   // QA-08 (SOS) e QA-15 (1.ª dose antes da validação): o servidor pede uma justificação com 409.
-  const administrar = async (extra: { justificacaoSOS?: string; justificacaoNaoValidada?: string } = {}) => {
-    if (!modalId || !todasMarcadas || leituraBloqueia(leitura) || doseEsquema === null) return;
+  const administrar = async (confirmacao: ConfirmacaoAdministracao, extra: { justificacaoSOS?: string; justificacaoNaoValidada?: string } = {}) => {
+    if (!modalId) return;
     setAdministrando(modalId);
     try {
       // Ponto 4: a mesma chave em todas as tentativas deste ato; com a API em baixo fica em fila
-      // com a hora em que foi dado (ocorridoEm), não a hora a que chegar ao servidor.
+      // com a hora em que foi dado (ocorridoEm), não a hora a que chegar ao servidor. Atestação,
+      // não verificação: a dose e a via só se comparam pela etiqueta lida (QR/BCMA).
       const r = await enviarRegisto(`/medicacao/${modalId}/administrar`, {
         doenteId: modalMed?.doente.id,
         ocorridoEm: new Date().toISOString(),
-        // Atestação, não verificação: o enfermeiro percorreu a lista à cabeceira, mas o
-        // sistema não comparou nada. Reenviar aqui a dose e a via que o servidor nos
-        // mandou faria com que ele as comparasse consigo próprio e gravasse uma
-        // verificação inexistente. A verificação a sério é a da etiqueta lida por QR.
-        atestadoPeloEnfermeiro: todasMarcadas,
-        observacoes: obs || undefined,
-        ...camposLeitura(leitura),
-        ...(doseEsquema ? { dose: `${doseEsquema} UI` } : {}),
+        ...confirmacao,
         ...extra,
       }, { chave: chaveAdmin.de(modalId), descricao: `${modalMed?.nome ?? ''} — ${modalMed?.doente.nome ?? ''}` });
       chaveAdmin.esquecer();
       if (r.estado === 'enviado') toast.success(t('administered')); else toast.warning(tFila('queued'));
       setModalId(null);
-      setObs('');
-      setCertas([false, false, false, false, false]);
       invalidarTurno();
     } catch (e: any) {
         // QA-08: SOS antes do intervalo mínimo / acima do máximo diário — só com justificação.
@@ -184,7 +126,7 @@ export function MarCliente() {
             botao: t('sosButton'),
             placeholder: t('sosPlaceholder'),
           });
-          if (justificacao) { setTimeout(() => void administrar({ ...extra, justificacaoSOS: justificacao }), 0); return; }
+          if (justificacao) { setTimeout(() => void administrar(confirmacao, { ...extra, justificacaoSOS: justificacao }), 0); return; }
         }
         // QA-15: prescrição por validar — só a 1.ª dose, urgente e justificada.
         const naoValidada = e?.response?.status === 409 && /justificacaoNaoValidada/.test(e?.response?.data?.message ?? '');
@@ -196,7 +138,7 @@ export function MarCliente() {
             botao: t('notValidatedButton'),
             placeholder: t('notValidatedPlaceholder'),
           });
-          if (justificacao) { setTimeout(() => void administrar({ ...extra, justificacaoNaoValidada: justificacao }), 0); return; }
+          if (justificacao) { setTimeout(() => void administrar(confirmacao, { ...extra, justificacaoNaoValidada: justificacao }), 0); return; }
         }
         toast.error(e?.response?.data?.message ?? t('administerError'));
     } finally { setAdministrando(null); }
@@ -214,7 +156,6 @@ export function MarCliente() {
   const turnoLabel = t(({ manha: 'shift.morning', tarde: 'shift.afternoon', noite: 'shift.night' } as const)[turnoDaHora(horaAtual)]);
 
   const modalMed = medicacoes.find((m) => m.id === modalId);
-  const certasValues = getCertasValues(modalMed, t);
 
   return (
     <div style={{ padding: '40px 48px', maxWidth: '1280px', margin: '0 auto' }}>
@@ -283,6 +224,7 @@ export function MarCliente() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-semibold text-slate-800">{m.nome}</span>
+                          {m.altoRisco && <Badge tone="danger">{t('highRisk')}</Badge>}
                           <span className="text-xs text-slate-500">{m.dose}</span>
                           <span className={`text-xs font-medium rounded-md badge-pad py-0.5 ${viaCor[m.via] ?? 'bg-slate-100 text-slate-600'}`}>{m.via.toUpperCase()}</span>
                           {validacao && (
@@ -387,106 +329,14 @@ export function MarCliente() {
       )}
 
       {/* Modal 5 Corretas */}
-      {modalId && (
-        <div role="presentation" className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" style={{ backdropFilter: 'blur(4px)' }}
-             onClick={(e) => e.target === e.currentTarget && setModalId(null)}>
-          <div {...dlg5Certas.propsPainel} className="bg-white rounded-2xl shadow-2xl w-full overflow-y-auto" style={{ maxWidth: '480px', maxHeight: '90vh', padding: '32px', margin: '0 16px' }}>
-
-            {/* Header */}
-            <div className="flex items-center gap-3" style={{ marginBottom: '6px' }}>
-              <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
-                <svg className="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-slate-900">{t('fiveRightsTitle')}</h2>
-                <p className="text-xs text-slate-500">{modalMed?.nome} · {modalMed?.doente.nome}</p>
-              </div>
-            </div>
-
-            {/* Aviso */}
-            <div className="rounded-xl text-xs font-medium text-amber-700 bg-amber-50 border border-amber-100" style={{ padding: '10px 14px', marginBottom: '20px', marginTop: '12px' }}>
-              {t('fiveRightsHint')}
-            </div>
-
-            {/* UX-02: alergias visíveis no acto de administrar */}
-            {modalMed && (
-              <div style={{ marginBottom: '16px' }}>
-                <FaixaAlergiasDoente doenteId={modalMed.doente.id} compacta />
-              </div>
-            )}
-
-            {/* UX-08: pulseira e embalagem lidas (verificadas no servidor) dão os certos 1 e 2. */}
-            {modalMed && (
-              <div style={{ marginBottom: '16px' }}>
-                <LeituraBcma medicacaoId={modalMed.id} doenteId={modalMed.doente.id} estado={leitura} onChange={mudarLeitura} />
-              </div>
-            )}
-            {modalMed && (
-              <div style={{ marginBottom: '16px' }}>
-                <DoseEsquemaInsulina key={modalMed.id} medicacaoId={modalMed.id} nome={modalMed.nome} onDose={aoDose} />
-              </div>
-            )}
-
-            {/* Checklist */}
-            <div className="flex flex-col gap-3" style={{ marginBottom: '20px' }}>
-              {[0, 1, 2, 3, 4].map((i) => (
-                // eslint-disable-next-line jsx-a11y/label-has-associated-control -- checkbox envolvido pela label (associação implícita)
-                <label
-                  key={i}
-                  className={`flex items-start gap-3 rounded-xl border cursor-pointer transition-colors ${certas[i] ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'}`}
-                  style={{ padding: '12px 14px' }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={certas[i]}
-                    onChange={() => toggleCerta(i)}
-                    className="mt-0.5 w-4 h-4 accent-emerald-600 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '2px' }}>{t(`right.${i}`)}</p>
-                    <p className={`text-sm font-medium truncate ${certas[i] ? 'text-emerald-700' : 'text-slate-700'}`}>{certasValues[i]}</p>
-                  </div>
-                </label>
-              ))}
-            </div>
-
-            {/* Observações */}
-            <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '6px' }}>
-              {t('notesOptional')}
-            </span>
-            <textarea
-              value={obs}
-              onChange={(e) => setObs(e.target.value)}
-              placeholder={t('notesPlaceholder')}
-              className="w-full border border-slate-200 rounded-xl text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
-              style={{ padding: '10px 14px', marginBottom: '20px' }}
-              rows={2}
-            />
-
-            {/* Progresso */}
-            <div className="flex items-center gap-2" style={{ marginBottom: '16px' }}>
-              {certas.map((v, i) => (
-                <div key={i} className={`flex-1 h-1.5 rounded-full transition-colors ${v ? 'bg-emerald-500' : 'bg-slate-200'}`} />
-              ))}
-              <span className="text-xs font-semibold text-slate-500 shrink-0">{certas.filter(Boolean).length}/5</span>
-            </div>
-
-            <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={() => setModalId(null)}
-                style={{ padding: '11px' }}>{tc('cancel')}</Button>
-              <button
-                onClick={() => administrar()}
-                disabled={!todasMarcadas || !!administrando || leituraBloqueia(leitura) || doseEsquema === null}
-                className="flex-1 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                style={{ padding: '11px' }}>
-                {administrando ? t('recording') : todasMarcadas ? t('confirmAdministration') : t('itemsLeft', { n: 5 - certas.filter(Boolean).length })}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AdministrarMedicacaoDialog
+        aberto={!!modalMed}
+        medicacao={modalMed ? { medicacaoId: modalMed.id, nome: modalMed.nome, dose: modalMed.dose, via: modalMed.via, frequencia: modalMed.frequencia, altoRisco: modalMed.altoRisco } : null}
+        doente={modalMed ? { id: modalMed.doente.id, nome: modalMed.doente.nome, cama: modalMed.doente.cama ? `${modalMed.doente.cama.quarto}-${modalMed.doente.cama.numero}` : null } : null}
+        aGravar={!!administrando}
+        onCancelar={() => setModalId(null)}
+        onConfirmar={(c) => void administrar(c)}
+      />
     </div>
   );
 }

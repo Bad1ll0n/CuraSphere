@@ -93,5 +93,17 @@ export class AdministrarMedicacaoDto {
   @IsISO8601()
   @IsOptional()
   ocorridoEm?: string;
-}
 
+  // FE-03: alto risco — o segundo profissional autentica-se (número + código do autenticador).
+  @ApiPropertyOptional({ description: 'FE-03: alto risco — número de funcionário do segundo verificador' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  segundoVerificadorNumero?: string;
+
+  @ApiPropertyOptional({ description: 'FE-03: alto risco — código TOTP do segundo verificador' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  segundoVerificadorTotp?: string;
+}

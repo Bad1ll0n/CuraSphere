@@ -82,3 +82,26 @@ describe('api — renovação da sessão com CSRF (FE-01)', () => {
     expect(expirou).not.toHaveBeenCalled();
   });
 });
+
+// FE-05: sem tempo máximo, uma rede que aceita a ligação e não responde deixava o pedido pendurado.
+describe('api — tempo máximo dos pedidos', () => {
+  const adaptadorOriginal = api.defaults.adapter;
+  let visto: InternalAxiosRequestConfig | null = null;
+  beforeEach(() => {
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { token: 'csrf' } });
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      visto = config;
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+    };
+  });
+  afterEach(() => { api.defaults.adapter = adaptadorOriginal; jest.restoreAllMocks(); });
+
+  it('escritas desistem aos 15 s, leituras aos 8 s, ficheiros aos 2 min', async () => {
+    await api.post('/x', { a: 1 });
+    expect(visto?.timeout).toBe(15_000);
+    await api.get('/x');
+    expect(visto?.timeout).toBe(8_000);
+    await api.post('/x', new FormData());
+    expect(visto?.timeout).toBe(120_000);
+  });
+});

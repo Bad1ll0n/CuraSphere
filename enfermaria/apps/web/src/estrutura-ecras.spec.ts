@@ -105,3 +105,21 @@ describe('UX-10 — estados vazios com saída', () => {
     expect(src).toMatch(/<EmptyState[\s\S]{0,400}acoes=\{\[/);
   });
 });
+
+// FE-03 (revisão da equipa, 14/12): o MAR tinha o seu próprio modal de administração, sem alto
+// risco nem dupla verificação. Agora há um só diálogo, e a dupla verificação é autenticada.
+describe('FE-03 — um único diálogo de administração', () => {
+  it('o MAR usa o AdministrarMedicacaoDialog (e não um modal próprio dos 5 certos)', () => {
+    const src = readFileSync(join(__dirname, 'app/(dashboard)/(clinico)/mar/mar-cliente.tsx'), 'utf8');
+    expect(src).toMatch(/<AdministrarMedicacaoDialog\b/);
+    expect(src).toMatch(/altoRisco: modalMed\.altoRisco/);
+    expect(src).not.toMatch(/<LeituraBcma\b/);
+  });
+
+  it('o diálogo envia o segundo verificador autenticado, não um nome livre nas observações', () => {
+    const src = readFileSync(join(__dirname, 'components/administrar-medicacao.tsx'), 'utf8');
+    expect(src).toMatch(/segundoVerificadorNumero/);
+    expect(src).toMatch(/segundoVerificadorTotp/);
+    expect(src).not.toMatch(/dupla verificação com \$\{/);
+  });
+});
