@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } f
 import { CatalogoService } from './catalogo.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { CriarCatalogoItemDto } from './dto/criar-catalogo-item.dto';
 import { AtualizarCatalogoItemDto } from './dto/atualizar-catalogo-item.dto';
 
@@ -11,12 +11,14 @@ import { AtualizarCatalogoItemDto } from './dto/atualizar-catalogo-item.dto';
 export class CatalogoController {
   constructor(private readonly catalogoService: CatalogoService) {}
 
+  @QualquerProfissional()
   @Get()
   listar(@Query('search') search?: string) {
     return this.catalogoService.listar(search);
   }
 
   /** PROD-05: origem e versão do catálogo (INFARMED, amostra ou local). */
+  @QualquerProfissional()
   @Get('fonte')
   fonte() {
     return this.catalogoService.fonte();

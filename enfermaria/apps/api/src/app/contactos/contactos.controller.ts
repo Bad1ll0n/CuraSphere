@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { ContactosService } from './contactos.service';
 import { CriarContactoDto } from './dto/criar-contacto.dto';
 import { AcessoDoentePor, DadosAdministrativos } from '../doentes/acesso-doente.decorator';
@@ -15,6 +15,7 @@ import { AcessoDoentePor, DadosAdministrativos } from '../doentes/acesso-doente.
 export class ContactosController {
   constructor(private readonly service: ContactosService) {}
 
+  @QualquerProfissional()
   @Get(':doenteId')
   listar(@Param('doenteId') doenteId: string) {
     return this.service.listar(doenteId);

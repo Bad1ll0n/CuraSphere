@@ -3,7 +3,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { ResumoDoenteService } from './resumo-doente.service';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 
@@ -24,6 +24,7 @@ export class ResumoDoenteController {
     return this.service.meuTurno(req.user.sub);
   }
 
+  @QualquerProfissional() // âmbito do doente pelo AcessoDoenteInterceptor
   @Get('doente/:doenteId/faixa')
   faixa(@Param('doenteId') doenteId: string) {
     return this.service.faixa(doenteId);

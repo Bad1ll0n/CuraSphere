@@ -1,7 +1,7 @@
 import { Controller, Get, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { DashboardService } from './dashboard.service';
 
 import { oMeuTurno } from './o-meu-turno';
@@ -14,6 +14,7 @@ import { ROLES_CHEFIAS } from '@org/shared';
 export class DashboardController {
   constructor(private readonly service: DashboardService, private readonly prisma: PrismaService) {}
 
+  @QualquerProfissional()
   @Get('analytics')
   analytics() {
     return this.service.analytics();
@@ -38,6 +39,7 @@ export class DashboardController {
   }
 
   /** O turno de quem pede, pela escala: agora (com a equipa e o chefe) e o próximo. Só os seus turnos. */
+  @QualquerProfissional()
   @Get('o-meu-turno')
   oMeuTurno(@Request() req: PedidoAutenticado) {
     return oMeuTurno(this.prisma, req.user.sub);

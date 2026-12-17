@@ -6,7 +6,7 @@ import { ListagemDoentesService } from './listagem-doentes.service';
 import { PdfService } from '../common/infra/pdf.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { temPapel } from '../common/seguranca/roles.util';
 import { AtualizarEstadoDto } from './dto/atualizar-estado.dto';
 import { AtualizarFichaPessoalDto } from './dto/atualizar-ficha-pessoal.dto';
@@ -48,6 +48,7 @@ export class DoenteController {
     private readonly registoUtente: RegistoUtenteService,
   ) {}
 
+  @QualquerProfissional()
   @Get()
   listar(
     @Request() req: PedidoAutenticado,
@@ -198,6 +199,7 @@ export class DoenteController {
   // ── PROD-02 / PROD-03: episódios, reinternamento e transferência interna ──────
 
   /** Internamentos do doente (episódios, movimentos de cama/serviço, alta). */
+  @QualquerProfissional()
   @Get(':id/episodios')
   async episodiosDoDoente(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     await this.verificarERegistarLeitura(req, id, undefined, true); // QA-11: dados administrativos
@@ -290,12 +292,14 @@ export class DoenteController {
   }
 
   /** PROD-12: o que falta para a alta (reconciliação, nota de enfermagem, plano). */
+  @QualquerProfissional()
   @Get(':id/alta/requisitos')
   async requisitosAlta(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, id, undefined, true);
     return this.alta.requisitos(id);
   }
 
+  @QualquerProfissional()
   @Get(':id/nota-alta-enfermagem')
   async notaAltaEnfermagem(@Param('id') id: string, @Request() req: PedidoAutenticado) {
     await this.verificarERegistarLeitura(req, id);

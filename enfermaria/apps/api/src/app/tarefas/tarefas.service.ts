@@ -6,7 +6,7 @@ import { TipoTarefa, PrioridadeTarefa, EstadoTarefa } from '../common/infra/enum
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { tipoDaFuncao } from '../pedidos-internos/funcoes-pedido';
 
-import { chaveDiaClinico } from '../common/clinico/dia-clinico.helper';
+import { filtroHorarioTurnoAtivo } from '../common/clinico/turno-em-curso';
 @Injectable()
 export class TarefasService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(TarefasService.name);
@@ -86,28 +86,9 @@ export class TarefasService implements OnApplicationBootstrap, OnApplicationShut
    * - Tarefas sem responsável dos doentes atribuídos no turno atual
    */
   async listarPorResponsavel(utilizadorId: string) {
-    const agora = new Date();
-    const min = agora.getHours() * 60 + agora.getMinutes();
-
-    let tipo: string;
-    const dataRef = new Date(agora);
-    if (min >= 8 * 60 && min < 16 * 60 + 30)      { tipo = 'manha'; }
-    else if (min >= 16 * 60 && min < 23 * 60 + 30) { tipo = 'tarde'; }
-    else {
-      tipo = 'noite';
-      if (min < 8 * 60 + 30) dataRef.setDate(dataRef.getDate() - 1);
-    }
-
-    const diaStr = chaveDiaClinico(dataRef);
-    const dataInicio = new Date(diaStr + 'T00:00:00.000Z');
-    const dataFim    = new Date(diaStr + 'T23:59:59.999Z');
-
-    // Doentes atribuídos no turno atual
+    // Doentes atribuídos no turno atual — BE-04: regra única de turno (hora de Lisboa, passagem incluída).
     const atribuicoes = await this.prisma.atribuicaoHorarioTurno.findMany({
-      where: {
-        utilizadorId,
-        horarioTurno: { tipo: tipo as any, data: { gte: dataInicio, lte: dataFim } },
-      },
+      where: { utilizadorId, horarioTurno: filtroHorarioTurnoAtivo() },
       select: { doenteId: true },
     });
 

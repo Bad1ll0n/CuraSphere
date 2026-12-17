@@ -4,7 +4,7 @@ import { map } from 'rxjs';
 import { CamasService } from './camas.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { EstadoCama } from '../common/infra/enums';
 import { CriarCamaDto } from './dto/criar-cama.dto';
 import { AtualizarEstadoCamaDto } from './dto/atualizar-estado-cama.dto';
@@ -30,6 +30,7 @@ export class CamasController {
     ));
   }
 
+  @QualquerProfissional()
   @Get('ocupacao')
   ocupacao() {
     return this.camasService.ocupacao();

@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { FarmaciaService } from './farmacia.service';
 import { CriarStockItemDto } from './dto/criar-stock-item.dto';
 import { CriarPedidoFarmaciaDto } from './dto/criar-pedido-farmacia.dto';
@@ -15,6 +15,7 @@ import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 export class FarmaciaController {
   constructor(private readonly service: FarmaciaService) {}
 
+  @QualquerProfissional()
   @Get('stock')
   listarStock(@Query('servico') servico?: string) {
     return this.service.listarStock(servico);
@@ -42,11 +43,13 @@ export class FarmaciaController {
     return this.service.historicoAjustes(id);
   }
 
+  @QualquerProfissional()
   @Post('pedido')
   criarPedido(@Body() dto: CriarPedidoFarmaciaDto, @Request() req: PedidoAutenticado) {
     return this.service.criarPedido(dto, req.user.sub);
   }
 
+  @QualquerProfissional()
   @Get('pedidos')
   listarPedidos(@Query('servico') servico?: string, @Request() req?: any) {
     const s = req?.user?.servico === 'farmacia' ? undefined : servico ?? req?.user?.servico;
@@ -89,6 +92,7 @@ export class FarmaciaController {
 
   // ── Transferências ──────────────────────────────────────────────────────────
 
+  @QualquerProfissional()
   @Post('stock/:id/transferir')
   criarTransferencia(
     @Param('id') id: string,

@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles, SubRoles } from '../auth/roles.decorator';
+import { Roles, SubRoles, QualquerProfissional } from '../auth/roles.decorator';
 import { ConfiguracoesService } from './configuracoes.service';
 import { CriarRoleDto } from './dto/criar-role.dto';
 import { EditarRoleDto } from './dto/editar-role.dto';
@@ -15,6 +15,7 @@ export class ConfiguracoesController {
 
   // ── Roles ─────────────────────────────────────────────────────────────────
 
+  @QualquerProfissional()
   @Get('roles')
   listarRoles() {
     return this.service.listarRoles();
@@ -43,11 +44,13 @@ export class ConfiguracoesController {
 
   // ── SubRoles ──────────────────────────────────────────────────────────────
 
+  @QualquerProfissional()
   @Get('subroles')
   listarSubRoles() {
     return this.service.listarSubRoles();
   }
 
+  @QualquerProfissional()
   @Get('roles/:chave/subroles')
   listarSubRolesPorRole(@Param('chave') chave: string) {
     return this.service.listarSubRolesPorRole(chave);

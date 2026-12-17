@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ROLES_KEY, SUB_ROLES_KEY } from './roles.decorator';
+import { QUALQUER_PROFISSIONAL_KEY, ROLES_KEY, SUB_ROLES_KEY } from './roles.decorator';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -16,7 +16,16 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    if (!requiredRoles && !requiredSubRoles) return true;
+    const qualquerProfissional = this.reflector.getAllAndOverride<boolean>(QUALQUER_PROFISSIONAL_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    // SEC-01 (revisão da equipa, 14/12): FALHA FECHADO. Antes, uma rota sem `@Roles` deixava
+    // passar qualquer sessão — foi assim que o TI e o operacional liam diagnósticos, culturas MRSA
+    // e a agenda do bloco, e acusavam sépsis. Agora cada rota declara quem a usa: `@Roles(...)`,
+    // `@SubRoles(...)` ou `@QualquerProfissional()`. Esquecer a declaração dá 403, não acesso.
+    if (!requiredRoles && !requiredSubRoles && !qualquerProfissional) return false;
 
     const { user } = context.switchToHttp().getRequest();
 
@@ -26,6 +35,7 @@ export class RolesGuard implements CanActivate {
     // vier a usar o `RolesGuard` atrás de outro guard, isto impede que um token sem
     // `role` (todos os intermédios) passe por `requiredRoles.includes(undefined)`.
     if (!user || (user.tipoToken && user.tipoToken !== 'pessoal') || !user.role) return false;
+    if (!requiredRoles && !requiredSubRoles) return true; // @QualquerProfissional(): sessão de pessoal chega
 
     // @Roles() corresponde ao papel base OU ao sub-papel do utilizador. Isto reflecte a
     // intenção com que os decorators foram escritos: listar 'chefe_enfermeiros' (que é um

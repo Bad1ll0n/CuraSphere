@@ -3,7 +3,7 @@ import { ConsentimentosService } from './consentimentos.service';
 import { DoenteService } from '../doentes/doentes.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { CriarConsentimentoDto } from './dto/criar-consentimento.dto';
 import { AssinarConsentimentoDto } from './dto/assinar-consentimento.dto';
 import { RecusarConsentimentoDto } from './dto/recusar-consentimento.dto';
@@ -25,6 +25,7 @@ export class ConsentimentosController {
     return this.service.criar({ ...dto, criadoPorId: req.user.sub });
   }
 
+  @QualquerProfissional()
   @Get('doente/:doenteId')
   async listarPorDoente(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);

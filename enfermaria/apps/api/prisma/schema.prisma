@@ -137,6 +137,7 @@ model Utilizador {
   dispositivosInseridos              DispositivoInvasivo[]       @relation("DispositivoInserido")
   // Novos — Fase 8B
   medicacoesValidadas                Medicacao[]                 @relation("MedicacaoValidador")
+  medicacoesPropostas                Medicacao[]                 @relation("MedicacaoProponente")
   // Novos — Fase 8B WHO Checklist
   checklistsSignIn                   ChecklistCirurgia[]         @relation("ChecklistSignIn")
   checklistsTimeOut                  ChecklistCirurgia[]         @relation("ChecklistTimeOut")
@@ -730,7 +731,11 @@ model Medicacao {
 
   doenteId       String
   prescritoPorId String
+  // QA-03: numa proposta de enfermagem, quem propôs. Quando o médico aprova, a prescrição passa a
+  // ser dele (`prescritoPorId`) — é ele que a assina — e o proponente fica aqui.
+  propostoPorId  String?
 
+  // null = por validar na farmácia (prescrição do médico, ou proposta já aprovada por ele).
   estadoValidacao      String? // pendente | pendente_medico | aprovada | rejeitada
   validadoPorId        String?
   validadaEm           DateTime?
@@ -768,6 +773,7 @@ model Medicacao {
   doente            Doente                  @relation(fields: [doenteId], references: [id], onDelete: Restrict)
   prescritoPor      Utilizador              @relation("MedicacaoPrescritor", fields: [prescritoPorId], references: [id], onDelete: Restrict)
   validadoPor       Utilizador?             @relation("MedicacaoValidador", fields: [validadoPorId], references: [id], onDelete: SetNull)
+  propostoPor       Utilizador?             @relation("MedicacaoProponente", fields: [propostoPorId], references: [id], onDelete: SetNull)
   assinadoPor       Utilizador?             @relation("MedicacaoAssinatura", fields: [assinadoPorId], references: [id], onDelete: SetNull)
   descontinuadoPor  Utilizador?             @relation("MedicacaoDescontinuacao", fields: [descontinuadoPorId], references: [id], onDelete: SetNull)
   overrideAlergenio Alergia?                @relation("MedicacaoOverrideAlergia", fields: [overrideAlergenioId], references: [id], onDelete: SetNull)

@@ -122,11 +122,13 @@ export class NotasClinicasService {
   }
 
   async assinar(notaId: string, utilizadorId: string, totpCode: string) {
-    await verificarTotpAssinatura(this.prisma, utilizadorId, totpCode, 'nota');
-
     const nota = await this.buscarNota(notaId);
     if (nota.deletedAt) throw new NotFoundException(`Nota clínica (ID ${notaId}) não encontrada`);
     if (nota.assinadaEm) throw new BadRequestException('Nota já assinada');
+    // QA-05 (revisão da equipa, 14/12): só o autor assina a sua nota — antes qualquer médico ou
+    // enfermeiro assinava a nota de outro, e a assinatura deixava de identificar quem a escreveu.
+    if (nota.autorId !== utilizadorId) throw new ForbiddenException('Só o autor pode assinar esta nota');
+    await verificarTotpAssinatura(this.prisma, utilizadorId, totpCode, 'nota');
 
     return this.prisma.notaClinica.update({
       where: { id: notaId },

@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { DoenteService } from '../doentes/doentes.service';
 import { BalancoHidricoService } from './balanco-hidrico.service';
 import { RegistarBalancoDto } from './dto/registar-balanco.dto';
@@ -29,6 +29,7 @@ export class BalancoHidricoController {
     return this.service.registar(doenteId, dto, req.user.sub, req.user.role);
   }
 
+  @QualquerProfissional()
   @Get(':doenteId')
   async listar(
     @Param('doenteId') doenteId: string,
@@ -39,6 +40,7 @@ export class BalancoHidricoController {
     return this.service.listar(doenteId, data);
   }
 
+  @QualquerProfissional()
   @Get(':doenteId/historico')
   async historico(
     @Param('doenteId') doenteId: string,

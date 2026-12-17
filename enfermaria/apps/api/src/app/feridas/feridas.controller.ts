@@ -6,7 +6,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { DoenteService } from '../doentes/doentes.service';
 import { FeridasService } from './feridas.service';
 import { CriarAvaliacaoFerida } from './dto/criar-avaliacao-ferida.dto';
@@ -42,12 +42,14 @@ export class FeridasController {
     return this.service.criar(doenteId, dto, req.user.sub, req.user.role);
   }
 
+  @QualquerProfissional()
   @Get(':doenteId')
   async listar(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
     return this.service.listar(doenteId);
   }
 
+  @QualquerProfissional()
   @Get(':doenteId/ultima')
   async buscarUltima(@Param('doenteId') doenteId: string, @Request() req: PedidoAutenticado) {
     await this.doenteService.assertAcessoDoente(req.user.sub, req.user.role, doenteId);
@@ -78,6 +80,7 @@ export class FeridasController {
     return this.service.adicionarFoto(avaliacaoId, file.buffer, file.mimetype, req.user.sub);
   }
 
+  @QualquerProfissional()
   @AcessoDoentePor('avaliacaoFerida', 'avaliacaoId')
   @Get(':avaliacaoId/fotos')
   listarFotos(@Param('avaliacaoId') avaliacaoId: string) {
