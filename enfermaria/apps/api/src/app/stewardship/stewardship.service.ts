@@ -100,12 +100,12 @@ export class StewardshipService {
       const ontem = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const antibiogramas = await this.prisma.resultadoAnalise.findMany({
         where: { doenteId, registadoEm: { gte: ontem } },
-        select: { parametro: true, valor: true, observacoes: true },
+        select: { parametro: true, valor: true, valorTexto: true, observacoes: true },
         take: 10,
       });
 
       const labsTexto = antibiogramas.length > 0
-        ? antibiogramas.map((l) => `${l.parametro}: ${l.valor} ${l.observacoes ?? ''}`).join('; ')
+        ? antibiogramas.map((l) => `${l.parametro}: ${l.valorTexto ?? l.valor} ${l.observacoes ?? ''}`).join('; ')
         : 'Sem resultados microbiológicos disponíveis nas últimas 24h.';
 
       const prompt = `Doente internado a fazer ${nomeMed} há ${diasTerapia} dias (antibiótico de amplo espectro).

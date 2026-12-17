@@ -47,7 +47,7 @@ export class AiVigilanciaService {
   private async labsCriticosPorDoente(ids: string[]): Promise<Map<string, string[]>> {
     const porDoente = new Map<string, any[]>();
     try {
-      const labs = await (this.prisma as any).resultadoAnalise.findMany({ where: { doenteId: { in: ids }, registadoEm: { gte: new Date(Date.now() - 48 * 3600_000) } }, orderBy: { registadoEm: 'desc' } });
+      const labs = await (this.prisma as any).resultadoAnalise.findMany({ where: { doenteId: { in: ids }, valor: { not: null }, registadoEm: { gte: new Date(Date.now() - 48 * 3600_000) } }, orderBy: { registadoEm: 'desc' } });
       for (const l of labs) { const a = porDoente.get(l.doenteId) ?? []; if (a.length < 50) a.push(l); porDoente.set(l.doenteId, a); }
     } catch (e) { falhaTratada('ia:labs-criticos', e); } // ARQ-07: antes `catch { return [] }` em silêncio
     return new Map(ids.map((id) => [id, alertasDeLabs(porDoente.get(id) ?? [])]));

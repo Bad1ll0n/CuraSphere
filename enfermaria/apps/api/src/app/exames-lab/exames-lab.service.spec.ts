@@ -2,6 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExamesLabService } from './exames-lab.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventsGateway } from '../gateway/events.gateway';
+import { AlertasService } from '../alertas/alertas.service';
+
+const mockAlertas = { alertarResultadosCriticos: jest.fn().mockResolvedValue(['a1']) };
 
 const mockPrisma = {
   doente: { findUnique: jest.fn() },
@@ -35,6 +38,7 @@ describe('ExamesLabService', () => {
         ExamesLabService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: EventsGateway, useValue: mockGateway },
+        { provide: AlertasService, useValue: mockAlertas },
       ],
     }).compile();
 
@@ -64,6 +68,15 @@ describe('ExamesLabService', () => {
 
       expect(mockGateway.server.to).toHaveBeenCalledWith('doente:d1');
       expect(mockEmit).toHaveBeenCalledWith('resultado-critico', expect.any(Object));
+      // CLI-01: e um alerta à equipa, por confirmar (antes só via quem tinha a ficha aberta).
+      expect(mockAlertas.alertarResultadosCriticos).toHaveBeenCalledWith('d1', [expect.objectContaining({ motivo: expect.stringMatching(/Potássio/) })]);
+    });
+
+    it('CLI-01: crítico pela regra mesmo sem a marca de quem regista', async () => {
+      mockPrisma.resultadoAnalise.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'r', ...data }));
+      await service.criar({ doenteId: 'd1', parametro: 'Potássio', valor: 7.2, unidade: 'mmol/L' }, 'enf-1');
+      expect(mockPrisma.resultadoAnalise.create.mock.calls.at(-1)[0].data.critico).toBe(true);
+      expect(mockAlertas.alertarResultadosCriticos).toHaveBeenCalledWith('d1', [expect.objectContaining({ motivo: expect.stringMatching(/acima do limite crítico/) })]);
     });
   });
 

@@ -87,6 +87,59 @@ export class AlertasService {
     return criado.id;
   }
 
+  /**
+   * CLI-01 (revisão da equipa, 14/12) — resultados críticos do laboratório (manual ou HL7).
+   *
+   * Um alerta crítico (severidade 4, urgente) para a equipa do doente, SEM de-duplicação: dois
+   * resultados críticos distintos nunca se fundem num só. Fica por confirmar ("li e atuei", PATCH
+   * /alertas/:id/acusar) e, sem confirmação em 30 min, sobe à chefia (EscalacaoAlertasService). A
+   * microbiologia positiva leva um alerta próprio, que pede a revisão da antibioterapia.
+   */
+  async alertarResultadosCriticos(
+    doenteId: string,
+    itens: { parametro: string; resultado: string; motivo: string; microbiologia?: boolean }[],
+  ): Promise<string[]> {
+    const ids: string[] = [];
+    const grupos: [string, typeof itens, string][] = [
+      ['lab_critico', itens.filter((i) => !i.microbiologia), '🧪 Resultado crítico'],
+      ['micro_positiva', itens.filter((i) => i.microbiologia), '🦠 Microbiologia positiva'],
+    ];
+    for (const [tipo, lista, titulo] of grupos) {
+      if (lista.length === 0) continue;
+      const corpo = lista.map((i) => `${i.parametro}: ${i.resultado} — ${i.motivo}`).join('; ');
+      const mensagem = tipo === 'micro_positiva'
+        ? `${titulo}: ${corpo}. Rever a antibioterapia e confirmar a leitura.`
+        : `${titulo}: ${corpo}. Confirmar a leitura e atuar.`;
+      const { id } = await this.prisma.alertaClinico.create({
+        data: { doenteId, tipo, mensagem, severidade: 4, urgencia: true },
+        select: { id: true },
+      });
+      ids.push(id);
+      this.notificacoesService.enviarParaDoente(doenteId, titulo, mensagem, { tipo, severidade: 4 })
+        .catch((err) => this.logger.error('Aviso de resultado crítico falhou', err?.message ?? String(err)));
+    }
+    return ids;
+  }
+
+  /** CLI-01: indicador — tempo até à confirmação dos resultados críticos (ISO 15189). */
+  async indicadorResultadosCriticos(dias = 30) {
+    const desde = new Date(Date.now() - dias * 86_400_000);
+    const alertas = await this.prisma.alertaClinico.findMany({
+      where: { tipo: { in: ['lab_critico', 'micro_positiva'] }, criadoEm: { gte: desde } },
+      select: { criadoEm: true, acusadoEm: true, escaladoEm: true },
+    });
+    const minutos = alertas.filter((a) => a.acusadoEm).map((a) => (a.acusadoEm!.getTime() - a.criadoEm.getTime()) / 60_000).sort((a, b) => a - b);
+    const percentil = (p: number) => (minutos.length ? Math.round(minutos[Math.min(minutos.length - 1, Math.floor(p * minutos.length))]) : null);
+    return {
+      dias,
+      total: alertas.length,
+      confirmados: minutos.length,
+      porConfirmar: alertas.length - minutos.length,
+      escalados: alertas.filter((a) => a.escaladoEm).length,
+      minutosAteConfirmacao: { mediana: percentil(0.5), p90: percentil(0.9) },
+    };
+  }
+
   async getDoenteIdByAlertaId(id: string): Promise<string> {
     const alerta = await this.prisma.alertaClinico.findUnique({ where: { id }, select: { doenteId: true } });
     if (!alerta) throw new NotFoundException(`Alerta (ID ${id}) não encontrado`);

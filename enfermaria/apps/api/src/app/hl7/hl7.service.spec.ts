@@ -21,10 +21,11 @@ describe('Hl7Service', () => {
       ficheiroPessoalDoente: { findFirst: jest.fn().mockResolvedValue(null), upsert: jest.fn().mockResolvedValue({}) },
       episodioInternamento: { findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() },
       resultadoAnalise: { create: jest.fn().mockResolvedValue({}) },
+      exame: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       $transaction: jest.fn((fn: any) => fn(tx)),
       _tx: tx,
     };
-    alertas = { criarAlerta: jest.fn().mockResolvedValue(undefined) };
+    alertas = { criarAlerta: jest.fn().mockResolvedValue(undefined), alertarResultadosCriticos: jest.fn().mockResolvedValue(['a1']) };
     service = new Hl7Service(prisma, alertas);
   });
 
@@ -99,5 +100,43 @@ describe('Hl7Service', () => {
     const r = await service.receberMensagem(msg('ORU^R01', pid, 'OBX|1|NM|2160-0^Creatinina||1,8|mg/dL|0.6-1.2|H'));
     expect(prisma.resultadoAnalise.create.mock.calls[0][0].data).toMatchObject({ doenteId: 'd1', parametro: 'Creatinina', valor: 1.8, alterado: true });
     expect(r.efeito).toBe('1 resultado(s) de análise registado(s)');
+    expect(alertas.alertarResultadosCriticos).not.toHaveBeenCalled();
+  });
+
+  it('CLI-01: crítico do laboratório (HH) e pelo limite local → um alerta com os dois', async () => {
+    prisma.doente.findUnique.mockResolvedValue(doente());
+    const r = await service.receberMensagem(msg('ORU^R01', pid,
+      'OBX|1|NM|2823-3^Potássio||7,1|mmol/L|3.5-5.1|H',
+      'OBX|2|NM|TNI^Troponina I||2300|ng/L|<34|HH',
+      'OBX|3|NM|2951-2^Sódio||139|mmol/L|135-145|N'));
+    expect(prisma.resultadoAnalise.create.mock.calls.map((c: any) => c[0].data.critico)).toEqual([true, true, false]);
+    expect(alertas.alertarResultadosCriticos).toHaveBeenCalledWith('d1', [
+      expect.objectContaining({ parametro: 'Potássio', resultado: '7.1 mmol/L', microbiologia: false }),
+      expect.objectContaining({ parametro: 'Troponina I', motivo: expect.stringMatching(/HH/) }),
+    ]);
+    expect(r.efeito).toMatch(/2 crítico\(s\) alertado\(s\)/);
+  });
+
+  it('CLI-01: OBX textual (hemocultura) é guardado como qualitativo e a positiva alerta', async () => {
+    prisma.doente.findUnique.mockResolvedValue(doente());
+    await service.receberMensagem(msg('ORU^R01', pid,
+      'OBX|1|ST|600-7^Hemocultura||Staphylococcus aureus isolado (MRSA)||||||F',
+      'OBX|2|CE|94500-6^Pesquisa de SARS-CoV-2||260415000^Não detetado||||||F'));
+    const dados = prisma.resultadoAnalise.create.mock.calls.map((c: any) => c[0].data);
+    expect(dados[0]).toMatchObject({ parametro: 'Hemocultura', valor: null, valorTexto: 'Staphylococcus aureus isolado (MRSA)', critico: true, painel: 'microbiologia' });
+    expect(dados[1]).toMatchObject({ valorTexto: 'Não detetado', critico: false });
+    expect(alertas.alertarResultadosCriticos).toHaveBeenCalledWith('d1', [expect.objectContaining({ parametro: 'Hemocultura', microbiologia: true })]);
+  });
+
+  it('CLI-01: o OBR fecha o pedido do CuraSphere (resultado final) ou deixa-o em curso (preliminar)', async () => {
+    prisma.doente.findUnique.mockResolvedValue(doente());
+    const exameId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    await service.receberMensagem(msg('ORU^R01', pid, `OBR|1|${exameId}|L123|HEMO^Hemograma|||||||||||||||||||||F`, 'OBX|1|NM|HB^Hemoglobina||12,1|g/dL|12-16|N'));
+    expect(prisma.exame.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [exameId] }, doenteId: 'd1', tipo: 'analise_clinica', estado: { in: ['solicitado', 'em_progresso'] } },
+      data: expect.objectContaining({ estado: 'resultado_disponivel', resultado: 'Hemoglobina: 12.1 g/dL' }),
+    });
+    await service.receberMensagem(msg('ORU^R01', pid, `OBR|1|${exameId}|L123|HEMO^Hemograma|||||||||||||||||||||P`, 'OBX|1|NM|HB^Hemoglobina||12,1|g/dL'));
+    expect(prisma.exame.updateMany.mock.calls[1][0].data).toEqual({ estado: 'em_progresso' });
   });
 });

@@ -2,6 +2,12 @@ import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AlertasService } from '../alertas/alertas.service';
 import { campo, componente, construirAck, lerMensagem, lerPid, lerPv1, type IdentificacaoPid, type Segmento } from './hl7-mensagem';
+import { avaliarResultadoNumerico, avaliarResultadoTexto } from '../exames-lab/resultado-critico';
+
+/** Valor numérico simples ("1,8", "-0.5"); "<0,01", ">1000" e texto ficam como resultado qualitativo. */
+const NUMERICO = /^-?\d+([.,]\d+)?$/;
+/** OBR-25: resultado final (ou corrigido) fecha o pedido; preliminar deixa-o em curso. */
+const ESTADOS_FINAIS = ['F', 'C', ''];
 
 export interface ResultadoHl7 { processado: boolean; tipo: string; efeito?: string; erro?: string; doenteId?: string; ack: string }
 
@@ -150,27 +156,72 @@ export class Hl7Service {
     const doente = await this.encontrarDoente(id);
     if (!doente || !doente.ativo) throw new Error(`ORU^R01: doente não encontrado (HIS ${id.identificadorHis ?? '—'})`);
 
+    // CLI-01 (revisão da equipa, 14/12): os OBX textuais (microbiologia, hemoculturas, pesquisas)
+    // eram saltados em silêncio; os críticos (HH/LL/AA) ficavam gravados sem avisar ninguém; e o
+    // OBR não era lido, por isso o pedido ficava "solicitado" para sempre.
     let criados = 0;
-    for (const obx of segmentos.filter((s) => s.id === 'OBX')) {
-      const parametro = campo(obx, 3);
-      const valorNum = parseFloat(campo(obx, 5).replace(',', '.'));
-      if (isNaN(valorNum)) continue;
-      const estado = campo(obx, 8);
-      const referencia = campo(obx, 7);
+    const criticos: Parameters<AlertasService['alertarResultadosCriticos']>[1] = [];
+    const pedidos: { obr: Segmento; resumo: string[] }[] = [];
+    for (const seg of segmentos) {
+      if (seg.id === 'OBR') { pedidos.push({ obr: seg, resumo: [] }); continue; }
+      if (seg.id !== 'OBX') continue;
+      const id3 = campo(seg, 3);
+      const parametro = componente(id3, 1) || componente(id3, 0) || id3;
+      const bruto = campo(seg, 5).trim();
+      if (!bruto || campo(seg, 11).toUpperCase() === 'D') continue; // sem valor, ou "apagar"
+      const marca = campo(seg, 8).toUpperCase();
+      const unidade = componente(campo(seg, 6), 1) || componente(campo(seg, 6), 0) || '—';
+      const numerico = NUMERICO.test(bruto) && !['ST', 'FT', 'TX', 'CE', 'CWE'].includes(campo(seg, 2).toUpperCase());
+      const valor = numerico ? parseFloat(bruto.replace(',', '.')) : null;
+      // CE/CWE: "código^texto" — guarda o texto; FT/TX podem vir repetidos (~).
+      const valorTexto = numerico ? null : (bruto.includes('^') ? componente(bruto, 1) || componente(bruto, 0) : bruto.split('~').join(' ')).slice(0, 2000);
+      const avaliacao = valor != null
+        ? { ...avaliarResultadoNumerico({ parametro, valor, unidade, marca }), microbiologia: false }
+        : avaliarResultadoTexto({ parametro, texto: valorTexto!, marca });
+      const referencia = campo(seg, 7);
       await this.prisma.resultadoAnalise.create({
         data: {
           doenteId: doente.id,
-          parametro: componente(parametro, 1) || componente(parametro, 0) || parametro,
-          valor: valorNum,
-          unidade: campo(obx, 6) || '—',
-          alterado: ['H', 'L', 'A'].includes(estado),
-          critico: ['HH', 'LL', 'AA'].includes(estado),
+          parametro,
+          valor,
+          valorTexto,
+          unidade,
+          alterado: ['H', 'L', 'A'].includes(marca) || avaliacao.critico,
+          critico: avaliacao.critico,
+          painel: avaliacao.microbiologia ? 'microbiologia' : null,
           observacoes: referencia ? `Ref: ${referencia}` : null,
         },
       });
+      const resultado = valorTexto ?? `${valor} ${unidade}`;
+      pedidos.at(-1)?.resumo.push(`${parametro}: ${resultado}`);
+      if (avaliacao.critico) criticos.push({ parametro, resultado, motivo: avaliacao.motivo!, microbiologia: avaliacao.microbiologia });
       criados++;
     }
-    return { efeito: `${criados} resultado(s) de análise registado(s)`, doenteId: doente.id };
+
+    let fechados = 0;
+    for (const { obr, resumo } of pedidos) fechados += await this.fecharPedido(doente.id, obr, resumo);
+    if (criticos.length > 0) await this.alertas.alertarResultadosCriticos(doente.id, criticos);
+
+    const extras = [criticos.length ? `${criticos.length} crítico(s) alertado(s)` : '', fechados ? `${fechados} pedido(s) atualizado(s)` : ''].filter(Boolean);
+    return { efeito: `${criados} resultado(s) de análise registado(s)${extras.length ? ` — ${extras.join(', ')}` : ''}`, doenteId: doente.id };
+  }
+
+  /**
+   * CLI-01: o OBR emparelha o resultado com o pedido do CuraSphere — OBR-2 (n.º do pedido do
+   * requisitante, que é o id do exame) ou OBR-3 (n.º do laboratório, se o HIS devolver o nosso id).
+   * Só fecha um pedido de análises deste doente; um OBR sem par não é erro (pedido feito fora).
+   */
+  private async fecharPedido(doenteId: string, obr: Segmento, resumo: string[]): Promise<number> {
+    const ids = [componente(campo(obr, 2), 0), componente(campo(obr, 3), 0)].filter((v) => /^[0-9a-f-]{36}$/i.test(v));
+    if (ids.length === 0) return 0;
+    const final = ESTADOS_FINAIS.includes(campo(obr, 25).toUpperCase());
+    const r = await this.prisma.exame.updateMany({
+      where: { id: { in: ids }, doenteId, tipo: 'analise_clinica', estado: { in: ['solicitado', 'em_progresso'] } },
+      data: final
+        ? { estado: 'resultado_disponivel', dataResultado: new Date(), resultado: resumo.join('; ').slice(0, 4000) || null }
+        : { estado: 'em_progresso' },
+    });
+    return r.count;
   }
 
   async listarMensagens(skip = 0, take = 50) {
