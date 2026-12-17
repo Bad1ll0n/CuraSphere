@@ -113,9 +113,20 @@ function mudar(novo: Partial<EstadoFila>) {
   agendar();
 }
 
-/** A fila vista por quem tem sessão: os registos de outro utilizador não se mostram nem enviam. */
+/**
+ * A fila vista por quem tem sessão: os registos de outro utilizador não se mostram nem enviam.
+ *
+ * É o `getSnapshot` do `useSyncExternalStore` (FilaRegistos, no layout do dashboard): tem de
+ * devolver o MESMO objeto enquanto nada muda. Devolver um objeto novo a cada chamada fazia o React
+ * re-renderizar sem fim (erro #185, "Maximum update depth exceeded") e o dashboard inteiro caía em
+ * "Algo correu mal" logo após o login.
+ */
+let vista: { base: EstadoFila; dono: string | null; fila: EstadoFila } | null = null;
 export function lerFila(): EstadoFila {
-  return { ...estado, pendentes: doDono() };
+  if (!vista || vista.base !== estado || vista.dono !== donoAtual) {
+    vista = { base: estado, dono: donoAtual, fila: { ...estado, pendentes: doDono() } };
+  }
+  return vista.fila;
 }
 
 export function ouvirFila(fn: () => void): () => void {

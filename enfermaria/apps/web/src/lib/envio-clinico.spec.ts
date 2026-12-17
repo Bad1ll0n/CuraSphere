@@ -133,3 +133,22 @@ describe('fila de registos com dono (FE-02)', () => {
     expect(pendentesDe('enf-a')).toBe(1);
   });
 });
+
+// O getSnapshot do useSyncExternalStore tem de ser estável: um objeto novo a cada leitura deixava
+// o React em ciclo infinito (erro #185) e o dashboard caía logo após o login.
+describe('lerFila — vista estável para o useSyncExternalStore', () => {
+  it('devolve o mesmo objeto enquanto nada muda, e um novo quando a fila ou o dono mudam', async () => {
+    const a = lerFila();
+    expect(lerFila()).toBe(a);
+    post.mockRejectedValueOnce(semResposta());
+    await enviarRegisto('/x', {}, { chave: 'k1', descricao: 'x' });
+    const b = lerFila();
+    expect(b).not.toBe(a);
+    expect(lerFila()).toBe(b);
+    definirDonoFila('enf-b');
+    const c = lerFila();
+    expect(c).not.toBe(b);
+    expect(c.pendentes).toHaveLength(0);
+    expect(lerFila()).toBe(c);
+  });
+});
