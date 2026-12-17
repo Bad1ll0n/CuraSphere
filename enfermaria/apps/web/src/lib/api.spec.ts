@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import api, { definirAoExpirarSessao } from './api';
+import api, { aoEscrever, definirAoExpirarSessao } from './api';
 
 // O 401 antes de haver sessão (código MFA ou passkey recusados) tem de chegar ao ecrã de login.
 // Antes tentava renovar a sessão, falhava e recarregava o /login sem mostrar o erro.
@@ -103,5 +103,30 @@ describe('api — tempo máximo dos pedidos', () => {
     expect(visto?.timeout).toBe(8_000);
     await api.post('/x', new FormData());
     expect(visto?.timeout).toBe(120_000);
+  });
+});
+
+// UX-06: a faixa e o NEWS2 do cabeçalho relêem-se depois de qualquer escrita bem-sucedida.
+describe('api — aviso de escrita (UX-06)', () => {
+  const adaptadorOriginal = api.defaults.adapter;
+  afterEach(() => { api.defaults.adapter = adaptadorOriginal; jest.restoreAllMocks(); });
+
+  it('avisa nas escritas bem-sucedidas e não nas leituras nem nos erros', async () => {
+    jest.spyOn(axios, 'get').mockResolvedValue({ data: { token: 'csrf' } });
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/falha') {
+        throw new AxiosError('400', undefined, config, null, { status: 400, statusText: 'Bad', data: {}, headers: {}, config });
+      }
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+    };
+    const vistos: string[] = [];
+    const cancelar = aoEscrever((url) => vistos.push(url));
+    await api.get('/resumo/doente/d1/faixa');
+    await api.post('/sinais-vitais/d1', {});
+    await api.patch('/alergias/a1', {});
+    await expect(api.post('/falha', {})).rejects.toBeTruthy();
+    cancelar();
+    await api.post('/depois', {});
+    expect(vistos).toEqual(['/sinais-vitais/d1', '/alergias/a1']);
   });
 });

@@ -927,6 +927,7 @@
     "fallRisk": "Risco de queda {risco} (Morse {pontuacao})",
     "recordedAt": "Registado às {hora}",
     "revokeDnr": "Revogar DNR",
+    "overdue": "há {h} h · em atraso",
     "recordDnr": "Registar DNR"
   },
   "administer": {
