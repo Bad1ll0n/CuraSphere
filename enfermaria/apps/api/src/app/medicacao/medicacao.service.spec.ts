@@ -808,4 +808,25 @@ describe('MedicacaoService', () => {
       expect(r.falhas.some(f => f.certo === 'Medicamento certo')).toBe(true);
     });
   });
+  // BE-04 (revisão da equipa, 14/12): a cópia antiga da regra de turno usava a hora do servidor
+  // (UTC) e fronteiras às 16:30/23:30 — às 08:10 de Lisboa, em julho, o MAR devolvia a noite.
+  describe('mar() — turno pela regra única, na hora de Lisboa (BE-04)', () => {
+    afterEach(() => jest.useRealTimers());
+    const filtroDoPedido = () => mockPrisma.atribuicaoHorarioTurno.findMany.mock.calls[0][0].where.horarioTurno.OR;
+
+    it('08:10 de Lisboa em julho (07:10 UTC): manhã do dia, mais a noite que está a sair', async () => {
+      jest.useFakeTimers({ now: new Date('2026-07-15T07:10:00Z'), doNotFake: ['nextTick', 'setImmediate'] });
+      await service.mar('enf-1');
+      const janelas = filtroDoPedido();
+      expect(janelas.map((j: any) => j.tipo)).toEqual(['manha', 'noite']);
+      expect(janelas[0].data.gte.toISOString().slice(0, 10)).toBe('2026-07-15');
+      expect(janelas[1].data.gte.toISOString().slice(0, 10)).toBe('2026-07-14');
+    });
+
+    it('23:40 de Lisboa em janeiro: ainda a tarde (acaba às 24:00), não a noite', async () => {
+      jest.useFakeTimers({ now: new Date('2026-01-15T23:40:00Z'), doNotFake: ['nextTick', 'setImmediate'] });
+      await service.mar('enf-1');
+      expect(filtroDoPedido().map((j: any) => j.tipo)).toEqual(['tarde']);
+    });
+  });
 });

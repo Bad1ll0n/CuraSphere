@@ -138,7 +138,7 @@ export class RgpdService {
   }
 
   /** Diário: limpa o quiosque; informa o DPO (qualidade) dos elegíveis; anonimiza só se configurado. */
-  @Cron('30 3 * * *')
+  @Cron('30 3 * * *', { timeZone: 'Europe/Lisbon' })
   async aplicarRetencao(agora = new Date()) {
     if (!(await this.prisma.tryBecomeLeader('rgpd-retencao', 23 * 3600_000))) return null;
     const quiosque = await this.limparQuiosque(agora);

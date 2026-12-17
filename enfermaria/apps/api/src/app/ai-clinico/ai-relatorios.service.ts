@@ -155,7 +155,7 @@ export class AiRelatoriosService {
 
   // ── 16. AI Feedback Analysis — cron semanal ──────────────────────────────────
 
-  @Cron('0 8 * * 1')
+  @Cron('0 8 * * 1', { timeZone: 'Europe/Lisbon' })
   async analisarFeedbackSemanal(): Promise<void> {
     if (!(await this.prisma.tryBecomeLeader('feedback-semanal', 3_600_000))) return;
 
@@ -244,7 +244,7 @@ export class AiRelatoriosService {
     }
   }
 
-  @Cron('0 8 * * 1')
+  @Cron('0 8 * * 1', { timeZone: 'Europe/Lisbon' })
   async relatorioSemanalOutcomes(): Promise<void> {
     if (!(await this.prisma.tryBecomeLeader('outcomes-semanal', 3_600_000))) return;
 

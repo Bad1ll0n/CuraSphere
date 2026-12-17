@@ -1,9 +1,9 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import type { Prisma, TipoTurno } from '../../generated/prisma';
+import type { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantContextService } from '../prisma/tenant-context.service';
 import { AcessoLeituraService } from '../common/auditoria/acesso-leitura.service';
-import { chaveDiaClinico } from '../common/clinico/dia-clinico.helper';
+import { filtroHorarioTurnoAtivo } from '../common/clinico/turno-em-curso';
 import { classificarTomas, JANELA_ANTES_MS, tomasPlaneadas, type EstadoToma } from '../medicacao/posologia';
 import { ROLES_CHEFIAS } from '@org/shared';
 import { eAltoRisco } from '../medicacao/alto-risco';
@@ -38,17 +38,6 @@ export interface DoenteFolha {
 export interface FolhaContingencia {
   geradaEm: string; validaAte: string; ambito: 'meus-doentes' | 'servico'; servico: string | null;
   geradaPor: string | null; doentes: DoenteFolha[];
-}
-
-/** Mesma fronteira de turno que o MAR (`MedicacaoService.mar`). */
-function turnoAtual(agora: Date): { tipo: TipoTurno; dia: string } {
-  const min = agora.getHours() * 60 + agora.getMinutes();
-  const ref = new Date(agora);
-  let tipo: TipoTurno;
-  if (min >= 8 * 60 && min < 16 * 60 + 30) tipo = 'manha';
-  else if (min >= 16 * 60 && min < 23 * 60 + 30) tipo = 'tarde';
-  else { tipo = 'noite'; if (min < 8 * 60 + 30) ref.setDate(ref.getDate() - 1); }
-  return { tipo, dia: chaveDiaClinico(ref) };
 }
 
 /**
@@ -88,12 +77,9 @@ export class ContingenciaService {
       filtro = { cama: { servico } };
     } else {
       // Os doentes atribuídos a este profissional no turno actual — o mesmo âmbito do MAR.
-      const { tipo, dia } = turnoAtual(agora);
+      // BE-04: a regra única de turno (hora de Lisboa, passagem incluída), como o MAR.
       const atrib = await this.prisma.atribuicaoHorarioTurno.findMany({
-        where: {
-          utilizadorId: u.sub,
-          horarioTurno: { tipo, data: { gte: new Date(`${dia}T00:00:00.000Z`), lte: new Date(`${dia}T23:59:59.999Z`) } },
-        },
+        where: { utilizadorId: u.sub, horarioTurno: filtroHorarioTurnoAtivo(agora) },
         select: { doenteId: true },
         take: 500,
       });
