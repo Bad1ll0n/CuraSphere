@@ -975,6 +975,58 @@
     "noAlerts": "Sem alertas de dose, interação, duplicação ou alergia.",
     "otherActive": "Outras prescrições ativas ({n})"
   },
+  "reconciliation": {
+    "reconciliationMoved": "A reconciliação à admissão faz-se agora na ficha de cada doente (separador Medicação), por medicamento e com prazo de 24 h. Aqui ficam só os registos antigos por aprovar.",
+    "title": "Medicação habitual (reconciliação à admissão)",
+    "state": {
+      "por_colher": "por colher",
+      "por_decidir": "{n} por decidir",
+      "reconciliada": "reconciliada"
+    },
+    "deadline": "prazo {quando}",
+    "doneAt": "reconciliada {quando}",
+    "late": "fora das 24 h",
+    "loadError": "Não foi possível carregar a medicação habitual.",
+    "error": "Não foi possível registar",
+    "added": "Medicamento habitual registado",
+    "decided": "Decisão registada",
+    "removed": "Linha removida",
+    "noneRecorded": "Registado: sem medicação habitual",
+    "noneConfirmed": "Sem medicação habitual (confirmado {quando}).",
+    "none": "Sem medicação habitual",
+    "name": "Medicamento",
+    "namePlaceholder": "Medicamento habitual (ex.: Metformina 850 mg)",
+    "dose": "Dose",
+    "dosePlaceholder": "Dose",
+    "frequency": "Frequência",
+    "frequencyPlaceholder": "Frequência",
+    "source": "Fonte",
+    "add": "Adicionar",
+    "sourceOpt": {
+      "doente": "doente",
+      "familia": "família",
+      "lista_medicacao": "lista de medicação",
+      "receita_pem": "receita (PEM)",
+      "outro": "outra"
+    },
+    "collected": "{fonte} · colhida por {nome}",
+    "remove": "Remover",
+    "decision": {
+      "manter": "Manter",
+      "suspender": "Suspender",
+      "alterar": "Alterar",
+      "substituir": "Substituir"
+    },
+    "decidedBy": "decidido por {nome}",
+    "decisionLabel": "Decisão",
+    "linkLabel": "Prescrição do internamento",
+    "linkPick": "Prescrição do internamento…",
+    "linkNone": "Prescreva primeiro no separador Medicação",
+    "noteLabel": "Nota",
+    "notePlaceholder": "Nota (opcional)",
+    "reasonPlaceholder": "Motivo da suspensão (obrigatório)",
+    "decide": "Decidir"
+  },
   "idBand": {
     "dnrPrompt": "Fundamentação da decisão de não reanimar (fica registada):",
     "dnrRevokedNote": "Decisão revogada",

@@ -212,6 +212,8 @@ model Utilizador {
   relatoriosPassagemCriados          RelatorioPassagemTurno[]    @relation("RelatorioPassagemCriado")
   relatoriosPassagemConfirmados      RelatorioPassagemTurno[]    @relation("RelatorioPassagemConfirmado")
   reconciliacoesCriadas              ReconciliacaoMedicacao[]    @relation("ReconciliacoesCriadas")
+  medicacaoHabitualColhida           MedicacaoHabitual[]         @relation("MedicacaoHabitualColhida")
+  medicacaoHabitualDecidida          MedicacaoHabitual[]         @relation("MedicacaoHabitualDecidida")
   reconciliacoesAprovadas            ReconciliacaoMedicacao[]    @relation("ReconciliacoesAprovadas")
   acessosFamiliaresCriados           AcessoFamiliar[]            @relation("AcessoFamiliarCriado")
   consentimentosTratamentoRegistados ConsentimentoTratamento[]   @relation("ConsentimentoTratamentoRegistado")
@@ -309,6 +311,8 @@ model Doente {
   // UX-23: utente não identificado à entrada ("Desconhecido AAAA-MM-DD #N"); funde-se depois.
   identificacaoProvisoria Boolean      @default(false)
   dataAdmissao            DateTime     @default(now())
+  /// CLI-07: confirmado à admissão que o doente não toma medicação habitual.
+  semMedicacaoHabitualEm  DateTime?
   dataAltaPrevista        DateTime?
   dataAlta                DateTime?
   ativo                   Boolean      @default(true)
@@ -355,6 +359,7 @@ model Doente {
   passagensTurno           PassagemTurno[]
   sinaisVitais             SinalVital[]
   glicemias                GlicemiaCapilar[]
+  medicacaoHabitual        MedicacaoHabitual[]
   leiturasMonitor          LeituraMonitor[]
   referenciacoes           ReferenciacaoContinuidade[]
   ensinos                  EnsinoDoente[]
@@ -786,6 +791,7 @@ model Medicacao {
   descontinuadoPor  Utilizador?             @relation("MedicacaoDescontinuacao", fields: [descontinuadoPorId], references: [id], onDelete: SetNull)
   overrideAlergenio Alergia?                @relation("MedicacaoOverrideAlergia", fields: [overrideAlergenioId], references: [id], onDelete: SetNull)
   registos          RegistoMedicacao[]
+  continuaHabitual  MedicacaoHabitual[]
   stewardship       StewardshipAntibiotico?
 
   @@index([doenteId, overrideAlergia])
@@ -3333,6 +3339,35 @@ model ReconciliacaoMedicacao {
 
   @@index([doenteId])
   @@map("reconciliacoes_medicacao")
+}
+
+/// CLI-07 — reconciliação terapêutica à admissão, por medicamento habitual: quem colheu, de que
+/// fonte, e a decisão do médico (manter, suspender, alterar, substituir) ligada à prescrição do
+/// internamento. Prazo: 24 h desde a admissão (Norma DGS 018/2016).
+model MedicacaoHabitual {
+  id            String      @id @default(uuid())
+  doenteId      String
+  doente        Doente      @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  nome          String      @db.VarChar(200)
+  dose          String?     @db.VarChar(100)
+  via           String?     @db.VarChar(40)
+  frequencia    String?     @db.VarChar(60)
+  fonte         String // doente | familia | lista_medicacao | receita_pem | outro
+  colhidaPorId  String
+  colhidaPor    Utilizador  @relation("MedicacaoHabitualColhida", fields: [colhidaPorId], references: [id], onDelete: Restrict)
+  colhidaEm     DateTime    @default(now())
+  decisao       String? // manter | suspender | alterar | substituir
+  decisaoNota   String?     @db.VarChar(500)
+  decididaPorId String?
+  decididaPor   Utilizador? @relation("MedicacaoHabitualDecidida", fields: [decididaPorId], references: [id], onDelete: SetNull)
+  decididaEm    DateTime?
+  /// A prescrição do internamento que a continua, altera ou substitui.
+  medicacaoId   String?
+  medicacao     Medicacao?  @relation(fields: [medicacaoId], references: [id], onDelete: SetNull)
+  deletedAt     DateTime?
+
+  @@index([doenteId])
+  @@map("medicacao_habitual")
 }
 
 // ─── Session 49: Relatório de Passagem de Turno ───────────────────────────────
