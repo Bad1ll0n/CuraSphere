@@ -32,7 +32,7 @@ import { FaturacaoPanel } from './components/faturacao-panel';
 import { FeridasPanel } from './components/feridas-panel';
 import { TransfusaoPanel } from './components/transfusao-panel';
 import { OncologiaPanel } from './components/oncologia-panel';
-import { SinaisVitaisPanel, PediatriaPanel, BalancoHidricoPanel, MaternidadePanel, DialisePanel, PlanoCuidadosPanel, GlicemiasPanel, ReconciliacaoAdmissaoPanel } from './components/paineis-diferidos';
+import { SinaisVitaisPanel, PediatriaPanel, BalancoHidricoPanel, MaternidadePanel, DialisePanel, PlanoCuidadosPanel, GlicemiasPanel, ReconciliacaoAdmissaoPanel, ContencaoPanel } from './components/paineis-diferidos';
 import { calcIdade, InfoRow } from './components/ficha-util';
 import { SepsisPanel } from './components/sepsis-panel';
 import { PlanoAltaPanel } from './components/plano-alta-panel';
@@ -825,12 +825,12 @@ export default function DoenteDetalhe() {
       {separador === 'cuidados' && (
         <div role="tabpanel" className="painel-ficha" id="painel-cuidados" aria-labelledby="tab-cuidados">
           <PanelErrorBoundary name="Plano de cuidados"><PlanoCuidadosPanel doenteId={id!} podeEditar={['enfermeiro', 'chefe_enfermeiros'].includes(utilizador?.role ?? '')} /></PanelErrorBoundary>
+          <PanelErrorBoundary name="Contenção"><ContencaoPanel doenteId={id!} utilizador={utilizador} /></PanelErrorBoundary>{/* CLI-08 */}
         </div>
       )}
 
       {separador === 'notas' && (
         <div role="tabpanel" className="painel-ficha" id="painel-notas" aria-labelledby="tab-notas">
-          {/* Notas Clínicas SOAP */}
           <PanelErrorBoundary name="Notas Clínicas">
             <NotasClinicasPanel doenteId={id!} utilizador={utilizador} />
           </PanelErrorBoundary>

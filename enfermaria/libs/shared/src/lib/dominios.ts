@@ -15,6 +15,7 @@
 import { LETRA_SENHA } from './senhas.js';
 import { MOMENTOS_GLICEMIA } from './glicemia.js';
 import { DECISOES_MEDICACAO_HABITUAL, FONTES_MEDICACAO_HABITUAL } from './reconciliacao.js';
+import { TIPOS_CONTENCAO } from './contencao.js';
 
 export const TIPOS_SENHA = Object.keys(LETRA_SENHA) as readonly string[];
 export const PRIORIDADES_SENHA = ['normal', 'prioritario', 'senior'] as const;
@@ -57,4 +58,5 @@ export const DOMINIOS: Record<string, readonly string[]> = {
   'GlicemiaCapilar.momento': MOMENTOS_GLICEMIA,
   'MedicacaoHabitual.fonte': FONTES_MEDICACAO_HABITUAL,
   'MedicacaoHabitual.decisao': DECISOES_MEDICACAO_HABITUAL,
+  'Contencao.tipo': TIPOS_CONTENCAO,
 };

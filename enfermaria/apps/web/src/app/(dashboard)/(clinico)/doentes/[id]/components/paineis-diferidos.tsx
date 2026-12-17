@@ -9,6 +9,7 @@ export const SinaisVitaisPanel = dynamic(() => import('./sinais-vitais-panel').t
 export const PediatriaPanel = dynamic(() => import('./pediatria-panel').then((m) => m.PediatriaPanel));
 export const BalancoHidricoPanel = dynamic(() => import('./balanco-hidrico-panel').then((m) => m.BalancoHidricoPanel));
 export const ReconciliacaoAdmissaoPanel = dynamic(() => import('./reconciliacao-admissao-panel').then((m) => m.ReconciliacaoAdmissaoPanel)); // CLI-07
+export const ContencaoPanel = dynamic(() => import('./contencao-panel').then((m) => m.ContencaoPanel)); // CLI-08
 export const GlicemiasPanel = dynamic(() => import('./glicemias-panel').then((m) => m.GlicemiasPanel)); // CLI-02
 export const MaternidadePanel = dynamic(() => import('./maternidade-panel').then((m) => m.MaternidadePanel));
 export const DialisePanel = dynamic(() => import('./dialise-panel').then((m) => m.DialisePanel));

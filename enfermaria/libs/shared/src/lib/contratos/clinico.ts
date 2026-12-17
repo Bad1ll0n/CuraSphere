@@ -40,6 +40,8 @@ export interface FaixaDoente<D = string> {
   riscoUlcera: { risco: string; pontuacao: number } | null;
   news2: News2Resumo<D> | null;
   sinalizacoes: { motivo: string; nivelUrgencia: string }[];
+  /** CLI-08: contenção em curso (expirada = a validade passou sem reavaliação médica). */
+  contencao?: { tipo: string; dispositivo: string; validaAte: D; expirada: boolean } | null;
   /** UX-03: há um alerta de sépsis por resolver. */
   sepsisAtiva: boolean;
 }

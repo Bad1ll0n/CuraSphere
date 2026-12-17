@@ -40,10 +40,12 @@ export class ResumoDoenteService {
         avaliacoesRisco: { orderBy: { criadaEm: 'desc' }, take: 6, select: { tipo: true, risco: true, pontuacao: true } },
         sinalizacoes: { where: { resolvida: false }, select: { motivo: true, nivelUrgencia: true }, take: 3 },
         alertasSepsis: { where: { resolvido: false }, select: { id: true }, take: 1 },
+        contencoes: { where: { terminadaEm: null }, select: { tipo: true, dispositivo: true, validaAte: true }, take: 1 },
       },
     });
     if (!d) throw new NotFoundException(`Doente (ID ${doenteId}) não encontrado`);
     const [sv, svAnt] = d.sinaisVitais;
+    const contencao = (d.contencoes ?? [])[0];
     const morse = d.avaliacoesRisco.find((r) => r.tipo === 'morse');
     const braden = d.avaliacoesRisco.find((r) => r.tipo === 'braden');
     const resumoAlergias = { estado: d.avaliacaoAlergias, lista: d.alergias };
@@ -58,6 +60,7 @@ export class ResumoDoenteService {
       news2: sv ? { valor: sv.news2, em: sv.data, tendencia: tendencia(sv.news2, svAnt?.news2) } : null,
       sinalizacoes: d.sinalizacoes,
       sepsisAtiva: (d.alertasSepsis ?? []).length > 0, // UX-03
+      contencao: contencao ? { ...contencao, expirada: contencao.validaAte.getTime() < Date.now() } : null, // CLI-08
     };
   }
 
