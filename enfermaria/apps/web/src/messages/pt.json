@@ -872,7 +872,8 @@
     "notValidatedButton": "Administrar 1.ª dose",
     "notValidatedPlaceholder": "Ex.: dor 9/10, farmácia sem turno até às 8h",
     "emptyActionAssignments": "Ver atribuições",
-    "emptyActionPatients": "Ver doentes do serviço"
+    "emptyActionPatients": "Ver doentes do serviço",
+    "highRisk": "alto risco"
   },
   "myShift": {
     "downtimeSheet": "Folha de contingência",
@@ -946,11 +947,15 @@
     "dueAt": " · Toma das <b>{hora}</b>",
     "highRisk": "⚠️ Medicamento de ALTO RISCO — dupla verificação obrigatória",
     "doubleCheck": "Outro profissional confirmou de forma independente doente, fármaco, dose, via e hora.",
-    "checkerPlaceholder": "Nome ou n.º de funcionário de quem verificou",
-    "checkerLabel": "Profissional que fez a dupla verificação",
+    "checkerPlaceholder": "N.º de funcionário de quem verificou",
+    "checkerLabel": "Número de funcionário do segundo profissional",
     "fiveRights": "5 certos",
     "recording": "A registar…",
-    "record_": "Registar administração"
+    "record_": "Registar administração",
+    "checkerCodePlaceholder": "Código (6 dígitos)",
+    "checkerCodeLabel": "Código do autenticador do segundo profissional",
+    "checkerHint": "O segundo profissional confirma com o código do seu autenticador — fica identificado no registo.",
+    "notes": "Observações (opcional)"
   },
   "bcma": {
     "title": "Leitura à cabeceira",

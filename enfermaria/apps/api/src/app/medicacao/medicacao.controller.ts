@@ -20,6 +20,8 @@ import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 import { PrismaService } from '../prisma/prisma.service';
 import { tomasDoTurno } from './tomas-do-turno';
 import { GlicemiasService, exigirEsquemaInsulinaValido } from '../glicemias/glicemias.service';
+import { verificarSegundoProfissional } from './dupla-verificacao';
+import { eAltoRisco } from './alto-risco';
 
 export class VerificarLeituraDto {
   @IsUUID() @IsOptional() doenteId?: string;
@@ -102,7 +104,11 @@ export class MedicacaoController {
     // (até 60 min); o cálculo fica no registo. A dose prescrita é a máxima, por isso não se compara.
     const notaEsquema = await this.glicemias.confirmarDoseEsquema(id, dto.dose);
     if (notaEsquema) dto = { ...dto, dose: undefined, observacoes: [notaEsquema, dto.observacoes].filter(Boolean).join(' · ') };
-    return this.medicacaoService.registarAdministracao({
+    // FE-03: alto risco — dupla verificação por um segundo profissional autenticado (ver dupla-verificacao.ts).
+    const med = await this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true } });
+    const segundo = med ? await verificarSegundoProfissional(this.prisma, med, req.user.sub, { numeroFuncionario: dto.segundoVerificadorNumero, totpCode: dto.segundoVerificadorTotp }) : null;
+    if (segundo) dto = { ...dto, observacoes: [`Alto risco — dupla verificação: ${segundo.nome} (n.º ${segundo.numeroFuncionario})`, dto.observacoes].filter(Boolean).join(' · ') };
+    const registo = await this.medicacaoService.registarAdministracao({
       medicacaoId: id,
       doenteId: dto.doenteId,
       administradoPorId: req.user.sub,
@@ -119,6 +125,10 @@ export class MedicacaoController {
       leituraExcecao: dto.leituraExcecao,
       ocorridoEm: dto.ocorridoEm,
     });
+    if (segundo) {
+      await this.prisma.registoMedicacao.update({ where: { id: registo.id }, data: { segundoVerificadorId: segundo.id } });
+    }
+    return registo;
   }
 
   /** UX-08: verificar à cabeceira o que o leitor leu (pulseira, embalagem) antes de administrar. */
@@ -184,8 +194,9 @@ export class MedicacaoController {
   }
 
   @Get('mar')
-  mar(@Request() req: PedidoAutenticado) {
-    return this.medicacaoService.mar(req.user.sub);
+  async mar(@Request() req: PedidoAutenticado) {
+    // FE-03: o MAR sinaliza o alto risco (antes só a grelha do turno o fazia) — o diálogo pede a dupla verificação.
+    return (await this.medicacaoService.mar(req.user.sub)).map((l) => ({ ...l, altoRisco: eAltoRisco(l.nome) }));
   }
 
   @Roles('farmaceutico')

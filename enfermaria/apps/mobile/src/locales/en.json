@@ -50,7 +50,13 @@
     "allGiven": "All medication given",
     "bed": "Bed {{cama}}",
     "administer": "Administer",
-    "recordFallback": "Could not record the administration."
+    "recordFallback": "Could not record the administration.",
+    "queuedTitle": "Saved on this device",
+    "queuedBody": "It will be sent when the server responds.",
+    "firstDoseTitle": "Prescription not yet validated",
+    "firstDoseBody": "Pharmacy has not validated this prescription yet. First dose only, if urgent.",
+    "firstDoseLabel": "Why the first dose is urgent",
+    "firstDoseButton": "Give first dose"
   },
   "a11y": {
     "back": "Back",

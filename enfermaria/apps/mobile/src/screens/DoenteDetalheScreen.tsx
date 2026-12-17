@@ -198,8 +198,10 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
         await api.patch(`/medicacao/${pedido.id}/descontinuar`, { motivo: texto });
         await carregar();
       } else {
-        await api.post(`/medicacao/${pedido.id}/administrar`, { ...pedido.corpo, justificacaoNaoValidada: texto });
-        Alert.alert('Registado', 'Administração registada com sucesso');
+        // FE-04: também pela fila com Idempotency-Key — a repetição não grava duas vezes.
+        const r = await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${pedido.id}/administrar`, body: { ...pedido.corpo, justificacaoNaoValidada: texto } }, isOnline);
+        if (r === 'em-fila') Alert.alert('Guardado localmente', 'Será enviado quando o servidor responder.');
+        else Alert.alert('Registado', 'Administração registada com sucesso');
       }
     } catch (e: any) {
       registarFalhaSilenciosa('DoenteDetalheScreen.confirmarMotivo', e);

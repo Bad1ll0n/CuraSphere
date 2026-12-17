@@ -3,9 +3,24 @@ import { registarFalha, registarSucesso } from './estado-ligacao';
 
 const API_BASE = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'}/v1`;
 
+// FE-05 (revisão da equipa, 14/12): sem tempo máximo, numa Wi-Fi que aceita a ligação e não
+// responde, "A registar…" ficava a girar minutos e o registo nunca entrava na fila. Agora uma
+// escrita desiste aos 15 s (leituras aos 8 s; envios de ficheiros aos 2 min) e, sem resposta,
+// `enviarRegisto` trata-a como transitória: o registo fica guardado para enviar.
+export const TEMPO_MAXIMO_ESCRITA_MS = 15_000;
+export const TEMPO_MAXIMO_LEITURA_MS = 8_000;
+const TEMPO_MAXIMO_FICHEIRO_MS = 120_000;
+
 const api = axios.create({
   baseURL: API_BASE,
   withCredentials: true,
+  timeout: TEMPO_MAXIMO_ESCRITA_MS,
+});
+
+api.interceptors.request.use((config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) config.timeout = TEMPO_MAXIMO_FICHEIRO_MS;
+  else if ((config.method ?? 'get') === 'get' && config.timeout === TEMPO_MAXIMO_ESCRITA_MS) config.timeout = TEMPO_MAXIMO_LEITURA_MS;
+  return config;
 });
 
 let csrfToken: string | null = null;

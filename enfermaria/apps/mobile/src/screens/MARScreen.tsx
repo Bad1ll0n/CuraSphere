@@ -15,6 +15,9 @@ import type { LinhaMar } from '@org/shared';
 import { administradaHoje } from '../lib/mar';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
 import { corpoAdministracao } from '../lib/administracao';
+import { enviarOuEnfileirar } from '../lib/mutation-queue';
+import { useNetworkStatus } from '../lib/network';
+import ModalMotivo from './doente-detalhe/modals/ModalMotivo';
 import i18n from '../lib/i18n';
 import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
 
@@ -41,6 +44,9 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [filtro, setFiltro] = useState<'pendentes' | 'todas'>('pendentes');
   const [erroCarga, setErroCarga] = useState(false);
+  const isOnline = useNetworkStatus();
+  // QA-15: 1.ª dose de uma prescrição por validar — o servidor pede a justificação (409).
+  const [primeiraDose, setPrimeiraDose] = useState<null | { id: string; corpo: object }>(null);
 
   // A6: o `catch` vazio fazia uma falha de rede terminar em "Todas as medicações
   // administradas", com um visto verde — o pior falso negativo possível num MAR.
@@ -59,18 +65,32 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
   useFocusEffect(useCallback(() => { carregar(); }, []));
 
   // PROD-16: administrar passa pela lista dos 5 certos (atestação), com a hora do ato.
-  const administrar = async ({ id }: MedicacaoAConfirmar) => {
-    const linha = aConfirmar;
-    setAConfirmar(null);
-    if (!linha) return;
+  // FE-04 (revisão da equipa, 14/12): o MAR do telemóvel fazia `api.post` directo — sem
+  // Idempotency-Key nem fila: com a API em baixo ou a rede a cair a meio, a administração
+  // perdia-se, ou repetir gravava-a duas vezes. Agora segue o caminho dos outros ecrãs.
+  const enviarAdministracao = async (id: string, corpo: object) => {
     try {
-      await api.post(`/medicacao/${id}/administrar`, corpoAdministracao(linha.doente.id, { atestado: true }));
+      if (await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${id}/administrar`, body: corpo }, isOnline) === 'em-fila') {
+        Alert.alert(t('mar.queuedTitle'), t('mar.queuedBody'));
+      }
       await carregar();
     } catch (e: any) {
+      if (e?.response?.status === 409 && /justificacaoNaoValidada/.test(e?.response?.data?.message ?? '')) {
+        setPrimeiraDose({ id, corpo });
+        return;
+      }
       registarFalhaSilenciosa('MARScreen.administrar', e);
       const motivo = e?.response?.data?.message ?? t('mar.recordFallback');
       Alert.alert(t('administer.notRecordedTitle'), `${motivo}\n\n${t('administer.checkRecord')}`);
     }
+  };
+
+  const administrar = async ({ id }: MedicacaoAConfirmar) => {
+    const linha = aConfirmar;
+    setAConfirmar(null);
+    if (!linha) return;
+    // A hora do ATO é capturada aqui, na confirmação — não quando a fila for enviada.
+    await enviarAdministracao(id, corpoAdministracao(linha.doente.id, { atestado: true }));
   };
 
   if (loading) return <View style={s.centro}><ActivityIndicator size="large" color="#2563eb" /></View>;
@@ -83,8 +103,22 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
 
   return (
     <View style={s.container}>
-      <ModalCincoCertos medicacao={aConfirmar} doente={{ nome: aConfirmar?.doente.nome ?? '' }}
+      <ModalCincoCertos medicacao={aConfirmar} doente={{ nome: aConfirmar?.doente.nome ?? '' }} offline={!isOnline}
         onConfirmar={administrar} onCancelar={() => setAConfirmar(null)} />
+      <ModalMotivo
+        visible={!!primeiraDose}
+        titulo={t('mar.firstDoseTitle')}
+        descricao={t('mar.firstDoseBody')}
+        rotulo={t('mar.firstDoseLabel')}
+        botao={t('mar.firstDoseButton')}
+        minimo={10}
+        onCancelar={() => setPrimeiraDose(null)}
+        onConfirmar={(texto) => {
+          const p = primeiraDose;
+          setPrimeiraDose(null);
+          if (p) void enviarAdministracao(p.id, { ...p.corpo, justificacaoNaoValidada: texto });
+        }}
+      />
       <View style={s.header}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={i18n.t('a11y.back')} onPress={onVoltar} style={s.voltarBtn}>
           <Ionicons name="arrow-back" size={22} color="#fff" />

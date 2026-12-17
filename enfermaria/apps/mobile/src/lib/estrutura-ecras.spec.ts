@@ -105,3 +105,13 @@ describe('PERF-17 — listas longas virtualizadas', () => {
     expect(comScrollRefresh).toEqual([]);
   });
 });
+
+// FE-04 (revisão da equipa, 14/12): o MAR fazia `api.post` directo para administrar — sem
+// Idempotency-Key nem fila, a administração perdia-se com a API em baixo, ou repetir gravava-a
+// duas vezes. Nenhum ecrã regista uma administração fora de `enviarOuEnfileirar`.
+describe('FE-04 — administrar passa pela fila com idempotência', () => {
+  it('nenhum ecrã faz api.post directo para /administrar', () => {
+    const directos = ecras(RAIZ).filter((f) => /api\.post\(\s*`\/medicacao\/[^`]*\/administrar`/.test(semComentarios(readFileSync(f, 'utf8'))));
+    expect(directos.map((f) => relative(RAIZ, f))).toEqual([]);
+  });
+});

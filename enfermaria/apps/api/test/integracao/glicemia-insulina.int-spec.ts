@@ -1,4 +1,5 @@
-import { arrancar, parar, entrar, criarDoenteInternado, Contexto, DoenteFixture } from './app-teste';
+import { generate } from 'otplib';
+import { arrancar, parar, entrar, criarDoenteInternado, idDe, reservarJanela, SEGREDO_TOTP, Contexto, DoenteFixture } from './app-teste';
 
 /**
  * CLI-02 (revisão da equipa, 14/12) — glicemia capilar e insulina por esquema de correção, de
@@ -45,10 +46,26 @@ describe('integração: glicemia capilar e insulina por esquema (CLI-02)', () =>
 
     const errada = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, { doenteId: d.doenteId, atestadoPeloEnfermeiro: true, dose: '6 UI' });
     expect([errada.status, errada.json.message]).toEqual([409, expect.stringMatching(/DOSE_ESQUEMA.*4 UI/)]);
-    const certa = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, { doenteId: d.doenteId, atestadoPeloEnfermeiro: true, dose: '4 UI' });
+    // FE-03: a insulina é de alto risco — sem um segundo profissional autenticado, não grava.
+    const corpo = { doenteId: d.doenteId, atestadoPeloEnfermeiro: true, dose: '4 UI' };
+    const semDupla = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, corpo);
+    expect([semDupla.status, semDupla.json.message]).toEqual([409, expect.stringMatching(/DUPLA_VERIFICACAO/)]);
+    const proprio = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, { ...corpo, segundoVerificadorNumero: '00003', segundoVerificadorTotp: '123456' });
+    expect(proprio.status).toBe(400);
+    const codigoErrado = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, { ...corpo, segundoVerificadorNumero: '00013', segundoVerificadorTotp: '000000' });
+    expect(codigoErrado.status).toBe(403);
+
+    await reservarJanela('00013');
+    const codigo = await generate({ secret: SEGREDO_TOTP });
+    const certa = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, { ...corpo, segundoVerificadorNumero: '00013', segundoVerificadorTotp: codigo });
     expect(certa.status).toBe(201);
-    const { rows: [reg] } = await ctx.bd.query(`SELECT observacoes FROM registos_medicacao WHERE id = $1`, [certa.json.id]);
+    const { rows: [reg] } = await ctx.bd.query(`SELECT observacoes, "segundoVerificadorId" FROM registos_medicacao WHERE id = $1`, [certa.json.id]);
     expect(reg.observacoes).toMatch(/glicemia 231 mg\/dL.*→ 4 UI/);
+    expect(reg.observacoes).toMatch(/dupla verificação/);
+    expect(reg.segundoVerificadorId).toBe(await idDe(ctx, '00013'));
+    // O mesmo código não serve uma segunda vez (anti-replay).
+    const repetido = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, { ...corpo, segundoVerificadorNumero: '00013', segundoVerificadorTotp: codigo });
+    expect([repetido.status, repetido.json.message]).toEqual([403, expect.stringMatching(/já utilizado/)]);
   });
 
   it('hipoglicemia de 48: alerta crítico à equipa, protocolo 15/15, tarefa aos 15 min e conta no indicador', async () => {

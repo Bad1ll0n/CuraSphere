@@ -93,6 +93,7 @@ model Utilizador {
   tarefasResponsavel                 Tarefa[]                    @relation("TarefaResponsavel")
   medicacoesPrescritas               Medicacao[]                 @relation("MedicacaoPrescritor")
   registosMedicacao                  RegistoMedicacao[]
+  duplasVerificacoesMedicacao        RegistoMedicacao[]          @relation("RegistoMedicacaoSegundaVerificacao")
   doentesAdmitidos                   Doente[]                    @relation("DoenteAdmissao")
   escalas                            Escala[]
   atribuicoesEnfermeiro              AtribuicaoDoente[]
@@ -836,10 +837,14 @@ model RegistoMedicacao {
   medicacaoId       String
   doenteId          String
   administradoPorId String
+  // FE-03: medicamento de alto risco — o segundo profissional que verificou, AUTENTICADO (número +
+  // código TOTP) no servidor. Antes era um nome em texto livre nas observações.
+  segundoVerificadorId String?
 
-  medicacao       Medicacao  @relation(fields: [medicacaoId], references: [id], onDelete: Cascade)
-  doente          Doente     @relation(fields: [doenteId], references: [id], onDelete: Restrict)
-  administradoPor Utilizador @relation(fields: [administradoPorId], references: [id], onDelete: Restrict)
+  medicacao          Medicacao   @relation(fields: [medicacaoId], references: [id], onDelete: Cascade)
+  doente             Doente      @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  administradoPor    Utilizador  @relation(fields: [administradoPorId], references: [id], onDelete: Restrict)
+  segundoVerificador Utilizador? @relation("RegistoMedicacaoSegundaVerificacao", fields: [segundoVerificadorId], references: [id], onDelete: SetNull)
 
   @@index([medicacaoId])
   // PERF-08: última administração por medicação (MAR, timeline, farmácia) — sem isto, seq scan.
