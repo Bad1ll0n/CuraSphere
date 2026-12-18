@@ -38,6 +38,7 @@ import { verificarValidacaoFarmaceutica } from './politica-validacao';
 import { descontinuarMedicacao } from './descontinuacao';
 import { HORAS_TURNO } from '@org/shared';
 import { juntarTomasAoMar } from './mar-tomas';
+import { contextoValidacao, filaValidacao } from './validacao-farmaceutica';
 
 /** Estado de verificação de um dos cinco certos. */
 export type EstadoCerto = 'ok' | 'falha' | 'nao_verificado';
@@ -692,22 +693,21 @@ export class MedicacaoService {
     return linhas.length ? juntarTomasAoMar(this.prisma, linhas) : linhas; // UX-07: tomas e estado
   }
 
-  async pendentesValidacao(page = 1, limit = 100) {
-    return this.prisma.medicacao.findMany({
-      where: { ativo: true, estadoValidacao: null, deletedAt: null },
-      include: {
-        doente: { select: { id: true, nome: true, cama: { select: { numero: true, quarto: true } } } },
-        prescritoPor: { select: { nome: true, role: true } },
-      },
-      orderBy: { iniciadoEm: 'desc' },
-      take: limit,
-      skip: (page - 1) * limit,
-    });
+  /** UX-08: fila do farmacêutico por prioridade e antiguidade (validacao-farmaceutica.ts). */
+  pendentesValidacao(page = 1, limit = 100) {
+    return filaValidacao(this.prisma, page, limit);
   }
 
-  async validarPrescricao(id: string, validadoPorId: string) {
-    await transicaoValidacao(this.prisma, id, { estadoValidacao: null, ativo: true }, { estadoValidacao: 'aprovada', validadoPorId, validadaEm: new Date() });
-    return this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true, estadoValidacao: true, validadaEm: true } });
+  /** UX-08: o contexto clínico para validar sem sair do ecrã. */
+  contextoValidacao(id: string) {
+    return contextoValidacao(this.prisma, id, (d) => this.tfgDoDoente(d));
+  }
+
+  async validarPrescricao(id: string, validadoPorId: string, nota?: string) {
+    await transicaoValidacao(this.prisma, id, { estadoValidacao: null, ativo: true }, {
+      estadoValidacao: 'aprovada', validadoPorId, validadaEm: new Date(), ...(nota?.trim() ? { notaValidacao: nota.trim() } : {}),
+    });
+    return this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true, estadoValidacao: true, validadaEm: true, notaValidacao: true } });
   }
 
   /** A rejeição é definitiva: só uma nova prescrição do médico a substitui (QA-04). */

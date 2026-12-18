@@ -18,8 +18,10 @@ const mockPrisma = {
   medicacao: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
+    findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
   },
   registoMedicacao: { create: jest.fn(), findMany: jest.fn(), count: jest.fn() },
   tarefa: { create: jest.fn() },
@@ -864,6 +866,54 @@ describe('MedicacaoService', () => {
 
       expect(r[0].tomas.map((t: any) => [t.hora.toISOString().slice(11, 16), t.estado]))
         .toEqual([['14:00', 'em_atraso'], ['20:00', 'devida']]);
+    });
+  });
+
+  // UX-08: a fila do farmacêutico por prioridade e antiguidade, e o contexto para validar.
+  describe('validação farmacêutica (UX-08)', () => {
+    const h = (iso: string) => new Date(iso);
+
+    it('ordena: antimicrobiano > alto risco > 1.ª dose por dar; depois a mais antiga primeiro', async () => {
+      jest.useFakeTimers({ now: h('2026-12-17T16:00:00Z'), doNotFake: ['nextTick', 'setImmediate'] });
+      mockPrisma.medicacao.findMany.mockResolvedValue([
+        { id: 'para-velho', nome: 'Paracetamol 1 g', iniciadoEm: h('2026-12-16T08:00:00Z'), _count: { registos: 2 } },
+        { id: 'para-novo', nome: 'Paracetamol 1 g', iniciadoEm: h('2026-12-17T15:00:00Z'), _count: { registos: 0 } },
+        { id: 'mero', nome: 'Meropenem 1 g', iniciadoEm: h('2026-12-16T08:00:00Z'), _count: { registos: 1 } },
+        { id: 'hep', nome: 'Heparina 5000 UI', iniciadoEm: h('2026-12-17T10:00:00Z'), _count: { registos: 0 } },
+      ]);
+      const r = await service.pendentesValidacao();
+      jest.useRealTimers();
+      expect(r.map((x) => x.id)).toEqual(['mero', 'hep', 'para-novo', 'para-velho']);
+      expect(r[0]).toMatchObject({ esperaMin: 32 * 60, prioridade: { antimicrobiano: true, altoRisco: false, primeiraDosePorDar: false } });
+      expect(r[0]).not.toHaveProperty('_count');
+    });
+
+    it('contexto: conflito de alergia, interação, duplicação e TFG sem creatinina = null', async () => {
+      mockPrisma.medicacao.findFirst.mockResolvedValue({
+        id: 'm1', nome: 'Ibuprofeno 400 mg', dose: '400 mg', via: 'oral', frequencia: '8/8h', indicacao: 'dor', duracaoDias: 5,
+        dataFimPrevista: null, iniciadoEm: h('2026-12-17T08:00:00Z'), maxDosesDia: null, estadoValidacao: null,
+        prescritoPor: { nome: 'Dr. X' },
+        doente: { id: 'd1', nome: 'Ana', numeroProcesso: 'CEN-01', dataNascimento: h('1944-03-12T00:00:00Z'), sexo: 'feminino', pesoReferenciaKg: 60,
+          alergias: [{ alergenio: 'Ibuprofeno', severidade: 'grave' }] },
+      });
+      mockPrisma.medicacao.findMany.mockResolvedValue([
+        { id: 'm2', nome: 'Varfarina 5 mg', dose: '5 mg', via: 'oral', frequencia: '1x/dia', estadoValidacao: 'aprovada' },
+        { id: 'm3', nome: 'Ibuprofeno 600 mg', dose: '600 mg', via: 'oral', frequencia: '12/12h', estadoValidacao: 'aprovada' },
+      ]);
+      mockPrisma.doente.findUnique.mockResolvedValue(null); // sem creatinina (resultadoAnalise ausente) → TFG null
+      const c = await service.contextoValidacao('m1');
+      expect(c.conflitoAlergia).toBe('Ibuprofeno');
+      expect(c.duplicacoes).toEqual(['Ibuprofeno 600 mg']);
+      expect(c.interacoes.length).toBeGreaterThan(0);
+      expect(c.renal).toBeNull();
+      expect(c.doente).toMatchObject({ idade: 82, pesoKg: 60, numeroProcesso: 'CEN-01' });
+    });
+
+    it('validar com nota guarda a nota', async () => {
+      mockPrisma.medicacao.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.medicacao.findUnique.mockResolvedValue({ id: 'm1' });
+      await service.validarPrescricao('m1', 'farm-1', '  ajustar à TFG amanhã  ');
+      expect(mockPrisma.medicacao.updateMany.mock.calls.at(-1)[0].data).toMatchObject({ estadoValidacao: 'aprovada', notaValidacao: 'ajustar à TFG amanhã' });
     });
   });
 });

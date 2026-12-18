@@ -9,6 +9,7 @@ import { Roles, QualquerProfissional } from '../auth/roles.decorator';
 import { PrescreverMedicacaoDto } from './dto/prescrever-medicacao.dto';
 import { ProporMedicacaoDto } from './dto/propor-medicacao.dto';
 import { RejeitarMedicacaoDto } from './dto/rejeitar-medicacao.dto';
+import { ValidarMedicacaoDto } from './dto/validar-medicacao.dto';
 import { AdministrarMedicacaoDto } from './dto/administrar-medicacao.dto';
 import { NaoAdministrarDto } from './dto/nao-administrar.dto';
 import { TotpCodeDto } from './dto/totp-code.dto';
@@ -208,10 +209,17 @@ export class MedicacaoController {
     return this.medicacaoService.pendentesValidacao();
   }
 
+  /** UX-08: o contexto clínico para validar sem sair da página. */
+  @Roles('farmaceutico')
+  @Get(':id/contexto-validacao')
+  contextoValidacao(@Param('id') id: string) {
+    return this.medicacaoService.contextoValidacao(id);
+  }
+
   @Roles('farmaceutico')
   @Patch(':id/validar')
-  validar(@Param('id') id: string, @Request() req: PedidoAutenticado) {
-    return this.medicacaoService.validarPrescricao(id, req.user.sub);
+  validar(@Param('id') id: string, @Body() dto: ValidarMedicacaoDto, @Request() req: PedidoAutenticado) {
+    return this.medicacaoService.validarPrescricao(id, req.user.sub, dto?.nota);
   }
 
   @Roles('farmaceutico')

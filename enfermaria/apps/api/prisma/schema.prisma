@@ -742,6 +742,8 @@ model Medicacao {
   estadoValidacao      String? // pendente | pendente_medico | aprovada | rejeitada
   validadoPorId        String?
   validadaEm           DateTime?
+  /// UX-08: nota do farmacêutico ao validar ("Validar com nota").
+  notaValidacao        String?   @db.VarChar(500)
   motivoRejeicao       String?
   assinadoEm           DateTime?
   assinadoPorId        String?
