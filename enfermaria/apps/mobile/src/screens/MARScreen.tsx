@@ -74,12 +74,12 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
   // FE-04 (revisão da equipa, 14/12): o MAR do telemóvel fazia `api.post` directo — sem
   // Idempotency-Key nem fila: com a API em baixo ou a rede a cair a meio, a administração
   // perdia-se, ou repetir gravava-a duas vezes. Agora segue o caminho dos outros ecrãs.
-  const administrar = async ({ id, insulina }: MedicacaoAConfirmar, hora: HoraDoAto) => {
+  const administrar = async ({ id, doseInsulina }: MedicacaoAConfirmar, hora: HoraDoAto) => {
     const linha = aConfirmar;
     setAConfirmar(null);
     if (!linha) return;
     // A hora do ATO é capturada aqui, na confirmação — não quando a fila for enviada.
-    const corpo = { ...corpoAdministracao(linha.doente.id, { atestado: true }, new Date(), hora), ...insulina };
+    const corpo = { ...corpoAdministracao(linha.doente.id, { atestado: true }, new Date(), hora), ...doseInsulina };
     if (await registar({ url: `/medicacao/${id}/administrar`, corpo, nome: linha.nome, altoRisco: linha.altoRisco })) await carregar();
   };
 

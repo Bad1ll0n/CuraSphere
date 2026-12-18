@@ -18,7 +18,7 @@ export interface MedicacaoAConfirmar {
   /** FE-03: a seguir, um colega confirma — sem rede não se regista. */
   altoRisco?: boolean;
   /** Preenchido na confirmação: a dose de insulina calculada pela glicemia. */
-  insulina?: CorpoInsulina;
+  doseInsulina?: CorpoInsulina;
 }
 
 interface Props {
@@ -56,7 +56,7 @@ export default function ModalCincoCertos({ medicacao, doente, offline, extra, va
 
   return (
     <FolhaModal titulo={t('administer.fiveRights.title')} botao={t('administer.fiveRights.confirm')} pronto={pronto}
-      onCancelar={onCancelar} onConfirmar={() => onConfirmar(insulina ? { ...medicacao, insulina } : medicacao, hora)}>
+      onCancelar={onCancelar} onConfirmar={() => onConfirmar(insulina ? { ...medicacao, doseInsulina: insulina } : medicacao, hora)}>
       <Text style={s.ajuda}>{t('administer.fiveRights.hint')}</Text>
       <DoseInsulina medicacaoId={medicacao.id} nome={medicacao.nome} onDose={setInsulina} />
       {CINCO_CERTOS.map((c) => (
