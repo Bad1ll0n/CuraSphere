@@ -110,7 +110,7 @@ export default function TimelineMedicacoesPage() {
       // UX-01: os 5 certos foram percorridos no diálogo — vai como atestação, como no MAR.
       // Ponto 4: chave do ato (igual nas novas tentativas) e hora do ato; com a API em baixo fica em fila.
       const r = await enviarRegisto(`/medicacao/${med.medicacaoId}/administrar`, {
-        doenteId: med.doenteId, ocorridoEm: new Date().toISOString(), ...confirmacao, ...extra,
+        doenteId: med.doenteId, ...confirmacao, ...extra, // UX-09: ocorridoEm vem do diálogo
       }, { chave: chaveAdmin.de(`${med.medicacaoId}@${med.hora ?? ''}`), descricao: `${med.nome} ${med.dose} — ${med.doenteName}` });
       chaveAdmin.esquecer();
       setConfirmar(null);
