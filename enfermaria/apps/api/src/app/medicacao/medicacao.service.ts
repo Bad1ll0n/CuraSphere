@@ -37,6 +37,8 @@ import { assinarQR } from './qr-assinatura';
 import { verificarValidacaoFarmaceutica } from './politica-validacao';
 import { descontinuarMedicacao } from './descontinuacao';
 import { HORAS_TURNO } from '@org/shared';
+import { juntarTomasAoMar } from './mar-tomas';
+
 /** Estado de verificação de um dos cinco certos. */
 export type EstadoCerto = 'ok' | 'falha' | 'nao_verificado';
 
@@ -678,19 +680,16 @@ export class MedicacaoService {
 
     const doenteIds = [...new Set(atribuicoes.map((a) => a.doenteId))];
 
-    return this.prisma.medicacao.findMany({
+    const linhas = (await this.prisma.medicacao.findMany({
       where: { doenteId: { in: doenteIds }, ativo: true, deletedAt: null },
       include: {
-        doente: { select: { id: true, nome: true, cama: { select: { numero: true, quarto: true } } } },
+        doente: { select: { id: true, nome: true, numeroProcesso: true, dataNascimento: true, cama: { select: { numero: true, quarto: true } } } }, // UX-07: 2 identificadores
         prescritoPor: { select: { nome: true } },
-        registos: {
-          include: { administradoPor: { select: { nome: true } } },
-          orderBy: { administradoEm: 'desc' },
-          take: 5,
-        },
+        registos: { include: { administradoPor: { select: { nome: true } } }, orderBy: { administradoEm: 'desc' }, take: 5 },
       },
       orderBy: [{ doenteId: 'asc' }, { iniciadoEm: 'asc' }],
-    });
+    })) ?? [];
+    return linhas.length ? juntarTomasAoMar(this.prisma, linhas) : linhas; // UX-07: tomas e estado
   }
 
   async pendentesValidacao(page = 1, limit = 100) {

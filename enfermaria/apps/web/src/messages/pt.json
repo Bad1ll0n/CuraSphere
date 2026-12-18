@@ -811,6 +811,14 @@
     "tryAgain": "Tentar novamente"
   },
   "mar": {
+    "statusLate": "{hora} · Atrasada {tempo}",
+    "statusNow": "{hora} · Agora",
+    "statusNext": "Próxima {hora}",
+    "statusGiven": "Dada às {hora}",
+    "filterNow": "Agora (±60 min) · {n}",
+    "filterAll": "Todas · {n}",
+    "nothingNow": "Nada em atraso nem devido na próxima hora.",
+    "seeAll": "Ver todas",
     "title": "MAR — Registo de Administração",
     "currentShift": "Turno atual: {turno}",
     "shift": {
@@ -943,6 +951,10 @@
     "recordDnr": "Registar DNR"
   },
   "administer": {
+    "notValidatedWarning": "Por validar pela farmácia: só a 1.ª dose, se urgente, e com justificação.",
+    "notValidatedLabel": "Porque é urgente dar a 1.ª dose",
+    "notValidatedPlaceholder": "Ex.: dor 9/10, farmácia sem turno até às 8h (mínimo 10 caracteres)",
+    "dueVsNow": "prevista {prevista} · ato {agora} ({desvio} min)",
     "title": "Administrar medicação",
     "right": {
       "doente": "Doente certo — confirmei nome e data de nascimento/processo (pulseira)",

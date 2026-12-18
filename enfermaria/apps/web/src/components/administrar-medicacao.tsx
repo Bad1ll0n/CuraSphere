@@ -19,6 +19,8 @@ export interface MedicacaoAAdministrar {
   /** Hora planeada da toma (ISO), quando vem de uma grelha. */
   hora?: string | null;
   altoRisco?: boolean;
+  /** UX-07: ainda não validada pela farmácia — o aviso e a justificação vêm ANTES dos certos. */
+  porValidar?: boolean;
 }
 
 export interface DoenteAAdministrar {
@@ -41,6 +43,8 @@ export interface ConfirmacaoAdministracao {
   /** FE-03: alto risco — o segundo profissional autentica-se (o servidor confere o código). */
   segundoVerificadorNumero?: string;
   segundoVerificadorTotp?: string;
+  /** QA-15/UX-07: 1.ª dose antes da validação farmacêutica (o servidor decide se é precisa). */
+  justificacaoNaoValidada?: string;
   // UX-08: o que o leitor leu (o servidor verifica de novo).
   leituraPulseira?: string;
   leituraMedicamento?: string;
@@ -82,12 +86,13 @@ export function AdministrarMedicacaoDialog({
   const [codigoVerificador, setCodigoVerificador] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [horaAto, setHoraAto] = useState<HoraDoAto>(HORA_DO_ATO_AGORA);
+  const [justificacao, setJustificacao] = useState('');
   const [leitura, setLeitura] = useState<EstadoLeitura>(LEITURA_VAZIA);
   const [doseEsquema, setDoseEsquema] = useState<number | null | undefined>(undefined);
   const aoDose = useCallback((u: number | null | undefined) => setDoseEsquema(u), []);
 
   useEffect(() => {
-    if (aberto) { setMarcados({}); setDuplaVerificacao(false); setSegundoVerificador(''); setCodigoVerificador(''); setObservacoes(''); setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined); setHoraAto(HORA_DO_ATO_AGORA); }
+    if (aberto) { setMarcados({}); setDuplaVerificacao(false); setSegundoVerificador(''); setCodigoVerificador(''); setObservacoes(''); setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined); setHoraAto(HORA_DO_ATO_AGORA); setJustificacao(''); }
   }, [aberto, medicacao?.medicacaoId]);
 
   // UX-08: uma leitura que confere dá o "certo" correspondente; uma que não confere tira-o.
@@ -110,6 +115,9 @@ export function AdministrarMedicacaoDialog({
   const hora = medicacao.hora
     ? new Date(medicacao.hora).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
     : null;
+  // UX-07: "Hora certa" compara a hora prevista com a do ato — antes era o relógio, sempre "certa".
+  const momentoAto = horaAto.em ?? new Date();
+  const desvioMin = medicacao.hora ? Math.round((momentoAto.getTime() - new Date(medicacao.hora).getTime()) / 60_000) : null;
 
   const confirmar = () => {
     if (!pode) return;
@@ -121,6 +129,7 @@ export function AdministrarMedicacaoDialog({
       ...camposLeitura(leitura),
       ...(doseEsquema ? { dose: `${doseEsquema} UI` } : {}),
       ...(notas ? { observacoes: notas } : {}),
+      ...(medicacao.porValidar && justificacao.trim() ? { justificacaoNaoValidada: justificacao.trim() } : {}),
       ...(medicacao.altoRisco ? { segundoVerificadorNumero: segundoVerificador.trim(), segundoVerificadorTotp: codigoVerificador } : {}),
     });
   };
@@ -198,6 +207,15 @@ export function AdministrarMedicacaoDialog({
           </div>
         )}
 
+        {medicacao.porValidar && (
+          <div role="alert" className="rounded-lg border-2 border-amber-400 bg-amber-50 text-xs text-amber-900" style={{ padding: '10px 12px' }}>
+            <div className="font-bold" style={{ marginBottom: '4px' }}>{t('notValidatedWarning')}</div>
+            <textarea value={justificacao} onChange={(e) => setJustificacao(e.target.value)} rows={2} maxLength={500}
+              placeholder={t('notValidatedPlaceholder')} aria-label={t('notValidatedLabel')}
+              className="w-full rounded border border-amber-300 bg-white text-xs" style={{ padding: '6px 8px' }} />
+          </div>
+        )}
+
         {/* 5 certos */}
         <fieldset className="flex flex-col gap-1.5">
           <legend className="text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '4px' }}>{t('fiveRights')}</legend>
@@ -209,6 +227,11 @@ export function AdministrarMedicacaoDialog({
                 onChange={(e) => setMarcados((m) => ({ ...m, [c.id]: e.target.checked }))}
               />
               {t(`right.${c.id}`)}
+              {c.id === 'hora' && hora && desvioMin != null && (
+                <span className={`text-xs font-semibold ${Math.abs(desvioMin) > 60 ? 'text-red-700' : 'text-slate-500'}`}>
+                  — {t('dueVsNow', { prevista: hora, agora: momentoAto.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }), desvio: `${desvioMin >= 0 ? '+' : '−'}${Math.abs(desvioMin)}` })}
+                </span>
+              )}
             </label>
           ))}
         </fieldset>

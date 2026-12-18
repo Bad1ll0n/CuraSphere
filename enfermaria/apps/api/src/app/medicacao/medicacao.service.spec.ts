@@ -829,4 +829,41 @@ describe('MedicacaoService', () => {
       expect(filtroDoPedido().map((j: any) => j.tipo)).toEqual(['tarde']);
     });
   });
+
+  // UX-07: o MAR diz a que horas — tomas planeadas com o estado, não só "2x/dia".
+  describe('mar() — tomas planeadas com estado (UX-07)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('q12h às 16:30 de Lisboa (inverno): a das 08:00 dada, a das 20:00 devida; SOS sem tomas', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-17T16:30:00Z'), doNotFake: ['nextTick', 'setImmediate'] });
+      mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([{ doenteId: 'd1' }]);
+      mockPrisma.medicacao.findMany.mockResolvedValue([
+        { id: 'm1', nome: 'Furosemida', frequencia: '12/12h', iniciadoEm: new Date('2026-12-10T08:00:00Z'), registos: [] },
+        { id: 'm2', nome: 'Paracetamol', frequencia: 'SOS', iniciadoEm: new Date('2026-12-10T08:00:00Z'), registos: [] },
+      ]);
+      mockPrisma.registoMedicacao.findMany.mockResolvedValue([{ medicacaoId: 'm1', administradoEm: new Date('2026-12-17T08:10:00Z') }]);
+
+      const r: any[] = await service.mar('enf-1');
+
+      // janela 12:30–00:30: as 08:00 ficam fora, as 20:00 dentro (devida)
+      expect(r[0].tomas).toEqual([{ hora: new Date('2026-12-17T20:00:00Z'), estado: 'devida' }]);
+      expect(r[1].tomas).toEqual([]);
+      const filtro = mockPrisma.registoMedicacao.findMany.mock.calls.at(-1)[0].where;
+      expect(filtro).toMatchObject({ medicacaoId: { in: ['m1', 'm2'] }, naoAdministrada: false });
+    });
+
+    it('q6h às 16:30: a das 14:00 sem registo fica em atraso', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-17T16:30:00Z'), doNotFake: ['nextTick', 'setImmediate'] });
+      mockPrisma.atribuicaoHorarioTurno.findMany.mockResolvedValue([{ doenteId: 'd1' }]);
+      mockPrisma.medicacao.findMany.mockResolvedValue([
+        { id: 'm1', nome: 'Amoxicilina', frequencia: '6/6h', iniciadoEm: new Date('2026-12-10T08:00:00Z'), registos: [] },
+      ]);
+      mockPrisma.registoMedicacao.findMany.mockResolvedValue([]);
+
+      const r: any[] = await service.mar('enf-1');
+
+      expect(r[0].tomas.map((t: any) => [t.hora.toISOString().slice(11, 16), t.estado]))
+        .toEqual([['14:00', 'em_atraso'], ['20:00', 'devida']]);
+    });
+  });
 });
