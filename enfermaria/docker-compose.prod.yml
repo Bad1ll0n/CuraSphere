@@ -169,15 +169,10 @@ services:
         condition: service_healthy
     # 02:00 — dump lógico diário (recurso independente do PITR); */5 — WAL para fora do host;
     # domingo 03:00 — base backup físico (ponto de partida do PITR).
-    entrypoint: >
-      sh -c "
-        printf '%s\n'
-          '0 2 * * * /scripts/backup-all.sh >> /backups/backup.log 2>&1'
-          '*/5 * * * * /scripts/enviar-wal.sh >> /backups/wal.log 2>&1'
-          '0 3 * * 0 /scripts/basebackup.sh >> /backups/basebackup.log 2>&1'
-          | crontab -;
-        crond -f
-      "
+    # As linhas estiveram aqui dentro de um `printf` que o YAML partia em vários comandos: o contentor
+    # reiniciava sem parar e nenhuma cópia agendada corria. Agora são um ficheiro, e o
+    # ensaio-dr.yml verifica que o crond fica de pé com ele instalado.
+    entrypoint: ["sh", "-c", "crontab /scripts/backup.crontab && exec crond -f"]
 
   # ── Cache (Redis) ─────────────────────────────────────────────────────────
   redis:

@@ -111,6 +111,15 @@ jobs:
       # OPS-04: a imagem de backup constrói-se e tem as ferramentas (o build falha se faltar alguma).
       - name: Imagem de backup
         run: docker build -q -t curasphere-backup:ensaio -f infra/backup/Dockerfile .
+      # O contentor reiniciava sem parar e nenhuma cópia agendada corria: arranca-se com o comando do
+      # compose e exige-se o crond de pé com as três rotinas, e os scripts que elas chamam.
+      - name: Agendamento do backup
+        run: |
+          cmd=$(DB_USER=x DB_PASSWORD=x docker compose -f docker-compose.prod.yml config --no-interpolate --format json | jq -r '.services.backup.entrypoint[2]')
+          docker run -d --name agenda -v "$PWD/scripts:/scripts:ro" --entrypoint sh curasphere-backup:ensaio -c "$cmd"
+          sleep 5
+          docker exec agenda sh -ec 'pgrep crond; crontab -l | grep -v "^#" > /tmp/c; test "$(wc -l < /tmp/c)" = 3; for s in $(grep -o "/scripts/[a-z-]*\.sh" /tmp/c); do test -x "$s"; done'
+          docker rm -f agenda
       - name: Ensaio de rolamento
         run: |
           set -o pipefail
