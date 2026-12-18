@@ -6,6 +6,8 @@ import {
 import { CameraView, Camera } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../lib/api';
+import DoseInsulina from '../components/DoseInsulina';
+import type { CorpoInsulina } from '../lib/insulina';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
@@ -32,7 +34,7 @@ interface Props {
   onFechar: () => void;
   doenteIdEsperado?: string;
   /** Recebe a etiqueta lida: é dela que o servidor extrai dose e via para verificar. */
-  onAdministrar?: (medicacaoId: string, qrPayload: string, justificacao: string | undefined, doenteId: string) => void;
+  onAdministrar?: (medicacaoId: string, qrPayload: string, justificacao: string | undefined, doenteId: string, nome: string, insulina?: CorpoInsulina) => void;
 }
 
 
@@ -57,6 +59,7 @@ export default function QRScannerScreen({ onScan, onFechar, doenteIdEsperado, on
   const [erro, setErro] = useState('');
   const [resultado, setResultado] = useState<Resultado5Certos | null>(null);
   const [justificacao, setJustificacao] = useState('');
+  const [insulina, setInsulina] = useState<CorpoInsulina | null | undefined>(undefined);
   // Certos que o servidor não conseguiu verificar e que o enfermeiro confirmou à mão.
   const [confirmados, setConfirmados] = useState<Record<string, boolean>>({});
   // A etiqueta em bruto tem de sobreviver ao ecrã de resultado: é ela que vai com a
@@ -111,7 +114,7 @@ export default function QRScannerScreen({ onScan, onFechar, doenteIdEsperado, on
     if (!resultado?.medicacao || !onAdministrar || !qrLido) return;
     // O doente vem da etiqueta assinada (e foi conferido com o esperado em verificar-5-certos).
     const doenteDaEtiqueta = (() => { try { return JSON.parse(base64urlParaTexto(qrLido.split('.')[0])).doenteId as string; } catch { return ''; } })();
-    onAdministrar(resultado.medicacao.id, qrLido, resultado.valido ? undefined : justificacao.trim(), doenteIdEsperado ?? doenteDaEtiqueta);
+    onAdministrar(resultado.medicacao.id, qrLido, resultado.valido ? undefined : justificacao.trim(), doenteIdEsperado ?? doenteDaEtiqueta, resultado.medicacao.nome, insulina ?? undefined);
   };
 
   const porConfirmar = (resultado?.certos ?? []).filter((c) => c.estado === 'nao_verificado');
@@ -124,6 +127,7 @@ export default function QRScannerScreen({ onScan, onFechar, doenteIdEsperado, on
 
   const podeAdministrar = Boolean(
     resultado?.medicacao &&
+      insulina !== null &&
       todosConfirmados &&
       (!temFalhas || justificacao.trim().length >= 10),
   );
@@ -234,6 +238,12 @@ export default function QRScannerScreen({ onScan, onFechar, doenteIdEsperado, on
               <Text style={s.medDetalhe}>
                 {resultado.medicacao.dose} · {resultado.medicacao.via} · {resultado.medicacao.frequencia}
               </Text>
+            </View>
+          )}
+
+          {resultado.medicacao && onAdministrar && (
+            <View style={s.insulina}>
+              <DoseInsulina medicacaoId={resultado.medicacao.id} nome={resultado.medicacao.nome} onDose={setInsulina} />
             </View>
           )}
 
@@ -409,6 +419,7 @@ const s = estilosTematicos((c) => ({
     padding: 14,
     marginBottom: 12,
   },
+  insulina: { backgroundColor: c.superficie, borderRadius: 12, marginBottom: 12 },
   medNome: { color: '#f1f5f9', fontSize: 16, fontWeight: '700' },
   medDetalhe: { color: c.textoTenue, fontSize: 13, marginTop: 4 },
   certoRow: {

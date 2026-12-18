@@ -54,7 +54,7 @@ describe('MedicacaoController', () => {
         { provide: DoenteService, useValue: mockDoenteService },
         { provide: PdfService, useValue: mockPdfService },
         { provide: PrismaService, useValue: { medicacao: { findUnique: jest.fn().mockResolvedValue({ id: 'med-1', nome: 'Paracetamol' }) } } },
-        { provide: GlicemiasService, useValue: { confirmarDoseEsquema: jest.fn().mockResolvedValue(null) } },
+        { provide: GlicemiasService, useValue: { confirmarDoseInsulina: jest.fn().mockResolvedValue(null) } },
       ],
     })
       .overrideGuard(JwtAuthGuard).useValue(mockGuard)

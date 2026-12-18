@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { ResumoPerfusao } from '@org/shared';
+import { horaOuDia, type ResumoPerfusao } from '@org/shared';
 import { Badge, Button } from '@/components/ui';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/toast';
@@ -16,7 +16,6 @@ import { numeroPt, lerNumero } from '@/lib/perfusoes';
 
 type Ato = 'iniciar' | 'mudar-saco' | 'verificar' | 'ritmo' | 'retomar' | 'terminar';
 const ATOS_SACO: Ato[] = ['iniciar', 'mudar-saco'];
-const hhmm = (d: string) => new Date(d).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
 const msgErro = (e: unknown) => (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
 
 export interface MedicacaoPerfusao { id: string; nome: string; dose: string; frequencia?: string | null; estadoValidacao?: string | null }
@@ -34,7 +33,7 @@ export function EstadoPerfusaoBadges({ p }: { p: ResumoPerfusao }) {
       {p.verificacaoEmFalta && <Badge tone="warning">{t('checkDue')}</Badge>}
       {minutos != null && p.sacoAcabaEm && (
         <span className={`text-xs ${minutos <= 60 ? 'font-bold text-red-700' : 'text-slate-600'}`}>
-          {minutos <= 0 ? t('bagEmpty') : t('bagEnds', { hora: hhmm(p.sacoAcabaEm) })}
+          {minutos <= 0 ? t('bagEmpty') : t('bagEnds', { hora: horaOuDia(p.sacoAcabaEm) })}
         </span>
       )}
     </span>

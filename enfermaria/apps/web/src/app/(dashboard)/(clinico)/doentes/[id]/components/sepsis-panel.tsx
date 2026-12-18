@@ -1,5 +1,6 @@
 'use client';
 
+import { horaOuDia } from '@org/shared';
 import { useEffect, useState } from 'react';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
@@ -127,7 +128,7 @@ export function SepsisPanel({ doenteId, utilizador }: { doenteId: string; utiliz
               <div>
                 <p className={`text-sm font-semibold ${feito ? 'text-green-800' : 'text-red-800'}`}>{label}</p>
                 {quando && (
-                  <p className="text-xs text-green-600">{new Date(quando).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</p>
+                  <p className="text-xs text-green-600">{horaOuDia(quando)}</p>
                 )}
               </div>
             </button>

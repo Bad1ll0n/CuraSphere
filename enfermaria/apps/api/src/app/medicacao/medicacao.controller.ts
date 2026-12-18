@@ -21,10 +21,11 @@ import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 import { PrismaService } from '../prisma/prisma.service';
 import { tomasDoTurno } from './tomas-do-turno';
 import { contarPorValidar } from './validacao-farmaceutica';
-import { GlicemiasService, exigirEsquemaInsulinaValido } from '../glicemias/glicemias.service';
+import { GlicemiasService } from '../glicemias/glicemias.service';
 import { verificarSegundoProfissional } from './dupla-verificacao';
 import { eAltoRisco } from './alto-risco';
 import { exigirCondicoesValidas } from './condicoes-dose';
+import { prepararInsulina } from './insulina-prescrita';
 import { prepararInfusao } from './infusao-intermitente';
 import { doseComposta } from './prescricao-entrada';
 import { perfusoesPorMedicacao } from '../perfusoes/registo-perfusao';
@@ -65,12 +66,9 @@ export class MedicacaoController {
   @Post('prescrever')
   async prescrever(@Body() dto: PrescreverMedicacaoDto, @Request() req: PedidoAutenticado) {
     const condicoes = dto.condicoes?.length ? exigirCondicoesValidas(dto.condicoes) : undefined; // CLI-06
-    if (dto.esquemaInsulina) {
+    if (dto.regimeInsulina || dto.esquemaInsulina) {
       if (dto.infusao) throw new BadRequestException('Um esquema de insulina não se administra em perfusão curta.');
-      // CLI-02: a dose da prescrição é a máxima do esquema (os limites de dose aplicam-se a ela).
-      const { faixas } = exigirEsquemaInsulinaValido(dto.nome, dto.esquemaInsulina);
-      const maxima = Math.max(...faixas.map((f) => f.unidades));
-      return this.medicacaoService.prescrever({ ...dto, condicoes, infusao: undefined, dose: `${maxima} UI`, doseValor: undefined, doseUnidade: undefined, prescritoPorId: req.user.sub });
+      return this.medicacaoService.prescrever({ ...dto, ...prepararInsulina(dto), condicoes, infusao: undefined, doseValor: undefined, doseUnidade: undefined, prescritoPorId: req.user.sub });
     }
     const preparada = dto.infusao ? prepararInfusao({ ...dto, dose: doseComposta(dto) }, dto.infusao) : null;
     const r = await this.medicacaoService.prescrever({ ...dto, condicoes, infusao: preparada?.infusao, prescritoPorId: req.user.sub });
@@ -112,9 +110,9 @@ export class MedicacaoController {
     @Body() dto: AdministrarMedicacaoDto,
     @Request() req: PedidoAutenticado,
   ) {
-    // CLI-02: insulina por esquema — a dose tem de ser a do esquema para a glicemia registada
+    // CLI-02: insulina com regime — a dose tem de ser a calculada para a glicemia registada
     // (até 60 min); o cálculo fica no registo. A dose prescrita é a máxima, por isso não se compara.
-    const notaEsquema = await this.glicemias.confirmarDoseEsquema(id, dto.dose);
+    const notaEsquema = await this.glicemias.confirmarDoseInsulina(id, dto.dose, dto.semRefeicao);
     if (notaEsquema) dto = { ...dto, dose: undefined, observacoes: [notaEsquema, dto.observacoes].filter(Boolean).join(' · ') };
     // FE-03: alto risco — dupla verificação por um segundo profissional autenticado (ver dupla-verificacao.ts).
     const med = await this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true, perfusao: { select: { id: true } } } });

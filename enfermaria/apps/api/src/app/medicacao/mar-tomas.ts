@@ -1,4 +1,4 @@
-import { avaliarCondicoes, type CondicaoDose } from '@org/shared';
+import { avaliarCondicoes, insulinaDe, type CondicaoDose } from '@org/shared';
 import type { PrismaService } from '../prisma/prisma.service';
 import { lerCondicoes, ultimasMedidas } from './condicoes-dose';
 import { lerInfusao } from './infusao-intermitente';
@@ -14,7 +14,7 @@ export const JANELA_MAR_DEPOIS_MS = 8 * 3_600_000;
  * vêm à parte: os últimos 5 registos da linha não chegam para uma q1h.
  * CLI-06: nas doses condicionais, também o que as últimas medições dizem agora.
  */
-export async function juntarTomasAoMar<L extends { id: string; doenteId: string; frequencia: string; iniciadoEm: Date; condicoes: unknown; infusao: unknown }>(
+export async function juntarTomasAoMar<L extends { id: string; doenteId: string; frequencia: string; iniciadoEm: Date; condicoes: unknown; infusao: unknown; regimeInsulina: string | null; unidadesInsulina: number | null; esquemaInsulina: unknown }>(
   prisma: PrismaService, linhas: L[], agora: Date = new Date(),
 ) {
   const inicio = new Date(agora.getTime() - JANELA_MAR_ANTES_MS);
@@ -28,8 +28,9 @@ export async function juntarTomasAoMar<L extends { id: string; doenteId: string;
     },
     select: { medicacaoId: true, administradoEm: true },
   });
-  return linhas.map(({ condicoes, infusao, ...l }) => ({
+  return linhas.map(({ condicoes, infusao, regimeInsulina, unidadesInsulina, esquemaInsulina, ...l }) => ({
     ...l,
+    insulina: insulinaDe({ regimeInsulina, unidadesInsulina, esquemaInsulina }),
     infusao: lerInfusao(infusao),
     avaliacaoCondicoes: lerCondicoes(condicoes) ? avaliarCondicoes(condicoes as CondicaoDose[], medidas.get(l.doenteId) ?? {}, agora) : null,
     tomas: classificarTomas(

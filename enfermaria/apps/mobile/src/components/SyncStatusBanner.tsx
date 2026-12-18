@@ -9,6 +9,8 @@ import { estilosTematicos, LETRA } from '../lib/tema';
 /** O que é cada operação, em palavras do enfermeiro (não o URL). */
 function tipoDeOperacao(o: { method: string; url: string }): string {
   if (/\/medicacao\/[^/]+\/administrar/.test(o.url)) return 'administer';
+  if (/^\/perfusoes\//.test(o.url)) return 'infusion';
+  if (/^\/contencoes\//.test(o.url)) return 'restraint';
   if (/\/sinais-vitais/.test(o.url)) return 'vitals';
   if (/\/tarefas/.test(o.url)) return 'task';
   return 'other';

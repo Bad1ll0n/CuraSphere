@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { CondicaoDose, InfusaoIntermitente } from '@org/shared';
+import { insulinaDe, type CondicaoDose, type InfusaoIntermitente } from '@org/shared';
 import { DetalheDose } from '@/components/dose-condicional';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
@@ -21,7 +21,7 @@ interface Pendente {
 }
 
 interface Contexto {
-  medicacao: { nome: string; dose: string; via: string; frequencia: string; indicacao: string | null; duracaoDias: number | null; dataFimPrevista: string | null; prescritoPor: string | null; condicoes?: CondicaoDose[] | null; infusao?: InfusaoIntermitente | null };
+  medicacao: { nome: string; dose: string; via: string; frequencia: string; indicacao: string | null; duracaoDias: number | null; dataFimPrevista: string | null; prescritoPor: string | null; condicoes?: CondicaoDose[] | null; infusao?: InfusaoIntermitente | null } & Parameters<typeof insulinaDe>[0];
   doente: { id: string; nome: string; numeroProcesso: string | null; sexo: string | null; idade: number | null; pesoKg: number | null };
   renal: { tfg: number; estadio: string; creatinina: number; unidade: string; ajuste: string | null } | null;
   alergias: { alergenio: string; severidade: string | null }[];
@@ -162,7 +162,7 @@ function PainelContexto({ c, t }: { c: Contexto; t: ReturnType<typeof useTransla
       <div>
         <div className="font-bold text-slate-900">{c.medicacao.nome}</div>
         <div className="text-xs text-slate-600">{c.medicacao.dose} · {c.medicacao.via} · {c.medicacao.frequencia}{c.medicacao.prescritoPor ? ` · ${c.medicacao.prescritoPor}` : ''}</div>
-        <DetalheDose infusao={c.medicacao.infusao} condicoes={c.medicacao.condicoes} />
+        <DetalheDose infusao={c.medicacao.infusao} condicoes={c.medicacao.condicoes} insulina={insulinaDe(c.medicacao)} />
         <div className="text-xs text-slate-600">
           {t('indication')}: <strong>{c.medicacao.indicacao ?? t('notStated')}</strong> · {t('duration')}: <strong>{c.medicacao.duracaoDias ? t('days', { n: c.medicacao.duracaoDias }) : t('notStated')}</strong>
         </div>

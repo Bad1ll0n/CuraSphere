@@ -1,8 +1,8 @@
 import { IsString, IsOptional, IsEnum, IsDateString, IsNotEmpty, IsBoolean, IsInt, Min, Max, MaxLength, IsUUID, IsIn, IsNumber, IsPositive, ValidateIf, IsObject, IsArray, ArrayMaxSize, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
-  ACESSOS_PERFUSAO, MAX_CONDICOES, OPERADORES_CONDICAO, PARAMETROS_CONDICAO_IDS, SOLUCOES_PERFUSAO, TIPOS_CONDICAO, UNIDADES_DOSE,
-  type AcessoPerfusao, type OperadorCondicao, type ParametroCondicao, type TipoCondicao,
+  ACESSOS_PERFUSAO, MAX_CONDICOES, OPERADORES_CONDICAO, PARAMETROS_CONDICAO_IDS, REGIMES_INSULINA, SOLUCOES_PERFUSAO, TIPOS_CONDICAO, UNIDADES_DOSE,
+  type AcessoPerfusao, type OperadorCondicao, type ParametroCondicao, type RegimeInsulina, type TipoCondicao,
 } from '@org/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -185,6 +185,11 @@ export class PrescreverMedicacaoDto {
   @IsOptional()
   @IsObject()
   esquemaInsulina?: { faixas: { min: number; max: number; unidades: number }[] };
+
+  @ApiPropertyOptional({ enum: REGIMES_INSULINA, description: 'Insulina: basal (dose fixa), prandial (por refeição, com correção opcional) ou só correção' })
+  @IsOptional()
+  @IsIn(REGIMES_INSULINA as unknown as string[])
+  regimeInsulina?: RegimeInsulina;
 
   @ApiPropertyOptional({ type: [CondicaoDoseDto], description: 'CLI-06: dose condicional, comparada com a última medição no ato' })
   @IsOptional()

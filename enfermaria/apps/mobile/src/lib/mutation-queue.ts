@@ -147,7 +147,7 @@ const doDonoActual = (o: QueuedOp) => donoActual !== null && o.dono === donoActu
  * Identificador único por operação. Serve de `id` na fila e de `Idempotency-Key` no
  * pedido, para que o servidor reconheça um reenvio da mesma administração.
  */
-function novoId(): string {
+export function novoId(): string {
   const r = () => Math.random().toString(36).slice(2, 10);
   return `${Date.now().toString(36)}-${r()}${r()}`;
 }
@@ -263,15 +263,14 @@ export async function getQueueLength(): Promise<number> {
  * em todas as retentativas — é isso que permite ao servidor distinguir "o enfermeiro
  * administrou duas vezes" de "o mesmo registo chegou duas vezes".
  */
-async function enviar(op: QueuedOp): Promise<void> {
+async function enviar(op: QueuedOp): Promise<unknown> {
   const config = { headers: { 'Idempotency-Key': op.id } };
   const metodo = op.method.toLowerCase() as 'post' | 'patch' | 'put' | 'delete';
 
   if (metodo === 'delete') {
-    await (api as any).delete(op.url, config);
-    return;
+    return (await (api as any).delete(op.url, config))?.data;
   }
-  await (api as any)[metodo](op.url, op.body, config);
+  return (await (api as any)[metodo](op.url, op.body, config))?.data;
 }
 
 /**
@@ -294,22 +293,30 @@ export function falhaDoServidor(erro: any): boolean {
  * Agora o envio directo leva já a chave da operação e, se o servidor ou a rede falharem, a
  * operação entra na fila com essa mesma chave. Qualquer outro erro é lançado para o ecrã.
  */
-export async function enviarOuEnfileirar(
-  op: Omit<QueuedOp, 'id' | 'timestamp' | 'dono' | 'tentativas'>,
-  online: boolean,
-): Promise<'enviado' | 'em-fila'> {
-  if (!online) {
-    await enqueue(op);
-    return 'em-fila';
-  }
-  const id = novoId();
-  try {
-    await enviar({ ...op, id, timestamp: Date.now() });
-    return 'enviado';
-  } catch (e) {
-    if (!falhaDoServidor(e)) throw e;
+export async function enviarOuEnfileirar(op: Operacao, online: boolean): Promise<'enviado' | 'em-fila'> {
+  return (await enviarAto(op, online)).estado;
+}
+
+type Operacao = Omit<QueuedOp, 'id' | 'timestamp' | 'dono' | 'tentativas'>;
+export type ResultadoEnvio = { estado: 'enviado'; dados: unknown } | { estado: 'em-fila' };
+
+/**
+ * O mesmo envio, com a resposta do servidor (avisos) e duas opções:
+ *  - `id`: a chave do ato, para repetir o mesmo registo sem o gravar duas vezes;
+ *  - `semFila`: o ato não pode esperar (leva o código de um colega, que expira em segundos) — sem
+ *    rede ou com o servidor em baixo, o erro chega ao ecrã em vez de entrar na fila.
+ */
+export async function enviarAto(op: Operacao, online: boolean, { id = novoId(), semFila = false } = {}): Promise<ResultadoEnvio> {
+  if (!online && !semFila) {
     await enqueue({ ...op, id });
-    return 'em-fila';
+    return { estado: 'em-fila' };
+  }
+  try {
+    return { estado: 'enviado', dados: await enviar({ ...op, id, timestamp: Date.now() }) };
+  } catch (e) {
+    if (semFila || !falhaDoServidor(e)) throw e;
+    await enqueue({ ...op, id });
+    return { estado: 'em-fila' };
   }
 }
 

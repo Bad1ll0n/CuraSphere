@@ -1,5 +1,6 @@
 'use client';
 
+import { motivoPrescricao } from '@/lib/motivo-prescricao';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -78,9 +79,9 @@ function Linha({ p, doente, papel }: { p: Perfusao; doente: DoenteFicha; papel: 
     } catch (e) {
       const msg = String(msgErro(e) ?? t('error'));
       if (/^LIMITE_PERFUSAO/.test(msg) && !justificacaoLimite) {
-        const j = await pedirTexto({ titulo: t('limitTitle'), descricao: msg, rotulo: t('justification'), botao: t('prescribeAnyway'), minimo: 20 });
+        const j = await pedirTexto({ titulo: t('limitTitle'), descricao: motivoPrescricao(msg), rotulo: t('justification'), botao: t('prescribeAnyway'), minimo: 20 });
         if (j) await mudarRitmo(j);
-      } else toast.error(msg);
+      } else toast.error(motivoPrescricao(msg));
     }
   };
 
@@ -216,9 +217,9 @@ function Prescrever({ doente, onFeito }: { doente: DoenteFicha; onFeito: () => v
       const campos = OVERRIDES.find(([re]) => re.test(msg))?.[1];
       // Cada motivo pede-se uma vez; se voltar o mesmo, mostra-se o erro.
       if (campos && !Object.keys(campos('')).every((k) => k in extra)) {
-        const j = await pedirTexto({ titulo: t('limitTitle'), descricao: msg, rotulo: t('justification'), botao: t('prescribeAnyway'), minimo: 20 });
+        const j = await pedirTexto({ titulo: t('limitTitle'), descricao: motivoPrescricao(msg), rotulo: t('justification'), botao: t('prescribeAnyway'), minimo: 20 });
         if (j) await submeter({ ...extra, ...campos(j) });
-      } else toast.error(msg);
+      } else toast.error(motivoPrescricao(msg));
     }
   };
 

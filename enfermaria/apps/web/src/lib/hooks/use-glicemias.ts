@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FaixaInsulina } from '@org/shared';
+import type { FaixaInsulina, RegimeInsulina } from '@org/shared';
 import api from '../api';
 
 /** CLI-02 — glicemia capilar e dose de insulina por esquema. */
@@ -20,7 +20,11 @@ export interface RespostaGlicemia {
 }
 
 export interface DoseInsulina {
-  glicemia: { id: string; valor: number; medidoEm: string };
+  /** `null` só na basal, que não espera por uma medição. */
+  glicemia: { id: string; valor: number; medidoEm: string } | null;
+  regime: RegimeInsulina;
+  fixa: number;
+  correcao: number | null;
   faixa: FaixaInsulina | null;
   unidades: number | null;
 }
@@ -47,10 +51,10 @@ export function useRegistarGlicemia() {
 }
 
 /** A dose pelo esquema; um 409 (sem glicemia recente, sem esquema) vem como `erro`. */
-export function useDoseInsulina(medicacaoId: string | undefined, ativo: boolean) {
+export function useDoseInsulina(medicacaoId: string | undefined, ativo: boolean, semRefeicao = false) {
   return useQuery<DoseInsulina, { response?: { status?: number; data?: { message?: string } } }>({
-    queryKey: ['dose-insulina', medicacaoId],
-    queryFn: () => api.get(`/glicemias/dose-insulina/${medicacaoId}`).then((r) => r.data),
+    queryKey: ['dose-insulina', medicacaoId, semRefeicao],
+    queryFn: () => api.get(`/glicemias/dose-insulina/${medicacaoId}${semRefeicao ? '?semRefeicao=1' : ''}`).then((r) => r.data),
     enabled: !!medicacaoId && ativo,
     retry: false,
     staleTime: 0,

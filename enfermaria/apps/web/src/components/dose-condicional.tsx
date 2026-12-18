@@ -1,17 +1,18 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { PARAMETROS_CONDICAO, textoCondicao, textoInfusao, type AvaliacaoCondicoes, type CondicaoAvaliada, type CondicaoDose, type InfusaoIntermitente } from '@org/shared';
+import { PARAMETROS_CONDICAO, textoCondicao, textoInfusao, textoInsulina, type AvaliacaoCondicoes, type CondicaoAvaliada, type CondicaoDose, type InfusaoIntermitente, type InsulinaPrescrita } from '@org/shared';
 
 /** CLI-06: a diluição e as condições da dose; com avaliação, o último valor e se a dose se pode dar. */
-export function DetalheDose({ infusao, condicoes, avaliacao }: {
-  infusao?: InfusaoIntermitente | null; condicoes?: CondicaoDose[] | null; avaliacao?: AvaliacaoCondicoes | null;
+export function DetalheDose({ infusao, condicoes, avaliacao, insulina }: {
+  infusao?: InfusaoIntermitente | null; condicoes?: CondicaoDose[] | null; avaliacao?: AvaliacaoCondicoes | null; insulina?: InsulinaPrescrita | null;
 }) {
   const t = useTranslations('administer');
   const lista: (CondicaoDose & Partial<CondicaoAvaliada>)[] = avaliacao?.condicoes ?? condicoes ?? [];
-  if (!infusao && !lista.length) return null;
+  if (!infusao && !lista.length && !insulina) return null;
   return (
     <div className="text-xs text-slate-600" style={{ marginTop: '2px' }}>
+      {insulina && <div>{textoInsulina(insulina)}</div>}
       {infusao && <div>{textoInfusao(infusao)}</div>}
       {lista.map((c) => {
         const r = c.resultado ? c : null;
