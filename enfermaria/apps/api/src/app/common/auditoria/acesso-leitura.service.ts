@@ -28,7 +28,8 @@ const FILA_MAX = 100_000;
 export class AcessoLeituraService implements OnModuleDestroy {
   private readonly logger = new Logger(AcessoLeituraService.name);
   private fila: EntradaLeitura[] = [];
-  private aEscrever = false;
+  /** A gravação em curso: quem precisa da fila escrita espera por ela em vez de seguir sem os registos. */
+  private emCurso: Promise<void> | null = null;
   private readonly timer: NodeJS.Timeout;
 
   constructor(private readonly prisma: PrismaService) {
@@ -38,7 +39,7 @@ export class AcessoLeituraService implements OnModuleDestroy {
   // SEC-09: ao parar a API (deploy), escreve o que está na fila em vez de o perder.
   async onModuleDestroy() {
     clearInterval(this.timer);
-    for (let i = 0; i < 5 && this.fila.length > 0; i++) await this.flush();
+    for (let i = 0; i < 5 && (this.emCurso || this.fila.length > 0); i++) await this.flush();
   }
 
   private descartadas = 0;
@@ -52,7 +53,7 @@ export class AcessoLeituraService implements OnModuleDestroy {
       return;
     }
     this.fila.push(e);
-    if (this.fila.length >= BATCH_MAX && !this.aEscrever) void this.flush();
+    if (this.fila.length >= BATCH_MAX && !this.emCurso) void this.flush();
   }
 
   /**
@@ -60,6 +61,7 @@ export class AcessoLeituraService implements OnModuleDestroy {
    * Com `paraTitular`, não se expõe o IP nem a rota técnica.
    */
   async listarPorDoente(doenteId: string, opts: { pagina?: number; limite?: number; paraTitular?: boolean } = {}) {
+    await this.emCurso; // um lote a meio ainda não se lê
     await this.flush(); // o que está na fila também conta
     const limite = Math.min(Math.max(opts.limite ?? 50, 1), 200);
     const pagina = Math.max(opts.pagina ?? 1, 1);
@@ -80,9 +82,14 @@ export class AcessoLeituraService implements OnModuleDestroy {
     return { total, pagina, limite, registos };
   }
 
-  private async flush(): Promise<void> {
-    if (this.aEscrever || this.fila.length === 0) return;
-    this.aEscrever = true;
+  private flush(): Promise<void> {
+    if (this.emCurso) return this.emCurso;
+    if (this.fila.length === 0) return Promise.resolve();
+    this.emCurso = this.escreverLote().finally(() => { this.emCurso = null; });
+    return this.emCurso;
+  }
+
+  private async escreverLote(): Promise<void> {
     const lote = this.fila.splice(0, BATCH_MAX);
     try {
       await this.prisma.acessoLeitura.createMany({
@@ -101,8 +108,6 @@ export class AcessoLeituraService implements OnModuleDestroy {
     } catch (err) {
       this.fila.unshift(...lote); // repõe para nova tentativa
       this.logger.warn(`Flush de acessos-leitura falhou (${lote.length} repostos): ${(err as Error)?.message ?? String(err)}`);
-    } finally {
-      this.aEscrever = false;
     }
   }
 }

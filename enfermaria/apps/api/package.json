@@ -142,8 +142,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
-    "@aws-sdk/client-s3": "^3.1063.0",
-    "@aws-sdk/s3-request-presigner": "^3.1063.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@nestjs/common": "^12.3.3",
     "@nestjs/config": "^12.1.0",
     "@nestjs/core": "^12.3.3",
@@ -186,7 +186,7 @@
     "multer": "^2.5.0",
     "nestjs-pino": "^5.3.1",
     "node-fetch": "^2.7.0",
-    "openai": "^6.42.0",
+    "openai": "^7.74.0",
     "otplib": "^13.6.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
@@ -198,7 +198,7 @@
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.1.13",
     "resend": "^6.12.4",
-    "rxjs": "^7.8.0",
+    "rxjs": "^7.8.2",
     "socket.io": "^4.8.4",
     "tslib": "^2.3.0",
     "zod": "^4.6.7"

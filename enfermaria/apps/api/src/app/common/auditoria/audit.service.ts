@@ -29,7 +29,8 @@ const FILA_MAX = 50_000;
 export class AuditService implements OnModuleDestroy {
   private readonly logger = new Logger(AuditService.name);
   private fila: EntradaFila[] = [];
-  private aEscrever = false;
+  /** O lote que está a ser gravado, se houver. */
+  private emCurso: Promise<void> | null = null;
   private descartadas = 0;
   private readonly timer: NodeJS.Timeout;
 
@@ -73,7 +74,7 @@ export class AuditService implements OnModuleDestroy {
     });
     // Se a fila crescer muito, força um flush já (sem esperar pelo intervalo).
     // flush() auto-captura erros → não precisa de .catch.
-    if (this.fila.length >= BATCH_MAX && !this.aEscrever) {
+    if (this.fila.length >= BATCH_MAX && !this.emCurso) {
       void this.flush();
     }
   }
@@ -81,12 +82,17 @@ export class AuditService implements OnModuleDestroy {
   /**
    * Escreve um lote da fila numa única transação: adquire o advisory-lock (serializa entre
    * instâncias), lê o hash da última entrada e encadeia todo o lote em memória antes de um
-   * `createMany`. Guardado por `aEscrever` para nunca correrem dois flushes em paralelo (o que
+   * `createMany`. Guardado por `emCurso` para nunca correrem dois flushes em paralelo (o que
    * partiria a cadeia por lerem o mesmo hash anterior).
    */
-  private async flush(): Promise<void> {
-    if (this.aEscrever || this.fila.length === 0) return;
-    this.aEscrever = true;
+  private flush(): Promise<void> {
+    if (this.emCurso) return this.emCurso;
+    if (this.fila.length === 0) return Promise.resolve();
+    this.emCurso = this.escreverLote().finally(() => { this.emCurso = null; });
+    return this.emCurso;
+  }
+
+  private async escreverLote(): Promise<void> {
     const lote = this.fila.splice(0, BATCH_MAX);
     try {
       await this.prisma.$transaction(async (tx) => {
@@ -109,14 +115,13 @@ export class AuditService implements OnModuleDestroy {
       // Transação atómica → nada foi inserido; repõe o lote à cabeça para nova tentativa.
       this.fila.unshift(...lote);
       this.logger.warn(`Flush de auditoria falhou (${lote.length} entradas re-enfileiradas): ${(err as Error)?.message ?? String(err)}`);
-    } finally {
-      this.aEscrever = false;
     }
   }
 
   /** Drena o que resta da fila no shutdown gracioso. */
   async onModuleDestroy(): Promise<void> {
     clearInterval(this.timer);
+    await this.emCurso; // senão o ciclo via a fila parada e desistia do que falta
     let tentativas = 0;
     while (this.fila.length > 0 && tentativas < 100) {
       const antes = this.fila.length;
