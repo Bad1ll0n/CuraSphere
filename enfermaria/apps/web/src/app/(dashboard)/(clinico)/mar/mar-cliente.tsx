@@ -17,6 +17,8 @@ import { RegistoDiferido } from '@/components/registo-diferido';
 import { AdministrarMedicacaoDialog, type ConfirmacaoAdministracao } from '@/components/administrar-medicacao';
 import { Badge, Button } from '@/components/ui';
 import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
+import { EstadoPerfusaoBadges, PerfusaoAcoes } from '@/components/perfusao-acoes';
+import { perfusaoParaAgora } from '@/lib/perfusoes';
 import { compararEstados, eParaAgora, estadoLinhaMar, type EstadoLinhaMar } from '@/lib/mar-horas';
 
 const hhmm = (d: Date | string) => new Date(d).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
@@ -163,8 +165,10 @@ export function MarCliente() {
   const agora = new Date();
   const doFiltro = medicacoes.filter((m) => !doenteFiltro || m.doente.id === doenteFiltro)
     .map((m) => ({ m, e: estadoLinhaMar(m, agora) }));
-  const nAgora = doFiltro.filter((x) => eParaAgora(x.e)).length;
-  const visiveis = doFiltro.filter((x) => !soAgora || eParaAgora(x.e)).sort((a, b) => compararEstados(a.e, b.e)
+  // CLI-06: uma perfusão não tem tomas com hora; o que a põe em "agora" é o que lhe falta fazer.
+  const paraAgora = (x: (typeof doFiltro)[number]) => eParaAgora(x.e) || perfusaoParaAgora(x.m.perfusao, agora);
+  const nAgora = doFiltro.filter(paraAgora).length;
+  const visiveis = doFiltro.filter((x) => !soAgora || paraAgora(x)).sort((a, b) => compararEstados(a.e, b.e)
     || (a.m.doente.cama?.numero ?? '').localeCompare(b.m.doente.cama?.numero ?? '', 'pt', { numeric: true }));
   const estadoDe = new Map(doFiltro.map((x) => [x.m.id, x.e]));
   const porDoente = visiveis.reduce<Record<string, { doente: Medicacao['doente']; meds: Medicacao[] }>>((acc, { m }) => {
@@ -269,6 +273,7 @@ export function MarCliente() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <EstadoToma e={estadoDe.get(m.id) ?? { tipo: 'sem-horario' }} t={t} />
                           <span className="text-sm font-semibold text-slate-800">{m.nome}</span>
+                          {m.perfusao && <EstadoPerfusaoBadges p={m.perfusao} />}
                           {m.altoRisco && <Badge tone="danger">{t('highRisk')}</Badge>}
                           <span className="text-xs text-slate-500">{m.dose}</span>
                           <span className={`text-xs font-medium rounded-md badge-pad py-0.5 ${viaCor[m.via] ?? 'bg-slate-100 text-slate-600'}`}>{m.via.toUpperCase()}</span>
@@ -306,7 +311,12 @@ export function MarCliente() {
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-col gap-1.5 shrink-0">
+                      {m.perfusao ? (
+                        <PerfusaoAcoes p={m.perfusao} medicacao={m} doente={{
+                          id: m.doente.id, nome: m.doente.nome, numeroProcesso: m.doente.numeroProcesso, dataNascimento: m.doente.dataNascimento,
+                          cama: m.doente.cama ? `${m.doente.cama.quarto}-${m.doente.cama.numero}` : null,
+                        }} />
+                      ) : <div className="flex flex-col gap-1.5 shrink-0">
                         <button
                           onClick={() => abrirModal(m.id)}
                           disabled={validacao === 'rejeitada'}
@@ -321,7 +331,7 @@ export function MarCliente() {
                           style={{ padding: '7px 14px' }}>
                           {t('notGiven')}
                         </button>
-                      </div>
+                      </div>}
                     </div>
                   );
                 })}

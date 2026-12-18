@@ -54,6 +54,7 @@ import { AiClinicoModule } from './ai-clinico/ai-clinico.module';
 // Session 52
 import { ExamesLabModule } from './exames-lab/exames-lab.module';
 import { GlicemiasModule } from './glicemias/glicemias.module';
+import { PerfusoesModule } from './perfusoes/perfusoes.module';
 import { ContencaoModule } from './contencao/contencao.module';
 import { OxigenioModule } from './oxigenio/oxigenio.module';
 // Session 53
@@ -91,6 +92,7 @@ const clinicalModules = [
   ExamesLabModule,
   GlicemiasModule,
   ContencaoModule, // CLI-08
+  PerfusoesModule, // CLI-06
   OxigenioModule, // CLI-06
   // Session 53
   DocumentosSaudeModule,

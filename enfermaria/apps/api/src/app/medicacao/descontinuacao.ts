@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
+import { encerrarPerfusoes } from '../perfusoes/registo-perfusao';
 
 /**
  * QA-14 — "Descontinuar" só fazia `ativo=false` e guardava a hora: não ficava quem decidiu nem
@@ -12,6 +13,8 @@ export async function descontinuarMedicacao(
   id: string,
   autor: { id: string; role: string },
   motivo: string,
+  /** CLI-06: `concluida` = acabou no prazo prescrito, não é uma decisão a confirmar. */
+  opcoes: { concluida?: boolean; perfusao?: { ocorridoEm: Date; volumeBombaMl?: number } } = {},
 ) {
   const med = await prisma.medicacao.findUnique({
     where: { id },
@@ -30,7 +33,9 @@ export async function descontinuarMedicacao(
         descontinuadoPor: { select: { id: true, nome: true } },
       },
     });
-    if (autor.role !== 'medico' && autor.id !== med.prescritoPorId) {
+    // CLI-06: uma perfusão a correr fecha-se aqui, com o volume que faltava lançar no balanço.
+    await encerrarPerfusoes(tx, { medicacaoId: id }, autor.id, { ocorridoEm: new Date(), ...opcoes.perfusao, observacoes: texto });
+    if (!opcoes.concluida && autor.role !== 'medico' && autor.id !== med.prescritoPorId) {
       await tx.tarefa.create({
         data: {
           doenteId: med.doenteId,

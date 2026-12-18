@@ -29,6 +29,7 @@ describe('AltaService', () => {
       reconciliacaoAltaLinha: { createMany: jest.fn() },
       sumarioAlta: { create: jest.fn(({ data }: any) => Promise.resolve({ id: 's1', ...data })) },
       tarefa: { updateMany: jest.fn() },
+      perfusao: { findMany: jest.fn().mockResolvedValue([]) },
       atribuicaoDoente: { deleteMany: jest.fn() },
       atribuicaoHorarioTurno: { deleteMany: jest.fn() },
       cama: { update: jest.fn() },

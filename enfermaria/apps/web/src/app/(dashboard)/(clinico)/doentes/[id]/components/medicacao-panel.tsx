@@ -597,7 +597,6 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                 <option value="4x/dia">4x por dia</option>
                 <option value="6x/dia">6x por dia (4/4h)</option>
                 <option value="8x/dia">8x por dia (3/3h)</option>
-                <option value="contínua">Contínua (perfusão)</option>
               </select>
             </div>
             <CamposIndicacaoDuracao indicacao={medIndicacao} onIndicacao={setMedIndicacao} duracao={medDuracao} onDuracao={setMedDuracao} />

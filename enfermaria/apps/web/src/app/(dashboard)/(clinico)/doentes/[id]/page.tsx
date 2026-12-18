@@ -33,7 +33,7 @@ import { FeridasPanel } from './components/feridas-panel';
 import { TransfusaoPanel } from './components/transfusao-panel';
 import { OxigenioPanel } from './components/oxigenio-panel';
 import { OncologiaPanel } from './components/oncologia-panel';
-import { SinaisVitaisPanel, PediatriaPanel, BalancoHidricoPanel, MaternidadePanel, DialisePanel, PlanoCuidadosPanel, GlicemiasPanel, ReconciliacaoAdmissaoPanel, ContencaoPanel } from './components/paineis-diferidos';
+import { SinaisVitaisPanel, PediatriaPanel, BalancoHidricoPanel, MaternidadePanel, DialisePanel, PlanoCuidadosPanel, GlicemiasPanel, ReconciliacaoAdmissaoPanel, ContencaoPanel, PerfusoesPanel } from './components/paineis-diferidos';
 import { calcIdade, InfoRow } from './components/ficha-util';
 import { SepsisPanel } from './components/sepsis-panel';
 import { PlanoAltaPanel } from './components/plano-alta-panel';
@@ -766,7 +766,7 @@ export default function DoenteDetalhe() {
         <div role="tabpanel" className="painel-ficha" id="painel-medicacao" aria-labelledby="tab-medicacao">
           <PanelErrorBoundary name="Medicação">
             <MedicacaoPanel doenteId={id!} utilizador={utilizador} medicacoes={doente.medicacoes} onRefresh={carregar} />
-          </PanelErrorBoundary>
+          </PanelErrorBoundary><PanelErrorBoundary name="Perfusões"><PerfusoesPanel doente={doente} utilizador={utilizador} /></PanelErrorBoundary>{/* CLI-06 */}
           <PanelErrorBoundary name="Medicação habitual">{/* CLI-07: reconciliação à admissão, por medicamento */}
             <ReconciliacaoAdmissaoPanel doenteId={id!} utilizador={utilizador} medicacoes={doente.medicacoes} />
           </PanelErrorBoundary>
