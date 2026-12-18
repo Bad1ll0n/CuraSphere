@@ -158,7 +158,7 @@
     "@node-rs/bcrypt": "^2.0.0",
     "@node-saml/node-saml": "^5.2.0",
     "@opentelemetry/auto-instrumentations-node": "^0.81.2",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.223.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
     "@opentelemetry/sdk-node": "^0.223.2",
     "@org/shared": "workspace:*",
     "@prisma/adapter-pg": "^7.8.0",
