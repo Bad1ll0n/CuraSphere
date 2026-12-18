@@ -155,8 +155,9 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   type Override = 'dose' | 'alergia' | 'duplicacao' | 'interacao' | 'fora_catalogo' | 'perfusao';
   const [overrides, setOverrides] = useState<Override[]>([]);
   const overridePedido = overrides.length > 0;
-  const setOverridePedido = (_: null) => setOverrides([]);
   const [justificacaoOverride, setJustificacaoOverride] = useState('');
+  // Corrigir o rascunho retira o aviso; se ainda for preciso justificar, o servidor volta a pedir.
+  useEffect(() => { setOverrides([]); setErroModal(''); }, [medNome, medDose, medUnidade, medVia, medFreq, doseExtra.form]);
   // PROD-05: catálogo nacional — autocomplete e item escolhido.
   const [catalogoOpcoes, setCatalogoOpcoes] = useState<{ id: string; dci: string; concentracao?: string | null; formaFarmaceutica: string; via?: string | null; codigoATC?: string | null }[]>([]);
   const [catalogoItem, setCatalogoItem] = useState<{ id: string; dci: string; codigoATC?: string | null } | null>(null);
@@ -284,7 +285,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
       if (criada?.avisoRenal) toast.warning(criada.avisoRenal);
       (criada?.avisosInfusao ?? []).forEach((a: string) => toast.warning(a));
       setModalMed(false); doseExtra.limpar(); setEsquemaInsulina(null); setMedNome(''); setMedDose(''); setMedUnidade('mg'); setMedIndicacao(''); setMedDuracao(''); setMedVia(''); setMedFreq(''); setCatalogoItem(null);
-      setInteracoes([]); setJustificativaInteracao(''); setOverridePedido(null); setJustificacaoOverride('');
+      setInteracoes([]); setJustificativaInteracao(''); setOverrides([]); setJustificacaoOverride('');
       onRefresh();
     } catch (e: any) {
       const msg: string = e?.response?.data?.message ?? 'Erro ao prescrever medicação';
@@ -293,7 +294,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
         : /^DOSE:/.test(msg) ? 'dose' : /^ALERGIA:/.test(msg) ? 'alergia' : /^DUPLICACAO:/.test(msg) ? 'duplicacao'
           : /^INTERACAO:/.test(msg) ? 'interacao' : /^FORA_CATALOGO:/.test(msg) ? 'fora_catalogo' : /^LIMITE_PERFUSAO:/.test(msg) ? 'perfusao' : null;
       if (tipo) setOverrides((xs) => (xs.includes(tipo) ? xs : [...xs, tipo]));
-      setErroModal(msg);
+      setErroModal(msg.replace(/^LIMITE_PERFUSAO: /, '').replace(/ Para prescrever mesmo assim, envie .*$/, ''));
     } finally { setSalvando(false); }
   };
 
@@ -405,7 +406,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </button>
-            {podePrescreveMed && <BtnAdd label="Prescrever medicação" onClick={() => { setErroModal(''); setMedNome(''); setMedDose(''); setMedVia(''); setMedFreq(''); setInteracoes([]); setJustificativaInteracao(''); setOverridePedido(null); setCatalogoItem(null); setJustificacaoOverride(''); setSosIntervalo('4'); setSosMaxDia(''); doseExtra.limpar(); setModalMed(true); }} />}
+            {podePrescreveMed && <BtnAdd label="Prescrever medicação" onClick={() => { setErroModal(''); setMedNome(''); setMedDose(''); setMedVia(''); setMedFreq(''); setInteracoes([]); setJustificativaInteracao(''); setOverrides([]); setCatalogoItem(null); setJustificacaoOverride(''); setSosIntervalo('4'); setSosMaxDia(''); doseExtra.limpar(); setModalMed(true); }} />}
             {podeProporMed && (
               <button onClick={() => { setPropostaMedNome(''); setPropostaMedDose(''); setPropostaMedVia(''); setPropostaMedFreq(''); setPropostaObs(''); setModalPropor(true); }}
                 aria-label="Propor prescrição"
