@@ -1137,7 +1137,15 @@
     "checkerCodePlaceholder": "Código (6 dígitos)",
     "checkerCodeLabel": "Código do autenticador do segundo profissional",
     "checkerHint": "O segundo profissional confirma com o código do seu autenticador — fica identificado no registo.",
-    "notes": "Observações (opcional)"
+    "notes": "Observações (opcional)",
+    "conditionWarning": "A condição da dose não se cumpre, ou falta uma medição recente",
+    "conditionLabel": "Porque se administra mesmo assim",
+    "conditionPlaceholder": "Registe a medição antes de administrar, ou justifique (mínimo 10 caracteres)",
+    "conditionButton": "Administrar com justificação",
+    "conditionNoValue": "sem medição recente",
+    "conditionLast": "último: {valor} às {hora}",
+    "infusedVolume": "Volume que entra no balanço hídrico (mL)",
+    "infusedVolumeAll": "{ml} (todo)"
   },
   "oxygen": {
     "title": "Oxigenoterapia",
@@ -2109,7 +2117,33 @@
     "duration": "Duração (dias)",
     "durationPlaceholder": "Até nova ordem",
     "forIndication": "Para: {indicacao}",
-    "until": "Até {data}"
+    "until": "Até {data}",
+    "prnInterval": "Intervalo mínimo (h)",
+    "prnMax": "Máx. tomas em 24 h",
+    "optional": "opcional",
+    "conditions": "Condições da dose",
+    "conditionType": "Tipo de condição",
+    "conditionKind": {
+      "dar_se": "Dar se",
+      "nao_dar_se": "Não dar se"
+    },
+    "conditionParameter": "Parâmetro",
+    "conditionOperator": "Comparação",
+    "conditionValue": "Valor",
+    "conditionRemove": "Remover",
+    "conditionAdd": "+ Adicionar condição",
+    "conditionHint": "Compara-se com a última medição no momento da toma. Várias «Dar se»: basta uma. «Não dar se»: basta uma para não dar.",
+    "infusion": "Diluir e correr em perfusão curta",
+    "infusionFluid": "Soro",
+    "infusionAccess": "Acesso",
+    "access": {
+      "periferico": "Periférico",
+      "central": "Central"
+    },
+    "infusionVolume": "Volume (mL)",
+    "infusionTime": "Tempo (min)",
+    "infusionRate": "Ritmo da bomba: {ritmo} mL/h",
+    "infusionInvalid": "Volume de 10 a 1000 mL e tempo de 5 a 480 min."
   },
   "pendingRecords": {
     "title": "{n, plural, one {# registo por enviar.} other {# registos por enviar.}}",

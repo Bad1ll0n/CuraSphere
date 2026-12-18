@@ -1137,7 +1137,15 @@
     "checkerCodePlaceholder": "Code (6 digits)",
     "checkerCodeLabel": "Authenticator code of the second professional",
     "checkerHint": "The second professional confirms with their authenticator code — they are identified in the record.",
-    "notes": "Notes (optional)"
+    "notes": "Notes (optional)",
+    "conditionWarning": "The dose condition is not met, or a recent measurement is missing",
+    "conditionLabel": "Why give it anyway",
+    "conditionPlaceholder": "Record the measurement first, or justify (at least 10 characters)",
+    "conditionButton": "Give with justification",
+    "conditionNoValue": "no recent measurement",
+    "conditionLast": "latest: {valor} at {hora}",
+    "infusedVolume": "Volume added to the fluid balance (mL)",
+    "infusedVolumeAll": "{ml} (all)"
   },
   "oxygen": {
     "title": "Oxygen therapy",
@@ -2109,7 +2117,33 @@
     "duration": "Duration (days)",
     "durationPlaceholder": "Until further notice",
     "forIndication": "For: {indicacao}",
-    "until": "Until {data}"
+    "until": "Until {data}",
+    "prnInterval": "Minimum interval (h)",
+    "prnMax": "Max doses in 24 h",
+    "optional": "optional",
+    "conditions": "Dose conditions",
+    "conditionType": "Condition type",
+    "conditionKind": {
+      "dar_se": "Give if",
+      "nao_dar_se": "Hold if"
+    },
+    "conditionParameter": "Parameter",
+    "conditionOperator": "Comparison",
+    "conditionValue": "Value",
+    "conditionRemove": "Remove",
+    "conditionAdd": "+ Add condition",
+    "conditionHint": "Compared with the latest measurement at the time of the dose. Several \"Give if\": one is enough. \"Hold if\": one is enough to hold.",
+    "infusion": "Dilute and give as a short infusion",
+    "infusionFluid": "Fluid",
+    "infusionAccess": "Access",
+    "access": {
+      "periferico": "Peripheral",
+      "central": "Central"
+    },
+    "infusionVolume": "Volume (mL)",
+    "infusionTime": "Time (min)",
+    "infusionRate": "Pump rate: {ritmo} mL/h",
+    "infusionInvalid": "Volume 10 to 1000 mL and time 5 to 480 min."
   },
   "pendingRecords": {
     "title": "{n, plural, one {# record not yet sent.} other {# records not yet sent.}}",

@@ -87,6 +87,8 @@ export interface EntradaBibliotecaPerfusao {
   diluicao: { quantidade: number; unidade: UnidadeFarmacoPerfusao; volumeMl: number; solucao: (typeof SOLUCOES_PERFUSAO)[number] };
   unidadeRitmo: UnidadeRitmoPerfusao;
   maximo: { valor: number; unidade: UnidadeRitmoPerfusao };
+  /** Velocidade máxima de uma toma em perfusão curta; `maximo` é o da perfusão contínua e não serve. */
+  maximoIntermitente?: { valor: number; unidade: UnidadeRitmoPerfusao };
   concentracaoMaxPeriferica?: number;
   soCentral?: boolean;
   soSolucao?: (typeof SOLUCOES_PERFUSAO)[number];
@@ -98,10 +100,10 @@ export const BIBLIOTECA_PERFUSOES: readonly EntradaBibliotecaPerfusao[] = [
   { substancia: 'noradrenalina', diluicao: { quantidade: 4, unidade: 'mg', volumeMl: 250, solucao: 'Glicose 5%' }, unidadeRitmo: 'mcg/kg/min', maximo: { valor: 1, unidade: 'mcg/kg/min' }, soCentral: true },
   { substancia: 'dopamina', diluicao: { quantidade: 400, unidade: 'mg', volumeMl: 250, solucao: 'Glicose 5%' }, unidadeRitmo: 'mcg/kg/min', maximo: { valor: 20, unidade: 'mcg/kg/min' }, soCentral: true },
   { substancia: 'dobutamina', diluicao: { quantidade: 250, unidade: 'mg', volumeMl: 250, solucao: 'Glicose 5%' }, unidadeRitmo: 'mcg/kg/min', maximo: { valor: 20, unidade: 'mcg/kg/min' } },
-  { substancia: 'furosemida', diluicao: { quantidade: 250, unidade: 'mg', volumeMl: 250, solucao: 'Cloreto de sódio 0,9%' }, unidadeRitmo: 'mg/h', maximo: { valor: 4, unidade: 'mg/min' } },
+  { substancia: 'furosemida', diluicao: { quantidade: 250, unidade: 'mg', volumeMl: 250, solucao: 'Cloreto de sódio 0,9%' }, unidadeRitmo: 'mg/h', maximo: { valor: 4, unidade: 'mg/min' }, maximoIntermitente: { valor: 4, unidade: 'mg/min' } },
   { substancia: 'morfina', diluicao: { quantidade: 50, unidade: 'mg', volumeMl: 50, solucao: 'Cloreto de sódio 0,9%' }, unidadeRitmo: 'mg/h', maximo: { valor: 10, unidade: 'mg/h' } },
   { substancia: 'midazolam', diluicao: { quantidade: 50, unidade: 'mg', volumeMl: 50, solucao: 'Cloreto de sódio 0,9%' }, unidadeRitmo: 'mg/h', maximo: { valor: 10, unidade: 'mg/h' } },
-  { substancia: 'vancomicina', diluicao: { quantidade: 1000, unidade: 'mg', volumeMl: 250, solucao: 'Cloreto de sódio 0,9%' }, unidadeRitmo: 'mg/h', maximo: { valor: 10, unidade: 'mg/min' }, concentracaoMaxPeriferica: 5 },
+  { substancia: 'vancomicina', diluicao: { quantidade: 1000, unidade: 'mg', volumeMl: 250, solucao: 'Cloreto de sódio 0,9%' }, unidadeRitmo: 'mg/h', maximo: { valor: 10, unidade: 'mg/min' }, maximoIntermitente: { valor: 10, unidade: 'mg/min' }, concentracaoMaxPeriferica: 5 },
   { substancia: 'sulfato de magnesio', diluicao: { quantidade: 10, unidade: 'g', volumeMl: 500, solucao: 'Cloreto de sódio 0,9%' }, unidadeRitmo: 'mg/h', maximo: { valor: 2000, unidade: 'mg/h' } },
 ];
 
@@ -134,6 +136,8 @@ export interface PrescricaoPerfusao extends ComposicaoPerfusao {
   acesso: AcessoPerfusao;
   ritmoMlH: number;
   potassioMmol?: number | null;
+  /** Uma toma diluída que corre em minutos, não uma perfusão contínua. */
+  intermitente?: boolean;
 }
 export interface AvaliacaoPerfusao { recusas: string[]; limites: string[]; avisos: string[] }
 
@@ -156,10 +160,12 @@ export function avaliarPerfusao(p: PrescricaoPerfusao): AvaliacaoPerfusao {
 
   const e = p.tipo === 'medicamento' ? entradaBiblioteca(p.nome) : null;
   if (e) {
-    const dose = doseAoRitmo(p, p.ritmoMlH, e.maximo.unidade);
-    if (dose === null) r.limites.push(`sem ${unidadeRitmoPorKg(e.maximo.unidade) ? 'peso ou ' : ''}concentração não se confirma o máximo de ${e.maximo.valor} ${e.maximo.unidade}`);
+    const maximo = p.intermitente ? e.maximoIntermitente : e.maximo;
+    const dose = maximo ? doseAoRitmo(p, p.ritmoMlH, maximo.unidade) : null;
+    if (!maximo) r.avisos.push('Sem velocidade máxima na biblioteca para a perfusão curta — confirme o tempo com a farmácia.');
+    else if (dose === null) r.limites.push(`sem ${unidadeRitmoPorKg(maximo.unidade) ? 'peso ou ' : ''}concentração não se confirma o máximo de ${maximo.valor} ${maximo.unidade}`);
     // O ritmo é arredondado à décima: 0,5 % de folga para o próprio máximo não ser recusado.
-    else if (dose > e.maximo.valor * 1.005) r.limites.push(`${n1(dose)} ${e.maximo.unidade} (máximo ${n1(e.maximo.valor)} ${e.maximo.unidade})`);
+    else if (dose > maximo.valor * 1.005) r.limites.push(`${n1(dose)} ${maximo.unidade} (máximo ${n1(maximo.valor)} ${maximo.unidade})`);
     const c = concentracaoPerfusao(p);
     if (p.acesso === 'periferico' && e.soCentral) r.limites.push('este fármaco corre por acesso central');
     if (p.acesso === 'periferico' && c && e.concentracaoMaxPeriferica && c.valor > e.concentracaoMaxPeriferica) {
@@ -174,6 +180,24 @@ export function avaliarPerfusao(p: PrescricaoPerfusao): AvaliacaoPerfusao {
     r.avisos.push(`${Math.round((p.ritmoMlH * 24) / p.pesoKg)} mL/kg/dia — acima da manutenção (25–30 mL/kg/dia). Confirme que é reposição.`);
   }
   return r;
+}
+
+/** CLI-06: toma com horário, diluída, que corre num tempo definido (ex.: antibiótico em 100 mL, 30 min). */
+export type InfusaoIntermitente = {
+  solucao: string;
+  volumeMl: number;
+  duracaoMin: number;
+  acesso: AcessoPerfusao;
+  ritmoMlH: number;
+  justificacaoLimite?: string | null;
+};
+
+/** Ritmo da bomba para o volume correr no tempo pedido (mL/h, 1 casa). */
+export const ritmoIntermitenteMlH = (volumeMl: number, duracaoMin: number) => Math.round((volumeMl * 600) / duracaoMin) / 10;
+
+/** "em 100 mL de Cloreto de sódio 0,9%, 30 min (200 mL/h)" */
+export function textoInfusao(i: InfusaoIntermitente): string {
+  return `em ${i.volumeMl} mL de ${i.solucao}, ${i.duracaoMin} min (${n1(i.ritmoMlH)} mL/h${i.acesso === 'central' ? ', acesso central' : ''})`;
 }
 
 /** Volume estimado desde o último registo: ritmo × tempo, sem passar do que ainda há no saco. */

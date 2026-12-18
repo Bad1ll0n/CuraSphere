@@ -1,6 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { CamposDoseExtra, CamposSOS, useDoseExtra } from './prescricao-condicional';
+import { DetalheDose } from '@/components/dose-condicional';
+import type { CondicaoDose, InfusaoIntermitente } from '@org/shared';
 import { CampoDoseEstruturada, CampoEsquemaInsulina, CamposIndicacaoDuracao, IndicacaoEFim } from './prescricao-campos';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { QRCode } from '@/components/qr-diferido';
@@ -17,6 +20,7 @@ interface Medicacao {
   nome: string;
   dose: string;
   indicacao?: string | null; dataFimPrevista?: string | null; // UX-17
+  condicoes?: CondicaoDose[] | null; infusao?: InfusaoIntermitente | null; // CLI-06
   via: string;
   frequencia: string;
   iniciadoEm: string;
@@ -144,14 +148,16 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   // QA-08: SOS com intervalo mínimo (obrigatório) e máximo de tomas em 24 h.
   const [sosIntervalo, setSosIntervalo] = useState('4');
   const [sosMaxDia, setSosMaxDia] = useState('');
+  const doseExtra = useDoseExtra(medVia === 'iv' && !esquemaInsulina); // CLI-06: condições e perfusão curta
   // QA-07 / alergias / PROD-05: a API recusa (409) e pede justificação para prescrever mesmo
   // assim. Os overrides acumulam-se (dose, depois duplicação, depois interacção…) e vão todos
   // com a mesma justificação — antes só se guardava o último e o primeiro perdia-se.
-  type Override = 'dose' | 'alergia' | 'duplicacao' | 'interacao' | 'fora_catalogo';
+  type Override = 'dose' | 'alergia' | 'duplicacao' | 'interacao' | 'fora_catalogo' | 'perfusao';
   const [overrides, setOverrides] = useState<Override[]>([]);
   const overridePedido = overrides.length > 0;
-  const setOverridePedido = (_: null) => setOverrides([]);
   const [justificacaoOverride, setJustificacaoOverride] = useState('');
+  // Corrigir o rascunho retira o aviso; se ainda for preciso justificar, o servidor volta a pedir.
+  useEffect(() => { setOverrides([]); setErroModal(''); }, [medNome, medDose, medUnidade, medVia, medFreq, doseExtra.form]);
   // PROD-05: catálogo nacional — autocomplete e item escolhido.
   const [catalogoOpcoes, setCatalogoOpcoes] = useState<{ id: string; dci: string; concentracao?: string | null; formaFarmaceutica: string; via?: string | null; codigoATC?: string | null }[]>([]);
   const [catalogoItem, setCatalogoItem] = useState<{ id: string; dci: string; codigoATC?: string | null } | null>(null);
@@ -261,6 +267,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
         doenteId, nome: medNome, doseValor: Number(medDose.replace(',', '.')) || undefined, doseUnidade: medUnidade, via: medVia, frequencia: medFreq,
         ...(medIndicacao.trim() ? { indicacao: medIndicacao.trim() } : {}), ...(medDuracao ? { duracaoDias: Number(medDuracao) } : {}),
         ...(medFreq === 'SOS' ? { intervaloMinimoH: Number(sosIntervalo), ...(sosMaxDia ? { maxDosesDia: Number(sosMaxDia) } : {}) } : {}),
+        ...doseExtra.corpo(overrides.includes('perfusao') ? justificacaoOverride : undefined),
         ...(catalogoItem ? { catalogoId: catalogoItem.id } : {}), ...(esquemaInsulina ? { esquemaInsulina } : {}),
         // A justificação da interacção grave, escrita ao ver o aviso, vai no campo certo (antes ia no da alergia).
         ...(temInteracaoGrave && justificativaInteracao ? { forcarInteracao: true, justificativaInteracao } : {}),
@@ -276,17 +283,18 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
       if (criada?.avisoFrequencia) toast.warning(criada.avisoFrequencia);
       if (criada?.avisoForaCatalogo) toast.warning(criada.avisoForaCatalogo);
       if (criada?.avisoRenal) toast.warning(criada.avisoRenal);
-      setModalMed(false); setEsquemaInsulina(null); setMedNome(''); setMedDose(''); setMedUnidade('mg'); setMedIndicacao(''); setMedDuracao(''); setMedVia(''); setMedFreq(''); setCatalogoItem(null);
-      setInteracoes([]); setJustificativaInteracao(''); setOverridePedido(null); setJustificacaoOverride('');
+      (criada?.avisosInfusao ?? []).forEach((a: string) => toast.warning(a));
+      setModalMed(false); doseExtra.limpar(); setEsquemaInsulina(null); setMedNome(''); setMedDose(''); setMedUnidade('mg'); setMedIndicacao(''); setMedDuracao(''); setMedVia(''); setMedFreq(''); setCatalogoItem(null);
+      setInteracoes([]); setJustificativaInteracao(''); setOverrides([]); setJustificacaoOverride('');
       onRefresh();
     } catch (e: any) {
       const msg: string = e?.response?.data?.message ?? 'Erro ao prescrever medicação';
       // 409 com motivo clínico: mostra o motivo e pede a justificação para o override.
       const tipo: Override | null = e?.response?.status !== 409 ? null
         : /^DOSE:/.test(msg) ? 'dose' : /^ALERGIA:/.test(msg) ? 'alergia' : /^DUPLICACAO:/.test(msg) ? 'duplicacao'
-          : /^INTERACAO:/.test(msg) ? 'interacao' : /^FORA_CATALOGO:/.test(msg) ? 'fora_catalogo' : null;
+          : /^INTERACAO:/.test(msg) ? 'interacao' : /^FORA_CATALOGO:/.test(msg) ? 'fora_catalogo' : /^LIMITE_PERFUSAO:/.test(msg) ? 'perfusao' : null;
       if (tipo) setOverrides((xs) => (xs.includes(tipo) ? xs : [...xs, tipo]));
-      setErroModal(msg);
+      setErroModal(msg.replace(/^LIMITE_PERFUSAO: /, '').replace(/ Para prescrever mesmo assim, envie .*$/, ''));
     } finally { setSalvando(false); }
   };
 
@@ -398,7 +406,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </button>
-            {podePrescreveMed && <BtnAdd label="Prescrever medicação" onClick={() => { setErroModal(''); setMedNome(''); setMedDose(''); setMedVia(''); setMedFreq(''); setInteracoes([]); setJustificativaInteracao(''); setOverridePedido(null); setCatalogoItem(null); setJustificacaoOverride(''); setSosIntervalo('4'); setSosMaxDia(''); setModalMed(true); }} />}
+            {podePrescreveMed && <BtnAdd label="Prescrever medicação" onClick={() => { setErroModal(''); setMedNome(''); setMedDose(''); setMedVia(''); setMedFreq(''); setInteracoes([]); setJustificativaInteracao(''); setOverrides([]); setCatalogoItem(null); setJustificacaoOverride(''); setSosIntervalo('4'); setSosMaxDia(''); doseExtra.limpar(); setModalMed(true); }} />}
             {podeProporMed && (
               <button onClick={() => { setPropostaMedNome(''); setPropostaMedDose(''); setPropostaMedVia(''); setPropostaMedFreq(''); setPropostaObs(''); setModalPropor(true); }}
                 aria-label="Propor prescrição"
@@ -424,6 +432,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                     <div>
                       <p className="text-sm font-semibold text-slate-800">{m.nome}</p>
                       <p className="text-sm font-medium text-slate-600" style={{ marginTop: '2px' }}>{m.dose} · {m.via} · {m.frequencia}</p>
+                      <DetalheDose infusao={m.infusao} condicoes={m.condicoes} />
                       <IndicacaoEFim indicacao={m.indicacao} dataFimPrevista={m.dataFimPrevista} />
                       {m.prescritoPor && (
                         <p className="text-xs text-slate-500" style={{ marginTop: '2px' }}>Prescrito por {m.prescritoPor.nome}</p>
@@ -601,20 +610,8 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
             </div>
             <CamposIndicacaoDuracao indicacao={medIndicacao} onIndicacao={setMedIndicacao} duracao={medDuracao} onDuracao={setMedDuracao} />
           </div>
-          {medFreq === 'SOS' && (
-            <div className="grid grid-cols-2 gap-3" style={{ marginBottom: '16px' }}>
-              <div>
-                <label htmlFor="sos-intervalo" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '6px' }}>Intervalo mínimo (h) *</label>
-                <input id="sos-intervalo" type="number" min={1} max={72} value={sosIntervalo} onChange={(e) => setSosIntervalo(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl text-sm" style={{ padding: '10px 14px' }} />
-              </div>
-              <div>
-                <label htmlFor="sos-max" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '6px' }}>Máx. tomas em 24 h</label>
-                <input id="sos-max" type="number" min={1} max={24} value={sosMaxDia} onChange={(e) => setSosMaxDia(e.target.value)}
-                  placeholder="opcional" className="w-full border border-slate-200 rounded-xl text-sm" style={{ padding: '10px 14px' }} />
-              </div>
-            </div>
-          )}
+          {medFreq === 'SOS' && <CamposSOS intervalo={sosIntervalo} onIntervalo={setSosIntervalo} maxDia={sosMaxDia} onMaxDia={setSosMaxDia} />}
+          <CamposDoseExtra extra={doseExtra} sos={medFreq === 'SOS'} />
           {interacoes.length > 0 && (
             <div style={{ marginBottom: '16px' }}>
               {interacoes.map((int, i) => {
@@ -653,7 +650,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
             <div style={{ marginBottom: '16px' }}>
               <label htmlFor="just-override" className="block text-xs font-semibold text-red-700 uppercase tracking-wide" style={{ marginBottom: '4px' }}>
                 Justificação clínica para prescrever mesmo assim * (mín. 20 caracteres — fica registada)
-                {overrides.length > 1 && <span className="block normal-case font-normal text-red-600">Aplica-se a: {overrides.join(', ').replace('fora_catalogo', 'fora do catálogo')}</span>}
+                {overrides.length > 1 && <span className="block normal-case font-normal text-red-600">Aplica-se a: {overrides.join(', ').replace('fora_catalogo', 'fora do catálogo').replace('perfusao', 'velocidade ou diluição')}</span>}
               </label>
               <textarea id="just-override" rows={2} value={justificacaoOverride} onChange={(e) => setJustificacaoOverride(e.target.value)}
                 className="w-full border border-red-300 rounded-xl text-sm text-slate-800 resize-none" style={{ padding: '8px 12px' }} />
@@ -662,7 +659,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
           <ModalFooter onCancel={() => setModalMed(false)} onConfirm={submeterMed}
             loading={salvando}
             disabled={!medNome.trim() || !(esquemaInsulina || Number(medDose.replace(',', '.')) > 0) || !medVia || !medFreq || (temInteracaoGrave && !justificativaInteracao.trim())
-              || (medFreq === 'SOS' && !(Number(sosIntervalo) >= 1))
+              || (medFreq === 'SOS' && !(Number(sosIntervalo) >= 1)) || doseExtra.invalida
               || (overridePedido && justificacaoOverride.trim().length < 20)}
             labelConfirm={overridePedido ? 'Prescrever com justificação' : 'Prescrever'} />
         </Modal>

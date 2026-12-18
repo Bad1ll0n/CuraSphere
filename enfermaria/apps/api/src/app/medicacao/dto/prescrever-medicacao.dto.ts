@@ -1,5 +1,9 @@
-import { IsString, IsOptional, IsEnum, IsDateString, IsNotEmpty, IsBoolean, IsInt, Min, Max, MaxLength, IsUUID, IsIn, IsNumber, IsPositive, ValidateIf, IsObject } from 'class-validator';
-import { UNIDADES_DOSE } from '@org/shared';
+import { IsString, IsOptional, IsEnum, IsDateString, IsNotEmpty, IsBoolean, IsInt, Min, Max, MaxLength, IsUUID, IsIn, IsNumber, IsPositive, ValidateIf, IsObject, IsArray, ArrayMaxSize, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ACESSOS_PERFUSAO, MAX_CONDICOES, OPERADORES_CONDICAO, PARAMETROS_CONDICAO_IDS, SOLUCOES_PERFUSAO, TIPOS_CONDICAO, UNIDADES_DOSE,
+  type AcessoPerfusao, type OperadorCondicao, type ParametroCondicao, type TipoCondicao,
+} from '@org/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export enum ViaAdministracaoEnum {
@@ -15,6 +19,23 @@ export enum ViaAdministracaoEnum {
   ocular = 'ocular',
   sng = 'sng',
   outro = 'outro',
+}
+
+/** CLI-06: "dar se temperatura ≥ 38", "não dar se FC < 50". */
+export class CondicaoDoseDto {
+  @IsIn(TIPOS_CONDICAO) tipo: TipoCondicao;
+  @IsIn(PARAMETROS_CONDICAO_IDS) parametro: ParametroCondicao;
+  @IsIn(OPERADORES_CONDICAO) operador: OperadorCondicao;
+  @IsNumber({ maxDecimalPlaces: 1 }) valor: number;
+}
+
+/** CLI-06: toma diluída que corre num tempo definido. O ritmo é calculado no servidor. */
+export class InfusaoIntermitenteDto {
+  @IsIn(SOLUCOES_PERFUSAO) solucao: string;
+  @IsInt() @Min(10) @Max(1000) volumeMl: number;
+  @IsInt() @Min(5) @Max(480) duracaoMin: number;
+  @IsIn(ACESSOS_PERFUSAO) acesso: AcessoPerfusao;
+  @IsOptional() @IsString() @MaxLength(900) justificacaoLimite?: string;
 }
 
 export class PrescreverMedicacaoDto {
@@ -164,4 +185,18 @@ export class PrescreverMedicacaoDto {
   @IsOptional()
   @IsObject()
   esquemaInsulina?: { faixas: { min: number; max: number; unidades: number }[] };
+
+  @ApiPropertyOptional({ type: [CondicaoDoseDto], description: 'CLI-06: dose condicional, comparada com a última medição no ato' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_CONDICOES)
+  @ValidateNested({ each: true })
+  @Type(() => CondicaoDoseDto)
+  condicoes?: CondicaoDoseDto[];
+
+  @ApiPropertyOptional({ type: InfusaoIntermitenteDto, description: 'CLI-06: soro, volume e tempo de uma toma IV em perfusão curta' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InfusaoIntermitenteDto)
+  infusao?: InfusaoIntermitenteDto;
 }
