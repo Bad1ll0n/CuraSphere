@@ -5,6 +5,7 @@ import { arrancar, parar, entrar, criarDoenteInternado, idDe, Contexto, DoenteFi
 describe('integração: doses condicionais e perfusões curtas (CLI-06)', () => {
   let ctx: Contexto;
   let d: DoenteFixture;
+  const escala = randomUUID();
   const certos = () => ({ doenteId: d.doenteId, atestadoPeloEnfermeiro: true });
   const prescrever = async (corpo: object) => (await entrar(ctx, '00013')).pedido('POST', '/medicacao/prescrever', { doenteId: d.doenteId, ...corpo });
   const validar = async (id: string) => expect((await (await entrar(ctx, '00006')).pedido('PATCH', `/medicacao/${id}/validar`, {})).status).toBe(200);
@@ -14,7 +15,6 @@ describe('integração: doses condicionais e perfusões curtas (CLI-06)', () => 
     d = await criarDoenteInternado(ctx, ['00003', '00013']);
     expect((await (await entrar(ctx, '00003')).pedido('POST', `/alergias/${d.doenteId}/avaliacao`, { estado: 'sem_alergias_conhecidas' })).status).toBe(201);
     // O MAR mostra os doentes da escala: todos os turnos de ontem a amanhã, para a hora do teste não contar.
-    const escala = randomUUID();
     const autor = await idDe(ctx, '00015');
     await ctx.bd.query(`INSERT INTO escalas (id, mes, ano, servico, "criadaPorId") VALUES ($1, 1, 2099, $2, $3)`, [escala, `CLI06-${escala.slice(0, 6)}`, autor]);
     for (const desvio of [-1, 0, 1]) for (const tipo of ['manha', 'tarde', 'noite']) {
@@ -24,7 +24,11 @@ describe('integração: doses condicionais e perfusões curtas (CLI-06)', () => 
         [randomUUID(), turno, d.doenteId, await idDe(ctx, '00003'), autor]);
     }
   });
-  afterAll(async () => { await parar(ctx); });
+  afterAll(async () => {
+    // A base é comum a todos os ficheiros: sem isto, o doente contava na "carga do turno" de outro teste.
+    await ctx?.bd.query('DELETE FROM escalas WHERE id = $1', [escala]);
+    await parar(ctx);
+  });
 
   it('"não dar se FC < 50": sem medição pede-a, com 45 exige justificação, com 70 dá-se', async () => {
     const base = { nome: 'Bisoprolol', dose: '5 mg', via: 'oral', frequencia: 'SOS', intervaloMinimoH: 1 };
