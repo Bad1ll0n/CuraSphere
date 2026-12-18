@@ -1,5 +1,6 @@
 'use client';
 
+import { horaOuDia } from '@org/shared';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -537,7 +538,7 @@ function TarefaCard({ tarefa, atualizando, podeCriar, onVerDoente, onToggleProgr
             {tarefa.criadoPor && (
               <>
                 <span className="text-slate-200 text-xs">·</span>
-                <span className="text-xs text-slate-500">Por {tarefa.criadoPor.nome} às {new Date(tarefa.criadaEm).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="text-xs text-slate-500">Por {tarefa.criadoPor.nome} · {horaOuDia(tarefa.criadaEm)}</span>
               </>
             )}
             {prazoDate && (

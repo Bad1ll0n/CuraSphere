@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CamposDoseExtra, CamposSOS, useDoseExtra } from './prescricao-condicional';
 import { DetalheDose } from '@/components/dose-condicional';
-import type { CondicaoDose, InfusaoIntermitente } from '@org/shared';
-import { CampoDoseEstruturada, CampoEsquemaInsulina, CamposIndicacaoDuracao, IndicacaoEFim } from './prescricao-campos';
+import { insulinaDe, type CondicaoDose, type InfusaoIntermitente } from '@org/shared';
+import { CampoDoseEstruturada, CampoInsulina, CamposIndicacaoDuracao, IndicacaoEFim, doseVemDoEsquema, type CorpoInsulina } from './prescricao-campos';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { QRCode } from '@/components/qr-diferido';
-import api from '@/lib/api';
+import api from '@/lib/api'; import { motivoPrescricao } from '@/lib/motivo-prescricao';
 import { useEtiquetaUnidose } from '@/lib/hooks';
 import { useToast } from '@/components/toast';
 import { FaixaAlergiasDoente } from '@/components/faixa-alergias';
@@ -20,7 +20,7 @@ interface Medicacao {
   nome: string;
   dose: string;
   indicacao?: string | null; dataFimPrevista?: string | null; // UX-17
-  condicoes?: CondicaoDose[] | null; infusao?: InfusaoIntermitente | null; // CLI-06
+  condicoes?: CondicaoDose[] | null; infusao?: InfusaoIntermitente | null; regimeInsulina?: string | null; unidadesInsulina?: number | null; esquemaInsulina?: unknown; // CLI-06
   via: string;
   frequencia: string;
   iniciadoEm: string;
@@ -138,7 +138,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   // Prescrever medicação state
   const [modalMed, setModalMed] = useState(false);
   const [medNome, setMedNome] = useState('');
-  const [medDose, setMedDose] = useState(''); const [medUnidade, setMedUnidade] = useState<string>('mg'); const [medIndicacao, setMedIndicacao] = useState(''); const [medDuracao, setMedDuracao] = useState(''); const [esquemaInsulina, setEsquemaInsulina] = useState<{ faixas: { min: number; max: number; unidades: number }[] } | null>(null); // UX-17, CLI-02
+  const [medDose, setMedDose] = useState(''); const [medUnidade, setMedUnidade] = useState<string>('mg'); const [medIndicacao, setMedIndicacao] = useState(''); const [medDuracao, setMedDuracao] = useState(''); const [insulina, setInsulina] = useState<CorpoInsulina | null>(null); // UX-17, CLI-02
   const [medVia, setMedVia] = useState('');
   const [medFreq, setMedFreq] = useState('');
   const [erroModal, setErroModal] = useState('');
@@ -148,7 +148,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   // QA-08: SOS com intervalo mínimo (obrigatório) e máximo de tomas em 24 h.
   const [sosIntervalo, setSosIntervalo] = useState('4');
   const [sosMaxDia, setSosMaxDia] = useState('');
-  const doseExtra = useDoseExtra(medVia === 'iv' && !esquemaInsulina); // CLI-06: condições e perfusão curta
+  const doseExtra = useDoseExtra(medVia === 'iv' && !insulina); // CLI-06: condições e perfusão curta
   // QA-07 / alergias / PROD-05: a API recusa (409) e pede justificação para prescrever mesmo
   // assim. Os overrides acumulam-se (dose, depois duplicação, depois interacção…) e vão todos
   // com a mesma justificação — antes só se guardava o último e o primeiro perdia-se.
@@ -256,7 +256,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
   };
 
   const submeterMed = async () => {
-    if (!medNome.trim() || !(esquemaInsulina || Number(medDose.replace(',', '.')) > 0) || !medVia.trim() || !medFreq.trim()) return;
+    if (!medNome.trim() || !(doseVemDoEsquema(insulina) || Number(medDose.replace(',', '.')) > 0) || !medVia.trim() || !medFreq.trim()) return;
     if (temInteracaoGrave && !justificativaInteracao.trim()) {
       setErroModal('Interação grave detetada — é obrigatório registar a justificação clínica.');
       return;
@@ -268,7 +268,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
         ...(medIndicacao.trim() ? { indicacao: medIndicacao.trim() } : {}), ...(medDuracao ? { duracaoDias: Number(medDuracao) } : {}),
         ...(medFreq === 'SOS' ? { intervaloMinimoH: Number(sosIntervalo), ...(sosMaxDia ? { maxDosesDia: Number(sosMaxDia) } : {}) } : {}),
         ...doseExtra.corpo(overrides.includes('perfusao') ? justificacaoOverride : undefined),
-        ...(catalogoItem ? { catalogoId: catalogoItem.id } : {}), ...(esquemaInsulina ? { esquemaInsulina } : {}),
+        ...(catalogoItem ? { catalogoId: catalogoItem.id } : {}), ...insulina,
         // A justificação da interacção grave, escrita ao ver o aviso, vai no campo certo (antes ia no da alergia).
         ...(temInteracaoGrave && justificativaInteracao ? { forcarInteracao: true, justificativaInteracao } : {}),
         ...(overrides.includes('dose') ? { forcarDoseAcimaMaximo: true, justificativaDose: justificacaoOverride } : {}),
@@ -284,7 +284,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
       if (criada?.avisoForaCatalogo) toast.warning(criada.avisoForaCatalogo);
       if (criada?.avisoRenal) toast.warning(criada.avisoRenal);
       (criada?.avisosInfusao ?? []).forEach((a: string) => toast.warning(a));
-      setModalMed(false); doseExtra.limpar(); setEsquemaInsulina(null); setMedNome(''); setMedDose(''); setMedUnidade('mg'); setMedIndicacao(''); setMedDuracao(''); setMedVia(''); setMedFreq(''); setCatalogoItem(null);
+      setModalMed(false); doseExtra.limpar(); setInsulina(null); setMedNome(''); setMedDose(''); setMedUnidade('mg'); setMedIndicacao(''); setMedDuracao(''); setMedVia(''); setMedFreq(''); setCatalogoItem(null);
       setInteracoes([]); setJustificativaInteracao(''); setOverrides([]); setJustificacaoOverride('');
       onRefresh();
     } catch (e: any) {
@@ -294,7 +294,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
         : /^DOSE:/.test(msg) ? 'dose' : /^ALERGIA:/.test(msg) ? 'alergia' : /^DUPLICACAO:/.test(msg) ? 'duplicacao'
           : /^INTERACAO:/.test(msg) ? 'interacao' : /^FORA_CATALOGO:/.test(msg) ? 'fora_catalogo' : /^LIMITE_PERFUSAO:/.test(msg) ? 'perfusao' : null;
       if (tipo) setOverrides((xs) => (xs.includes(tipo) ? xs : [...xs, tipo]));
-      setErroModal(msg.replace(/^LIMITE_PERFUSAO: /, '').replace(/ Para prescrever mesmo assim, envie .*$/, ''));
+      setErroModal(motivoPrescricao(msg));
     } finally { setSalvando(false); }
   };
 
@@ -432,7 +432,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                     <div>
                       <p className="text-sm font-semibold text-slate-800">{m.nome}</p>
                       <p className="text-sm font-medium text-slate-600" style={{ marginTop: '2px' }}>{m.dose} · {m.via} · {m.frequencia}</p>
-                      <DetalheDose infusao={m.infusao} condicoes={m.condicoes} />
+                      <DetalheDose infusao={m.infusao} condicoes={m.condicoes} insulina={insulinaDe(m)} />
                       <IndicacaoEFim indicacao={m.indicacao} dataFimPrevista={m.dataFimPrevista} />
                       {m.prescritoPor && (
                         <p className="text-xs text-slate-500" style={{ marginTop: '2px' }}>Prescrito por {m.prescritoPor.nome}</p>
@@ -577,7 +577,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><CampoDoseEstruturada valor={medDose} onValor={setMedDose} unidade={medUnidade} onUnidade={setMedUnidade} /><CampoEsquemaInsulina nome={medNome} onEsquema={setEsquemaInsulina} /></div>
+              <div><CampoDoseEstruturada valor={medDose} onValor={setMedDose} unidade={medUnidade} onUnidade={setMedUnidade} /></div>
               <div>
                 <label htmlFor="fmedicaca-2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Via *</label>
                 <select id="fmedicaca-2" value={medVia} onChange={(e) => setMedVia(e.target.value)}
@@ -592,7 +592,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                   <option value="inalacao">Inalatória</option>
                 </select>
               </div>
-            </div>
+            </div><CampoInsulina nome={medNome} onInsulina={setInsulina} onDefinir={(d) => { setMedVia(d.via); setMedUnidade(d.unidade); if (d.frequencia) setMedFreq(d.frequencia); }} />
             <div>
               <label htmlFor="fmedicaca-3" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Frequência *</label>
               <select id="fmedicaca-3" value={medFreq} onChange={(e) => setMedFreq(e.target.value)}
@@ -605,7 +605,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                 <option value="3x/dia">3x por dia</option>
                 <option value="4x/dia">4x por dia</option>
                 <option value="6x/dia">6x por dia (4/4h)</option>
-                <option value="8x/dia">8x por dia (3/3h)</option>
+                <option value="8x/dia">8x por dia (3/3h)</option><option value="às refeições">Às refeições (8, 13 e 19 h)</option><option value="ao deitar">Ao deitar (22 h)</option>
               </select>
             </div>
             <CamposIndicacaoDuracao indicacao={medIndicacao} onIndicacao={setMedIndicacao} duracao={medDuracao} onDuracao={setMedDuracao} />
@@ -658,7 +658,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
           )}
           <ModalFooter onCancel={() => setModalMed(false)} onConfirm={submeterMed}
             loading={salvando}
-            disabled={!medNome.trim() || !(esquemaInsulina || Number(medDose.replace(',', '.')) > 0) || !medVia || !medFreq || (temInteracaoGrave && !justificativaInteracao.trim())
+            disabled={!medNome.trim() || !(doseVemDoEsquema(insulina) || Number(medDose.replace(',', '.')) > 0) || !medVia || !medFreq || (temInteracaoGrave && !justificativaInteracao.trim())
               || (medFreq === 'SOS' && !(Number(sosIntervalo) >= 1)) || doseExtra.invalida
               || (overridePedido && justificacaoOverride.trim().length < 20)}
             labelConfirm={overridePedido ? 'Prescrever com justificação' : 'Prescrever'} />

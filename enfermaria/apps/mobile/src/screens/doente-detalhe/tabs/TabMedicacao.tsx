@@ -1,15 +1,23 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Alert, StyleSheet, Modal } from 'react-native';
 import { CameraView, Camera } from 'expo-camera';
 import { shared } from '../styles';
+import { insulinaDe, type ResumoPerfusao } from '@org/shared';
 import EmptyState from '../../../components/EmptyState';
+import ErroCarregamento from '../../../components/ErroCarregamento';
+import PerfusaoAcoes from '../../../components/PerfusaoAcoes';
+import { registarFalhaSilenciosa } from '../../../lib/erros';
 import api from '../../../lib/api';
 import i18n from '../../../lib/i18n';
 import { detalheDose } from '../../../lib/mar';
 import { estilosTematicos, LETRA, useEsquema } from '../../../lib/tema';
 
+type PerfusaoDoDoente = ResumoPerfusao & { medicacaoId: string };
+
 interface Props {
   doenteId: string;
+  doente: { nome: string; numeroProcesso?: string | null };
+  papel: string;
   medicacoesAtivas: any[];
   podePrescreveMed: boolean;
   podeRegistarMed: boolean;
@@ -17,12 +25,31 @@ interface Props {
   onPrescrever: () => void;
   onRegistar: (id: string) => void;
   onConcluir: (id: string) => void;
+  /** Uma perfusão mudou (terminar retira-a da medicação ativa). */
+  onMudou: () => void;
 }
 
-export default function TabMedicacao({ doenteId, medicacoesAtivas, podePrescreveMed, podeRegistarMed, onHistorico, onPrescrever, onRegistar, onConcluir }: Props) {
+export default function TabMedicacao({ doenteId, doente, papel, medicacoesAtivas, podePrescreveMed, podeRegistarMed, onHistorico, onPrescrever, onRegistar, onConcluir, onMudou }: Props) {
   useEsquema(); // UX-24: volta a desenhar quando o telemóvel muda de claro para escuro
   const [scanAtivo, setScanAtivo] = useState(false);
   const [scanFeito, setScanFeito] = useState(false);
+
+  // O estado das perfusões (ritmo, saco, verificação) só interessa, e só se deixa ler, a quem as regista.
+  const verPerfusoes = ['medico', 'enfermeiro'].includes(papel) && medicacoesAtivas.some((m: any) => m.perfusao);
+  const [perfusoes, setPerfusoes] = useState<PerfusaoDoDoente[]>([]);
+  const [erroPerfusoes, setErroPerfusoes] = useState(false);
+  const carregarPerfusoes = useCallback(async () => {
+    if (!verPerfusoes) return;
+    try {
+      const { data } = await api.get(`/perfusoes/doente/${doenteId}`);
+      setPerfusoes(data ?? []);
+      setErroPerfusoes(false);
+    } catch (e) {
+      registarFalhaSilenciosa('TabMedicacao.perfusoes', e);
+      setErroPerfusoes(true);
+    }
+  }, [doenteId, verPerfusoes]);
+  useEffect(() => { void carregarPerfusoes(); }, [carregarPerfusoes]);
 
   const abrirScanner = async () => {
     const { status } = await Camera.requestCameraPermissionsAsync();
@@ -79,14 +106,19 @@ export default function TabMedicacao({ doenteId, medicacoesAtivas, podePrescreve
         </View>
       </View>
 
+      {erroPerfusoes && <ErroCarregamento texto={i18n.t('infusion.loadError')} onTentarNovamente={() => { void carregarPerfusoes(); }} />}
+
       {medicacoesAtivas.length === 0 ? <EmptyState text="Sem medicação ativa" /> : medicacoesAtivas.map((m: any) => (
         <View key={m.id} style={s.card}>
           <View style={s.info}>
             <Text style={s.nome}>{m.nome} {m.dose}</Text>
             <Text style={s.detalhe}>{m.via} · {m.frequencia}</Text>
-            {detalheDose(m).map((l) => <Text key={l} style={s.detalhe}>{l}</Text>)}
-            {m.perfusao && <Text style={s.detalhe}>{i18n.t('mar.infusion')}</Text>}
+            {detalheDose({ ...m, insulina: insulinaDe(m) }).map((l) => <Text key={l} style={s.detalhe}>{l}</Text>)}
+            {m.altoRisco && !m.perfusao && <Text style={s.altoRisco}>{i18n.t('infusion.highRisk')}</Text>}
             {m.prescritoPor && <Text style={s.detalhe}>Prescrito por {m.prescritoPor.nome}</Text>}
+            {!erroPerfusoes && perfusoes.filter((p) => p.medicacaoId === m.id).map((p) => (
+              <PerfusaoAcoes key={p.id} p={p} medicacao={m} doente={{ id: doenteId, ...doente }} papel={papel} onRegistado={() => { void carregarPerfusoes(); onMudou(); }} />
+            ))}
           </View>
           <View style={s.botoes}>
             {podeRegistarMed && !m.perfusao && (
@@ -131,6 +163,7 @@ const s = estilosTematicos((c) => ({
   info: { flex: 1 },
   nome: { fontSize: 15, fontWeight: '600', color: c.texto },
   detalhe: { fontSize: 13, color: c.textoTenue, marginTop: 2 },
+  altoRisco: { fontSize: 13, fontWeight: '700', color: c.perigo, marginTop: 2 },
   botoes: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   administrarBotao: { backgroundColor: '#dbeafe', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
   administrarTexto: { color: '#1d4ed8', fontWeight: '600', fontSize: LETRA.corpo },

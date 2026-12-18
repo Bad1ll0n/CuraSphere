@@ -7,6 +7,7 @@ import { PdfService } from '../common/infra/pdf.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles, QualquerProfissional } from '../auth/roles.decorator';
+import { eAltoRisco } from '../medicacao/alto-risco';
 import { temPapel } from '../common/seguranca/roles.util';
 import { AtualizarEstadoDto } from './dto/atualizar-estado.dto';
 import { AtualizarFichaPessoalDto } from './dto/atualizar-ficha-pessoal.dto';
@@ -137,7 +138,9 @@ export class DoenteController {
     const administrativo = req.user.role === 'administrativo' && !motivoBreakGlass;
     await this.verificarERegistarLeitura(req, id, motivoBreakGlass, administrativo);
     const doente = await this.doenteService.buscarPorId(id);
-    return administrativo ? visaoAdministrativa(doente) : doente;
+    if (administrativo) return visaoAdministrativa(doente);
+    // FE-03: a ficha do telemóvel sabe que a toma pede um segundo profissional antes de a enviar.
+    return { ...doente, medicacoes: (doente.medicacoes ?? []).map((m) => ({ ...m, altoRisco: eAltoRisco(m.nome) })) };
   }
 
   /**

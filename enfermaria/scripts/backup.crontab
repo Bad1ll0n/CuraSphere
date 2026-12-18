@@ -1,0 +1,6 @@
+# Agendamento do serviço `backup` (docker-compose.prod.yml). Instalado no arranque do contentor.
+# Diário: dump lógico, independente do PITR. De 5 em 5 min: WAL para fora do host.
+# Domingo: base backup físico, o ponto de partida do PITR.
+0 2 * * * /scripts/backup-all.sh >> /backups/backup.log 2>&1
+*/5 * * * * /scripts/enviar-wal.sh >> /backups/wal.log 2>&1
+0 3 * * 0 /scripts/basebackup.sh >> /backups/basebackup.log 2>&1

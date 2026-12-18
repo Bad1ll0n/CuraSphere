@@ -9,7 +9,7 @@
 
 import { expandirMarcas } from './marcas-dci';
 import { normalizarTermo } from './alergias.helper';
-import { parsearFrequenciaHoras } from './posologia';
+import { horasDaFrequencia, parsearFrequenciaHoras } from './posologia';
 
 export interface DoseInterpretada {
   valor: number;
@@ -157,6 +157,5 @@ export function verificarDoseMaxima(nome: string, dose: DoseInterpretada, tomasD
 
 /** Tomas por 24 h implicadas por uma frequência com horário (null em SOS/contínua). */
 export function tomasPorDia(frequencia: string): number | null {
-  const h = parsearFrequenciaHoras(frequencia);
-  return h ? Math.round(24 / h) : null;
+  return horasDaFrequencia(frequencia)?.length ?? null;
 }
