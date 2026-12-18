@@ -4,10 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import api from '@/lib/api';
-import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { useToast } from '@/components/toast';
 import { Breadcrumb } from '@/components/breadcrumb';
-import { Button } from '@/components/ui';
+import { useTranslations } from 'next-intl';
 
 type Tab = 'prescricoes' | 'interacoes' | 'reconciliacao';
 
@@ -41,20 +40,13 @@ export default function FarmaciaPage() {
   const { utilizador } = useAuth();
   const router = useRouter();
   const toast = useToast();
+  const t = useTranslations('reconciliation');
   const [tab, setTab] = useState<Tab>('prescricoes');
   const [prescricoes, setPrescricoes] = useState<PrescricaoAtiva[]>([]);
   const [interacoes, setInteracoes] = useState<Interacao[]>([]);
   const [reconciliacoes, setReconciliacoes] = useState<Reconciliacao[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Estado formulário nova reconciliação
-  const [modalRec, setModalRec] = useState(false);
-  const [doenteIdRec, setDoenteIdRec] = useState('');
-  const [medsCasa, setMedsCasa] = useState([{ nome: '', dose: '', frequencia: '' }]);
-  const [discrepancias, setDiscrepancias] = useState('');
-  const dlgRec = useDialogoAcessivel({ aberto: modalRec, onFechar: () => setModalRec(false), titulo: 'Reconciliação terapêutica' });
-
-  const [salvandoRec, setSalvandoRec] = useState(false);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -87,23 +79,6 @@ export default function FarmaciaPage() {
     }
   };
 
-  const submeterReconciliacao = async () => {
-    if (!doenteIdRec.trim()) { toast.error('Introduza o ID do doente'); return; }
-    setSalvandoRec(true);
-    try {
-      const medicacaoCasa = JSON.stringify(medsCasa.filter(m => m.nome.trim()));
-      const disc = discrepancias.trim() ? JSON.stringify([{ descricao: discrepancias, resolvida: false }]) : '[]';
-      await api.post(`/reconciliacao-medicacao/${doenteIdRec}`, { medicacaoCasa, discrepancias: disc });
-      toast.success('Reconciliação criada');
-      setModalRec(false);
-      setDoenteIdRec('');
-      setMedsCasa([{ nome: '', dose: '', frequencia: '' }]);
-      setDiscrepancias('');
-      if (tab === 'reconciliacao') carregar();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? 'Erro');
-    } finally { setSalvandoRec(false); }
-  };
 
   const TABS: { value: Tab; label: string }[] = [
     { value: 'prescricoes', label: 'Prescrições Ativas' },
@@ -128,12 +103,6 @@ export default function FarmaciaPage() {
           <h1 className="text-2xl font-bold text-slate-900">Farmácia Clínica</h1>
           <p className="text-slate-500 text-sm" style={{ marginTop: '4px' }}>Prescrições, interações medicamentosas e reconciliação</p>
         </div>
-        {tab === 'reconciliacao' && (
-          <Button variant="primary" onClick={() => setModalRec(true)}
-            style={{ padding: '10px 20px' }}>
-            + Nova Reconciliação
-          </Button>
-        )}
       </div>
 
       {/* Tabs */}
@@ -237,6 +206,8 @@ export default function FarmaciaPage() {
       {/* Tab: Reconciliação */}
       {tab === 'reconciliacao' && !loading && (
         <div className="flex flex-col gap-3">
+          {/* CLI-07: a reconciliação à admissão faz-se na ficha, por medicamento (sem escrever o ID do doente). */}
+          <p role="note" className="rounded-xl border border-blue-200 bg-blue-50 text-sm text-blue-900" style={{ padding: '12px 16px' }}>{t('reconciliationMoved')}</p>
           {reconciliacoes.length === 0 && (
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm text-center text-slate-500 text-sm" style={{ padding: '48px' }}>
               Sem reconciliações pendentes de aprovação
@@ -293,55 +264,6 @@ export default function FarmaciaPage() {
         </div>
       )}
 
-      {/* Modal Nova Reconciliação */}
-      {modalRec && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" style={{ backdropFilter: 'blur(4px)' }}>
-          <div {...dlgRec.propsPainel} className="bg-white rounded-2xl shadow-2xl w-full overflow-y-auto" style={{ maxWidth: '520px', maxHeight: '90vh', padding: '32px', margin: '0 16px' }}>
-            <div className="flex items-center justify-between" style={{ marginBottom: '24px' }}>
-              <h2 className="text-lg font-bold text-slate-900">Nova Reconciliação de Medicação</h2>
-              <button aria-label="Fechar" onClick={() => setModalRec(false)} className="text-slate-500 hover:text-slate-600 text-xl font-bold">✕</button>
-            </div>
-            <div style={{ marginBottom: '16px' }}>
-              <label htmlFor="fpage-0" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '6px' }}>ID do Doente *</label>
-              <input id="fpage-0" value={doenteIdRec} onChange={e => setDoenteIdRec(e.target.value)}
-                placeholder="ID do doente no sistema"
-                className="w-full border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                style={{ padding: '9px 12px' }} />
-            </div>
-            <div style={{ marginBottom: '16px' }}>
-              <label htmlFor="fpage-1" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Medicação em Casa</label>
-              {medsCasa.map((m, i) => (
-                <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ marginBottom: '6px' }}>
-                  <input id="fpage-1" value={m.nome} onChange={e => { const n = [...medsCasa]; n[i].nome = e.target.value; setMedsCasa(n); }}
-                    placeholder="Nome" className="border border-slate-200 rounded-xl text-sm focus:outline-none" style={{ padding: '7px 10px' }} />
-                  <input value={m.dose} onChange={e => { const n = [...medsCasa]; n[i].dose = e.target.value; setMedsCasa(n); }}
-                    placeholder="Dose" className="border border-slate-200 rounded-xl text-sm focus:outline-none" style={{ padding: '7px 10px' }} />
-                  <input value={m.frequencia} onChange={e => { const n = [...medsCasa]; n[i].frequencia = e.target.value; setMedsCasa(n); }}
-                    placeholder="Frequência" className="border border-slate-200 rounded-xl text-sm focus:outline-none" style={{ padding: '7px 10px' }} />
-                </div>
-              ))}
-              <button onClick={() => setMedsCasa([...medsCasa, { nome: '', dose: '', frequencia: '' }])}
-                className="text-xs text-blue-600 hover:underline" style={{ marginTop: '4px' }}>
-                + Adicionar medicamento
-              </button>
-            </div>
-            <div style={{ marginBottom: '24px' }}>
-              <label htmlFor="fpage-2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '6px' }}>Discrepâncias encontradas</label>
-              <textarea id="fpage-2" value={discrepancias} onChange={e => setDiscrepancias(e.target.value)}
-                rows={3} placeholder="Descreva as discrepâncias encontradas..."
-                className="w-full border border-slate-200 rounded-xl text-sm focus:outline-none resize-none"
-                style={{ padding: '9px 12px' }} />
-            </div>
-            <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={() => setModalRec(false)}  style={{ padding: '11px' }}>Cancelar</Button>
-              <Button variant="primary" className="flex-1" onClick={submeterReconciliacao} disabled={salvandoRec}
-                 style={{ padding: '11px' }}>
-                {salvandoRec ? 'A guardar...' : 'Criar Reconciliação'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

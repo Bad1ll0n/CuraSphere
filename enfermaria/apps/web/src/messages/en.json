@@ -975,6 +975,58 @@
     "noAlerts": "No dose, interaction, duplicate or allergy alerts.",
     "otherActive": "Other active prescriptions ({n})"
   },
+  "reconciliation": {
+    "reconciliationMoved": "Admission reconciliation is now done in each patient's record (Medication tab), per medicine and with a 24 h deadline. Only older records awaiting approval are listed here.",
+    "title": "Home medication (admission reconciliation)",
+    "state": {
+      "por_colher": "not collected",
+      "por_decidir": "{n} to decide",
+      "reconciliada": "reconciled"
+    },
+    "deadline": "due {quando}",
+    "doneAt": "reconciled {quando}",
+    "late": "after 24 h",
+    "loadError": "Could not load the home medication.",
+    "error": "Could not record",
+    "added": "Home medication recorded",
+    "decided": "Decision recorded",
+    "removed": "Line removed",
+    "noneRecorded": "Recorded: no home medication",
+    "noneConfirmed": "No home medication (confirmed {quando}).",
+    "none": "No home medication",
+    "name": "Medicine",
+    "namePlaceholder": "Home medicine (e.g. Metformin 850 mg)",
+    "dose": "Dose",
+    "dosePlaceholder": "Dose",
+    "frequency": "Frequency",
+    "frequencyPlaceholder": "Frequency",
+    "source": "Source",
+    "add": "Add",
+    "sourceOpt": {
+      "doente": "patient",
+      "familia": "family",
+      "lista_medicacao": "medication list",
+      "receita_pem": "prescription (PEM)",
+      "outro": "other"
+    },
+    "collected": "{fonte} · collected by {nome}",
+    "remove": "Remove",
+    "decision": {
+      "manter": "Continue",
+      "suspender": "Stop",
+      "alterar": "Change",
+      "substituir": "Replace"
+    },
+    "decidedBy": "decided by {nome}",
+    "decisionLabel": "Decision",
+    "linkLabel": "Inpatient prescription",
+    "linkPick": "Inpatient prescription…",
+    "linkNone": "Prescribe first in the Medication tab",
+    "noteLabel": "Note",
+    "notePlaceholder": "Note (optional)",
+    "reasonPlaceholder": "Reason for stopping (required)",
+    "decide": "Decide"
+  },
   "idBand": {
     "dnrPrompt": "Rationale for the do-not-resuscitate decision (it will be recorded):",
     "dnrRevokedNote": "Decision revoked",
