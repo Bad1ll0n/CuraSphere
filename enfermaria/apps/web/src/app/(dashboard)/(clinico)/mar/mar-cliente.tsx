@@ -17,6 +17,7 @@ import { RegistoDiferido } from '@/components/registo-diferido';
 import { AdministrarMedicacaoDialog, type ConfirmacaoAdministracao } from '@/components/administrar-medicacao';
 import { Badge, Button } from '@/components/ui';
 import { enviarRegisto, useChaveAto } from '@/lib/envio-clinico';
+import { DetalheDose } from '@/components/dose-condicional';
 import { EstadoPerfusaoBadges, PerfusaoAcoes } from '@/components/perfusao-acoes';
 import { perfusaoParaAgora } from '@/lib/perfusoes';
 import { compararEstados, eParaAgora, estadoLinhaMar, type EstadoLinhaMar } from '@/lib/mar-horas';
@@ -61,6 +62,7 @@ export function MarCliente() {
   const chaveAdmin = useChaveAto();
   const chaveNaoAdmin = useChaveAto();
   const t = useTranslations('mar');
+  const tAd = useTranslations('administer');
   const tc = useTranslations('common');
   // ARQ-13: react-query. Administrar aqui invalida também "O meu turno" e a faixa do doente.
   const marQ = useQuery<Medicacao[]>({ queryKey: chavesClinicas.mar, queryFn: () => api.get('/medicacao/mar').then((r) => r.data) });
@@ -116,7 +118,7 @@ export function MarCliente() {
   };
 
   // QA-08 (SOS) e QA-15 (1.ª dose antes da validação): o servidor pede uma justificação com 409.
-  const administrar = async (confirmacao: ConfirmacaoAdministracao, extra: { justificacaoSOS?: string; justificacaoNaoValidada?: string } = {}) => {
+  const administrar = async (confirmacao: ConfirmacaoAdministracao, extra: { justificacaoSOS?: string; justificacaoNaoValidada?: string; justificacaoCondicao?: string } = {}) => {
     if (!modalId) return;
     setAdministrando(modalId);
     try {
@@ -144,6 +146,14 @@ export function MarCliente() {
             placeholder: t('sosPlaceholder'),
           });
           if (justificacao) { setTimeout(() => void administrar(confirmacao, { ...extra, justificacaoSOS: justificacao }), 0); return; }
+        }
+        // CLI-06: a condição da dose não se cumpre, ou falta a medição — só com justificação.
+        if (e?.response?.status === 409 && /^CONDICAO:/.test(e?.response?.data?.message ?? '')) {
+          const justificacao = await pedirTexto({
+            titulo: tAd('conditionWarning'), descricao: e.response.data.message, rotulo: tAd('conditionLabel'),
+            botao: tAd('conditionButton'), placeholder: tAd('conditionPlaceholder'), minimo: 10,
+          });
+          if (justificacao) { setTimeout(() => void administrar(confirmacao, { ...extra, justificacaoCondicao: justificacao }), 0); return; }
         }
         // QA-15: prescrição por validar — só a 1.ª dose, urgente e justificada.
         const naoValidada = e?.response?.status === 409 && /justificacaoNaoValidada/.test(e?.response?.data?.message ?? '');
@@ -288,6 +298,7 @@ export function MarCliente() {
                             <span className="text-xs font-medium text-emerald-600 bg-emerald-50 rounded-md badge-pad py-0.5">5✓</span>
                           )}
                         </div>
+                        <DetalheDose infusao={m.infusao} avaliacao={m.avaliacaoCondicoes} />
                         <div className="flex items-center gap-3" style={{ marginTop: '4px' }}>
                           <span className="text-xs text-slate-500">{m.frequencia}</span>
                           {/* QA-08: num SOS, quando foi a última toma (o intervalo mínimo é verificado na API). */}
@@ -391,6 +402,7 @@ export function MarCliente() {
           // UX-07: a hora prevista da toma em causa e o aviso de "por validar" antes dos certos.
           hora: (() => { const e = estadoDe.get(modalMed.id); return e && 'hora' in e && e.tipo !== 'dada' ? e.hora.toISOString() : null; })(),
           porValidar: !modalMed.estadoValidacao,
+          infusao: modalMed.infusao, avaliacaoCondicoes: modalMed.avaliacaoCondicoes, // CLI-06
         } : null}
         doente={modalMed ? {
           id: modalMed.doente.id, nome: modalMed.doente.nome, numeroProcesso: modalMed.doente.numeroProcesso, dataNascimento: modalMed.doente.dataNascimento,

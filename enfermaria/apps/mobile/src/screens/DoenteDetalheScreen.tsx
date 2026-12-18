@@ -36,6 +36,8 @@ import ModalEditarDoente from './doente-detalhe/modals/ModalEditarDoente';
 import ModalMotivo from './doente-detalhe/modals/ModalMotivo';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
+import { justificacaoPedida, type CampoJustificacao } from '../lib/mar';
+import i18n from '../lib/i18n';
 import type { HoraDoAto } from '@org/shared';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
 import { corpoAdministracao } from '../lib/administracao';
@@ -59,7 +61,7 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
   useEsquema(); // UX-24: volta a desenhar quando o telemóvel muda de claro para escuro
   const [doente, setDoente] = useState<any>(null);
   // QA-14 (motivo de descontinuação) e QA-15 (justificação da 1.ª dose por validar).
-  const [pedidoMotivo, setPedidoMotivo] = useState<null | { tipo: 'descontinuar' | 'primeiraDose'; id: string; corpo?: object }>(null);
+  const [pedidoMotivo, setPedidoMotivo] = useState<null | { tipo: 'descontinuar' | CampoJustificacao; id: string; corpo?: object; motivo?: string }>(null);
   const [loading, setLoading] = useState(true);
   const [alergias, setAlergias] = useState<any[]>([]);
   // Falha ao carregar ≠ sem alergias: mantém-se o que havia e diz-se que não foi possível carregar.
@@ -190,6 +192,9 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
 
   const concluirMedicacao = (id: string) => setPedidoMotivo({ tipo: 'descontinuar', id });
 
+  const justificar = !!pedidoMotivo && pedidoMotivo.tipo !== 'descontinuar';
+  const porValidar = pedidoMotivo?.tipo === 'justificacaoNaoValidada';
+
   const confirmarMotivo = async (texto: string) => {
     const pedido = pedidoMotivo;
     setPedidoMotivo(null);
@@ -200,11 +205,17 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
         await carregar();
       } else {
         // FE-04: também pela fila com Idempotency-Key — a repetição não grava duas vezes.
-        const r = await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${pedido.id}/administrar`, body: { ...pedido.corpo, justificacaoNaoValidada: texto } }, isOnline);
+        const r = await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${pedido.id}/administrar`, body: { ...pedido.corpo, [pedido.tipo]: texto } }, isOnline);
         if (r === 'em-fila') Alert.alert('Guardado localmente', 'Será enviado quando o servidor responder.');
         else Alert.alert('Registado', 'Administração registada com sucesso');
       }
     } catch (e: any) {
+      // Uma 1.ª dose pode também ter uma condição por cumprir: pede-se a justificação seguinte.
+      const outra = pedido.tipo === 'descontinuar' ? null : justificacaoPedida(e);
+      if (outra && outra.campo !== pedido.tipo) {
+        setPedidoMotivo({ tipo: outra.campo, id: pedido.id, corpo: { ...pedido.corpo, [pedido.tipo]: texto }, motivo: outra.motivo });
+        return;
+      }
       registarFalhaSilenciosa('DoenteDetalheScreen.confirmarMotivo', e);
       Alert.alert('Não registado', e?.response?.data?.message ?? 'Não foi possível registar.');
     }
@@ -229,9 +240,10 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
       }
       Alert.alert('Registado', 'Administração registada com sucesso');
     } catch (e: any) {
-      // QA-15: prescrição por validar — a 1.ª dose só com justificação (pedida aqui, e o pedido repete-se).
-      if (e?.response?.status === 409 && /justificacaoNaoValidada/.test(e?.response?.data?.message ?? '')) {
-        setPedidoMotivo({ tipo: 'primeiraDose', id, corpo });
+      // Por validar (QA-15), SOS fora dos limites (QA-08) ou condição por cumprir (CLI-06): pede-se a justificação e repete-se.
+      const pedida = justificacaoPedida(e);
+      if (pedida) {
+        setPedidoMotivo({ tipo: pedida.campo, id, corpo, motivo: pedida.motivo });
         return;
       }
       registarFalhaSilenciosa('DoenteDetalheScreen.registarMedicacao', e);
@@ -434,13 +446,13 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
         onConfirmar={administrarConfirmada} onCancelar={() => setMedAConfirmar(null)} />
       <ModalMotivo
         visible={!!pedidoMotivo}
-        titulo={pedidoMotivo?.tipo === 'primeiraDose' ? 'Prescrição por validar' : 'Descontinuar medicação'}
-        descricao={pedidoMotivo?.tipo === 'primeiraDose'
-          ? 'A farmácia ainda não validou esta prescrição. Só a 1.ª dose, se for urgente.'
+        titulo={justificar ? i18n.t(porValidar ? 'mar.firstDoseTitle' : 'mar.justifyTitle') : 'Descontinuar medicação'}
+        descricao={justificar
+          ? (porValidar ? i18n.t('mar.firstDoseBody') : pedidoMotivo?.motivo ?? '')
           : 'Fica no processo com o seu nome, a hora e o motivo. Se não for o médico, o prescritor recebe uma tarefa para confirmar.'}
-        rotulo={pedidoMotivo?.tipo === 'primeiraDose' ? 'Porque é urgente dar a 1.ª dose' : 'Motivo da descontinuação'}
-        botao={pedidoMotivo?.tipo === 'primeiraDose' ? 'Administrar 1.ª dose' : 'Descontinuar'}
-        minimo={pedidoMotivo?.tipo === 'primeiraDose' ? 10 : 5}
+        rotulo={justificar ? i18n.t(porValidar ? 'mar.firstDoseLabel' : 'mar.justifyLabel') : 'Motivo da descontinuação'}
+        botao={justificar ? i18n.t(porValidar ? 'mar.firstDoseButton' : 'mar.justifyButton') : 'Descontinuar'}
+        minimo={justificar ? 10 : 5}
         onCancelar={() => setPedidoMotivo(null)}
         onConfirmar={confirmarMotivo}
       />

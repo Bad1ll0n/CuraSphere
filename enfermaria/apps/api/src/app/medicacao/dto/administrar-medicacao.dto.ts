@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsBoolean, IsISO8601, MaxLength } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsBoolean, IsInt, IsISO8601, MaxLength, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AdministrarMedicacaoDto {
@@ -56,6 +56,18 @@ export class AdministrarMedicacaoDto {
   @IsOptional()
   @MaxLength(500)
   justificacaoSOS?: string;
+
+  @ApiPropertyOptional({ description: 'CLI-06: porque se dá uma dose condicional sem a condição cumprida ou sem medição recente.' })
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  justificacaoCondicao?: string;
+
+  @ApiPropertyOptional({ description: 'CLI-06: perfusão curta — mL que correram, se não foi o volume todo (entra no balanço hídrico).' })
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  volumeInfundidoMl?: number;
 
   @ApiPropertyOptional({
     description: 'QA-15: porque se administra a 1.ª dose antes da validação farmacêutica (urgente).',

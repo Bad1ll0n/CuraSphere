@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { HORAS_TURNO, ROTULO_TURNO, TIPOS_TURNO, turnoDaHora } from '@org/shared';
+import { HORAS_TURNO, ROTULO_TURNO, TIPOS_TURNO, turnoDaHora, type CondicaoDose, type InfusaoIntermitente } from '@org/shared';
 import api from '@/lib/api';
 import { useToast } from '@/components/toast';
 import { useTranslations } from 'next-intl';
@@ -26,6 +26,8 @@ interface SlotMed {
   estado?: 'administrada' | 'em_atraso' | 'devida';
   hora?: string;
   altoRisco?: boolean;
+  infusao?: InfusaoIntermitente | null; // CLI-06
+  condicoes?: CondicaoDose[] | null;
 }
 
 interface DoenteTimeline {
@@ -67,6 +69,7 @@ const SERVICOS = ['', 'Cardiologia', 'Ortopedia', 'Medicina Interna', 'Cirurgia'
 export default function TimelineMedicacoesPage() {
   const toast = useToast();
   const tFila = useTranslations('pendingRecords');
+  const tAd = useTranslations('administer');
   const chaveAdmin = useChaveAto();
   const [turno, setTurno] = useState<Turno>(() => turnoDaHora(new Date().getHours()));
   const [servico, setServico] = useState(SERVICOS[0]);
@@ -102,7 +105,7 @@ export default function TimelineMedicacoesPage() {
   }, [servico, turno, data]);
 
   // QA-08 (SOS) e QA-15 (1.ª dose antes da validação): o servidor pede uma justificação com 409.
-  const administrar = async (med: SlotMed, confirmacao: ConfirmacaoAdministracao, extra: { justificacaoSOS?: string; justificacaoNaoValidada?: string } = {}) => {
+  const administrar = async (med: SlotMed, confirmacao: ConfirmacaoAdministracao, extra: { justificacaoSOS?: string; justificacaoNaoValidada?: string; justificacaoCondicao?: string } = {}) => {
     // Segunda barreira: mesmo que dois eventos passem o `disabled`, só o primeiro entra.
     if (administrando) return;
     setAdministrando(med.medicacaoId);
@@ -144,6 +147,14 @@ export default function TimelineMedicacoesPage() {
           });
           // Repete depois de o `finally` libertar a guarda de duplo-submit.
           if (justificacao) { setTimeout(() => void administrar(med, confirmacao, { ...extra, justificacaoSOS: justificacao }), 0); return; }
+        }
+        // CLI-06: a condição da dose não se cumpre, ou falta a medição — só com justificação.
+        if (e?.response?.status === 409 && /^CONDICAO:/.test(e?.response?.data?.message ?? '')) {
+          const justificacao = await pedirTexto({
+            titulo: tAd('conditionWarning'), descricao: e.response.data.message, rotulo: tAd('conditionLabel'),
+            botao: tAd('conditionButton'), placeholder: tAd('conditionPlaceholder'), minimo: 10,
+          });
+          if (justificacao) { setTimeout(() => void administrar(med, confirmacao, { ...extra, justificacaoCondicao: justificacao }), 0); return; }
         }
         // QA-15: prescrição por validar — só a 1.ª dose, urgente e justificada.
         if (e?.response?.status === 409 && /justificacaoNaoValidada/.test(e?.response?.data?.message ?? '')) {
@@ -326,6 +337,7 @@ export default function TimelineMedicacoesPage() {
         medicacao={confirmar ? {
           medicacaoId: confirmar.medicacaoId, nome: confirmar.nome, dose: confirmar.dose,
           via: confirmar.via, frequencia: confirmar.frequencia, hora: confirmar.hora, altoRisco: confirmar.altoRisco,
+          infusao: confirmar.infusao, condicoes: confirmar.condicoes,
         } : null}
         doente={(() => {
           if (!confirmar) return null;

@@ -8,7 +8,8 @@
  * `D` é o tipo das datas: `Date` no servidor, `string` (ISO 8601) depois de serializado.
  */
 
-import type { ResumoPerfusao } from '../perfusoes.js';
+import type { AvaliacaoCondicoes } from '../condicoes-dose.js';
+import type { InfusaoIntermitente, ResumoPerfusao } from '../perfusoes.js';
 
 export type Tendencia = 'sobe' | 'desce' | 'igual';
 
@@ -157,6 +158,10 @@ export interface LinhaMar<D = string> {
   altoRisco?: boolean;
   /** CLI-06: é uma perfusão — regista-se pelo início, verificação, mudança de saco e fim. */
   perfusao?: ResumoPerfusao<D> | null;
+  /** CLI-06: toma em perfusão curta (soro, volume e tempo). */
+  infusao?: InfusaoIntermitente | null;
+  /** CLI-06: dose condicional, avaliada com as últimas medições. */
+  avaliacaoCondicoes?: AvaliacaoCondicoes<D> | null;
 }
 
 // ─── PROD-07 — processo de enfermagem ─────────────────────────────────────────

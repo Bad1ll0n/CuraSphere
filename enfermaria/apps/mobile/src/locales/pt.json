@@ -67,7 +67,10 @@
     "firstDoseTitle": "Prescrição por validar",
     "firstDoseBody": "A farmácia ainda não validou esta prescrição. Só a 1.ª dose, se for urgente.",
     "firstDoseLabel": "Porque é urgente dar a 1.ª dose",
-    "firstDoseButton": "Administrar 1.ª dose"
+    "firstDoseButton": "Administrar 1.ª dose",
+    "justifyTitle": "Confirmar a administração",
+    "justifyLabel": "Porque se administra mesmo assim",
+    "justifyButton": "Administrar com justificação"
   },
   "a11y": {
     "back": "Voltar",

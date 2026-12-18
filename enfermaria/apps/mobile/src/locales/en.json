@@ -67,7 +67,10 @@
     "firstDoseTitle": "Prescription not yet validated",
     "firstDoseBody": "Pharmacy has not validated this prescription yet. First dose only, if urgent.",
     "firstDoseLabel": "Why the first dose is urgent",
-    "firstDoseButton": "Give first dose"
+    "firstDoseButton": "Give first dose",
+    "justifyTitle": "Confirm administration",
+    "justifyLabel": "Why give it anyway",
+    "justifyButton": "Give with justification"
   },
   "a11y": {
     "back": "Back",

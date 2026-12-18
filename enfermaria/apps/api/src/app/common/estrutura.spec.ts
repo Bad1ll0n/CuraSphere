@@ -676,7 +676,7 @@ describe('estrutura — cascatas no schema (ARQ-03)', () => {
 describe('estrutura — tamanho dos ficheiros', () => {
   const LIMITE_LINHAS = 800;
   const GRANDES: Record<string, number> = {
-    'medicacao/medicacao.service.ts': 1278,
+    'medicacao/medicacao.service.ts': 1263,
     'doentes/doentes.service.ts': 1003,
   };
   const actuais = Object.fromEntries(

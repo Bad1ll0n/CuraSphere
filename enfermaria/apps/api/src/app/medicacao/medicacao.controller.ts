@@ -1,4 +1,4 @@
-import { ConflictException, Controller, Get, Post, Patch, Body, Param, Query, Res, UseGuards, Request } from '@nestjs/common';
+import { BadRequestException, ConflictException, Controller, Get, Post, Patch, Body, Param, Query, Res, UseGuards, Request } from '@nestjs/common';
 import type { Response } from 'express';
 import { MedicacaoService } from './medicacao.service';
 import { DoenteService } from '../doentes/doentes.service';
@@ -24,6 +24,9 @@ import { contarPorValidar } from './validacao-farmaceutica';
 import { GlicemiasService, exigirEsquemaInsulinaValido } from '../glicemias/glicemias.service';
 import { verificarSegundoProfissional } from './dupla-verificacao';
 import { eAltoRisco } from './alto-risco';
+import { exigirCondicoesValidas } from './condicoes-dose';
+import { prepararInfusao } from './infusao-intermitente';
+import { doseComposta } from './prescricao-entrada';
 import { perfusoesPorMedicacao } from '../perfusoes/registo-perfusao';
 
 export class VerificarLeituraDto {
@@ -60,14 +63,18 @@ export class MedicacaoController {
 
   @Roles('medico')
   @Post('prescrever')
-  prescrever(@Body() dto: PrescreverMedicacaoDto, @Request() req: PedidoAutenticado) {
+  async prescrever(@Body() dto: PrescreverMedicacaoDto, @Request() req: PedidoAutenticado) {
+    const condicoes = dto.condicoes?.length ? exigirCondicoesValidas(dto.condicoes) : undefined; // CLI-06
     if (dto.esquemaInsulina) {
+      if (dto.infusao) throw new BadRequestException('Um esquema de insulina não se administra em perfusão curta.');
       // CLI-02: a dose da prescrição é a máxima do esquema (os limites de dose aplicam-se a ela).
       const { faixas } = exigirEsquemaInsulinaValido(dto.nome, dto.esquemaInsulina);
       const maxima = Math.max(...faixas.map((f) => f.unidades));
-      return this.medicacaoService.prescrever({ ...dto, dose: `${maxima} UI`, doseValor: undefined, doseUnidade: undefined, prescritoPorId: req.user.sub });
+      return this.medicacaoService.prescrever({ ...dto, condicoes, infusao: undefined, dose: `${maxima} UI`, doseValor: undefined, doseUnidade: undefined, prescritoPorId: req.user.sub });
     }
-    return this.medicacaoService.prescrever({ ...dto, prescritoPorId: req.user.sub });
+    const preparada = dto.infusao ? prepararInfusao({ ...dto, dose: doseComposta(dto) }, dto.infusao) : null;
+    const r = await this.medicacaoService.prescrever({ ...dto, condicoes, infusao: preparada?.infusao, prescritoPorId: req.user.sub });
+    return { ...r, avisosInfusao: preparada?.avisos ?? [] };
   }
 
   @Roles('enfermeiro')
@@ -126,6 +133,8 @@ export class MedicacaoController {
       observacoes: dto.observacoes,
       justificacaoSOS: dto.justificacaoSOS,
       justificacaoNaoValidada: dto.justificacaoNaoValidada,
+      justificacaoCondicao: dto.justificacaoCondicao,
+      volumeInfundidoMl: dto.volumeInfundidoMl,
       leituraPulseira: dto.leituraPulseira,
       leituraMedicamento: dto.leituraMedicamento,
       leituraExcecao: dto.leituraExcecao,

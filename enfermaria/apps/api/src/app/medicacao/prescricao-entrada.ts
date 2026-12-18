@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { ePotassioConcentrado } from '@org/shared';
+import { ePotassioConcentrado, type CondicaoDose, type InfusaoIntermitente } from '@org/shared';
 import type { Prisma } from '../../generated/prisma';
 
 /** CLI-06: o que a perfusão grava na MESMA transação da prescrição ou da administração (id criado). */
@@ -34,6 +34,8 @@ export interface EntradaPrescricao {
     forcarInteracao?: boolean;
     justificativaInteracao?: string;
     esquemaInsulina?: { faixas: { min: number; max: number; unidades: number }[] }; // CLI-02
+    condicoes?: CondicaoDose[]; // CLI-06: já validadas
+    infusao?: InfusaoIntermitente; // CLI-06: já verificada (infusao-intermitente.ts)
 }
 
 /** O texto da dose a partir do valor e da unidade (vírgula decimal); sem estrutura, fica o texto. */

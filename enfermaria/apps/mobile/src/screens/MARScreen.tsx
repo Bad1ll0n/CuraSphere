@@ -12,7 +12,7 @@ import { Utilizador } from '../lib/auth';
 import { registarFalhaSilenciosa } from '../lib/erros';
 import ErroCarregamento from '../components/ErroCarregamento';
 import type { HoraDoAto, LinhaMar } from '@org/shared';
-import { administradaHoje } from '../lib/mar';
+import { administradaHoje, detalheDose, justificacaoPedida, type CampoJustificacao } from '../lib/mar';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
 import { corpoAdministracao } from '../lib/administracao';
 import { enviarOuEnfileirar } from '../lib/mutation-queue';
@@ -45,8 +45,8 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
   const [filtro, setFiltro] = useState<'pendentes' | 'todas'>('pendentes');
   const [erroCarga, setErroCarga] = useState(false);
   const isOnline = useNetworkStatus();
-  // QA-15: 1.ª dose de uma prescrição por validar — o servidor pede a justificação (409).
-  const [primeiraDose, setPrimeiraDose] = useState<null | { id: string; corpo: object }>(null);
+  // O servidor pede uma justificação (409): por validar, SOS fora dos limites ou condição por cumprir.
+  const [porJustificar, setPorJustificar] = useState<null | { id: string; corpo: object; campo: CampoJustificacao; motivo: string }>(null);
 
   // A6: o `catch` vazio fazia uma falha de rede terminar em "Todas as medicações
   // administradas", com um visto verde — o pior falso negativo possível num MAR.
@@ -75,8 +75,9 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
       }
       await carregar();
     } catch (e: any) {
-      if (e?.response?.status === 409 && /justificacaoNaoValidada/.test(e?.response?.data?.message ?? '')) {
-        setPrimeiraDose({ id, corpo });
+      const pedida = justificacaoPedida(e);
+      if (pedida) {
+        setPorJustificar({ id, corpo, ...pedida });
         return;
       }
       registarFalhaSilenciosa('MARScreen.administrar', e);
@@ -106,17 +107,17 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
       <ModalCincoCertos medicacao={aConfirmar} doente={{ nome: aConfirmar?.doente.nome ?? '' }} offline={!isOnline}
         onConfirmar={administrar} onCancelar={() => setAConfirmar(null)} />
       <ModalMotivo
-        visible={!!primeiraDose}
-        titulo={t('mar.firstDoseTitle')}
-        descricao={t('mar.firstDoseBody')}
-        rotulo={t('mar.firstDoseLabel')}
-        botao={t('mar.firstDoseButton')}
+        visible={!!porJustificar}
+        titulo={t(porJustificar?.campo === 'justificacaoNaoValidada' ? 'mar.firstDoseTitle' : 'mar.justifyTitle')}
+        descricao={porJustificar?.campo === 'justificacaoNaoValidada' ? t('mar.firstDoseBody') : porJustificar?.motivo ?? ''}
+        rotulo={t(porJustificar?.campo === 'justificacaoNaoValidada' ? 'mar.firstDoseLabel' : 'mar.justifyLabel')}
+        botao={t(porJustificar?.campo === 'justificacaoNaoValidada' ? 'mar.firstDoseButton' : 'mar.justifyButton')}
         minimo={10}
-        onCancelar={() => setPrimeiraDose(null)}
+        onCancelar={() => setPorJustificar(null)}
         onConfirmar={(texto) => {
-          const p = primeiraDose;
-          setPrimeiraDose(null);
-          if (p) void enviarAdministracao(p.id, { ...p.corpo, justificacaoNaoValidada: texto });
+          const p = porJustificar;
+          setPorJustificar(null);
+          if (p) void enviarAdministracao(p.id, { ...p.corpo, [p.campo]: texto });
         }}
       />
       <View style={s.header}>
@@ -189,6 +190,7 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
                 </View>
 
 
+                {detalheDose(m).map((l) => <Text key={l} style={s.doenteNome}>{l}</Text>)}
                 {/* CLI-06: uma perfusão inicia-se e vigia-se no computador (ritmo, saco, balanço), não com uma dose. */}
                 {!m.administradoHoje && m.perfusao && <Text style={s.perfusao}>{t('mar.infusion')}</Text>}
                 {!m.administradoHoje && !m.perfusao && (

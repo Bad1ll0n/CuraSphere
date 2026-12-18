@@ -19,6 +19,9 @@ import { AlertasService } from '../alertas/alertas.service';
 import { detetarConflitoAlergia, nomeReconhecido } from './alergias.helper';
 import { parsearFrequenciaHoras, tomasPlaneadas, classificarTomas, horaLocal, JANELA_ANTES_MS, JANELA_DEPOIS_MS } from './posologia';
 import { eAltoRisco } from './alto-risco';
+import { verificarCondicoes } from './condicoes-dose';
+import { lancarInfusaoNoBalanco } from './infusao-intermitente';
+import { verificarLimitesSOS } from './limites-sos';
 import { eSOS, motivoDoseIlegivel, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
 import { camposPrescricaoEstruturada, doseComposta, recusarPotassioSemPerfusao, type AoGravar, type EntradaPrescricao } from './prescricao-entrada';
 
@@ -389,12 +392,13 @@ export class MedicacaoService {
     qrPayload?: string;
     justificacaoSOS?: string;
     justificacaoNaoValidada?: string; // QA-15
+    justificacaoCondicao?: string; // CLI-06
+    volumeInfundidoMl?: number;
     leituraPulseira?: string;
     leituraMedicamento?: string;
     leituraExcecao?: string;
     ocorridoEm?: string; // PROD-16: hora do ato à cabeceira (offline), dentro da janela
   }, aoRegistar?: AoGravar) {
-    let sosForaDoLimite = false;
     const momento = resolverHoraDoAto(data.ocorridoEm);
     if (!data.doenteId) {
       throw new BadRequestException(
@@ -487,29 +491,8 @@ export class MedicacaoService {
         }
       }
 
-      // QA-08: SOS sem intervalo mínimo nem máximo diário deixava registar 3 tomas em 9 s.
-      // Prescrições SOS antigas, sem intervalo definido, usam 1 h — o suficiente para
-      // apanhar o registo em duplicado ou dois enfermeiros no mesmo doente.
-      if (eSOS(medicacao.frequencia)) {
-        const intervaloMin = medicacao.intervaloMinimoH ?? 1;
-        const minutosDesde = minutosProxima;
-        const problemas: string[] = [];
-        if (minutosDesde !== null && minutosDesde < intervaloMin * 60) {
-          problemas.push(`última toma há ${Math.round(minutosDesde)} min (intervalo mínimo ${intervaloMin} h)`);
-        }
-        if (medicacao.maxDosesDia) {
-          const em24h = await tx.registoMedicacao.count({
-            where: { medicacaoId: medicacao.id, naoAdministrada: false, administradoEm: { gte: new Date(momento.getTime() - 86_400_000), lte: momento } },
-          });
-          if (em24h >= medicacao.maxDosesDia) problemas.push(`${em24h} tomas nas últimas 24 h (máximo ${medicacao.maxDosesDia})`);
-        }
-        if (problemas.length && (data.justificacaoSOS ?? '').trim().length < 10) {
-          throw new ConflictException(
-            `SOS: ${problemas.join('; ')}. Para administrar mesmo assim, indique justificacaoSOS (mínimo 10 caracteres).`,
-          );
-        }
-        sosForaDoLimite = problemas.length > 0;
-      }
+      const sos = await verificarLimitesSOS(tx, medicacao, momento, minutosProxima, data.justificacaoSOS); // QA-08
+      const condicao = await verificarCondicoes(tx, medicacao, momento, data.justificacaoCondicao); // CLI-06
 
       // Três estados, não dois. 'verificado' = o sistema comparou dois valores de origens
       // independentes (etiqueta lida vs. prescrição). 'atestado' = o enfermeiro percorreu
@@ -544,7 +527,8 @@ export class MedicacaoService {
           administradoPorId: data.administradoPorId,
           administradoEm: momento,
           observacoes: data.observacoes,
-          ...(sosForaDoLimite && { justificacaoSOS: data.justificacaoSOS!.trim().slice(0, 500) }),
+          ...sos,
+          ...condicao,
           justificacaoNaoValidada: validacao.justificacaoNaoValidada,
           // Resultado REAL, não um literal: só é `true` se os 5 foram mesmo confirmados.
           verificacao5Certas: todosConfirmados,
@@ -561,7 +545,7 @@ export class MedicacaoService {
           administradoPor: { select: { id: true, nome: true } },
           medicacao: { select: { nome: true, dose: true, via: true } },
         },
-      }).then(async (r) => { await aoRegistar?.(tx, r.id); return { ...r, avisos: validacao.avisos }; });
+      }).then(async (r) => { await lancarInfusaoNoBalanco(tx, medicacao, r, data.volumeInfundidoMl); await aoRegistar?.(tx, r.id); return { ...r, avisos: validacao.avisos }; });
     }, { isolationLevel: 'Serializable' });
 
     this.webhooks.dispatcharEvento('medicacao.administrada', { medicacaoId: data.medicacaoId, doenteId: data.doenteId }).catch(registarFalha('webhook:medicacao.administrada'));
@@ -690,7 +674,7 @@ export class MedicacaoService {
       },
       orderBy: [{ doenteId: 'asc' }, { iniciadoEm: 'asc' }],
     })) ?? [];
-    return linhas.length ? juntarTomasAoMar(this.prisma, linhas) : linhas; // UX-07: tomas e estado
+    return linhas.length ? juntarTomasAoMar(this.prisma, linhas) : []; // UX-07: tomas e estado; CLI-06: condições
   }
 
   /** UX-08: fila do farmacêutico por prioridade e antiguidade (validacao-farmaceutica.ts). */
@@ -754,6 +738,7 @@ export class MedicacaoService {
         dose: data.dose,
         via: data.via,
         frequencia: data.frequencia,
+        intervaloMinimoH: data.intervaloMinimoH, maxDosesDia: data.maxDosesDia,
         prescritoPorId: data.prescritoPorId,
         propostoPorId: data.prescritoPorId,
         ativo: false,
@@ -887,7 +872,7 @@ export class MedicacaoService {
         medicacoes: {
           where: { ativo: true, deletedAt: null },
           select: {
-            id: true, nome: true, dose: true, via: true, frequencia: true, iniciadoEm: true,
+            id: true, nome: true, dose: true, via: true, frequencia: true, iniciadoEm: true, infusao: true, condicoes: true,
             registos: {
               where: {
                 naoAdministrada: false,
@@ -907,7 +892,7 @@ export class MedicacaoService {
     type SlotEntry = {
       doenteId: string; doenteName: string; cama: string | null; medicacaoId: string;
       nome: string; dose: string; via: string; frequencia: string;
-      administrada: boolean; estado: string; hora: string; altoRisco: boolean;
+      administrada: boolean; estado: string; hora: string; altoRisco: boolean; infusao: unknown; condicoes: unknown; // CLI-06
     };
     const slotsMap = new Map<string, SlotEntry[]>();
     for (let h = inicio; h < fim; h++) slotsMap.set(`${String(h).padStart(2, '0')}:00`, []);
@@ -938,7 +923,7 @@ export class MedicacaoService {
             administrada: toma.estado === 'administrada',
             estado: toma.estado,
             hora: toma.hora.toISOString(),
-            altoRisco: eAltoRisco(med.nome),
+            altoRisco: eAltoRisco(med.nome), infusao: med.infusao, condicoes: med.condicoes,
           });
           const atual = doentesMap.get(doente.id) ?? {
             id: doente.id, nome: doente.nome, numeroProcesso: doente.numeroProcesso,

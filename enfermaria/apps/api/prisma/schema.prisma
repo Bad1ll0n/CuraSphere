@@ -791,6 +791,10 @@ model Medicacao {
   // CLI-02: insulina por esquema de correção — faixas de glicemia (mg/dL) → unidades. A dose de
   // cada toma é calculada no MAR a partir da glicemia registada (ver glicemias/esquema-insulina.ts).
   esquemaInsulina          Json?
+  // CLI-06: dose condicional — [{ tipo, parametro, operador, valor }] (@org/shared condicoes-dose).
+  condicoes                Json?
+  // CLI-06: toma em perfusão curta — { solucao, volumeMl, duracaoMin, acesso, ritmoMlH, justificacaoLimite }.
+  infusao                  Json?
 
   doente            Doente                  @relation(fields: [doenteId], references: [id], onDelete: Restrict)
   prescritoPor      Utilizador              @relation("MedicacaoPrescritor", fields: [prescritoPorId], references: [id], onDelete: Restrict)
@@ -847,6 +851,9 @@ model RegistoMedicacao {
   justificacaoSOS         String?   @db.VarChar(500)
   // QA-15: administração antes da validação farmacêutica (1.ª dose urgente) — porquê.
   justificacaoNaoValidada String?   @db.VarChar(500)
+  // CLI-06: as medições com que a condição da dose foi avaliada e, se não se cumpria, porque se deu.
+  condicoesAvaliadas      Json?
+  justificacaoCondicao    String?   @db.VarChar(500)
   // PROD-09/PROD-10: depois de um analgésico, a dor tem de ser reavaliada até este momento.
   reavaliarDorAte         DateTime?
   // UX-08: leitura por código (BCMA) — pulseira do doente e embalagem/unidose, verificadas no
@@ -865,10 +872,11 @@ model RegistoMedicacao {
   // código TOTP) no servidor. Antes era um nome em texto livre nas observações.
   segundoVerificadorId String?
 
-  medicacao          Medicacao   @relation(fields: [medicacaoId], references: [id], onDelete: Cascade)
-  doente             Doente      @relation(fields: [doenteId], references: [id], onDelete: Restrict)
-  administradoPor    Utilizador  @relation(fields: [administradoPorId], references: [id], onDelete: Restrict)
-  segundoVerificador Utilizador? @relation("RegistoMedicacaoSegundaVerificacao", fields: [segundoVerificadorId], references: [id], onDelete: SetNull)
+  medicacao          Medicacao        @relation(fields: [medicacaoId], references: [id], onDelete: Cascade)
+  doente             Doente           @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  administradoPor    Utilizador       @relation(fields: [administradoPorId], references: [id], onDelete: Restrict)
+  segundoVerificador Utilizador?      @relation("RegistoMedicacaoSegundaVerificacao", fields: [segundoVerificadorId], references: [id], onDelete: SetNull)
+  balancos           BalancoHidrico[]
 
   @@index([medicacaoId])
   // PERF-08: última administração por medicação (MAR, timeline, farmácia) — sem isto, seq scan.
@@ -1115,18 +1123,22 @@ model BalancoHidrico {
   quantidade     Int // mL
   descricao      String?
 
-  doente           Doente          @relation(fields: [doenteId], references: [id], onDelete: Restrict)
-  registadoPor     Utilizador      @relation("BalancoHidricoRegistadoPor", fields: [registadoPorId], references: [id], onDelete: Restrict)
+  doente             Doente            @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  registadoPor       Utilizador        @relation("BalancoHidricoRegistadoPor", fields: [registadoPorId], references: [id], onDelete: Restrict)
   // ARQ-04: registo clínico não se apaga — remove-se com autor, momento e motivo.
-  deletedAt        DateTime?
-  removidoPorId    String?
-  motivoRemocao    String?
+  deletedAt          DateTime?
+  removidoPorId      String?
+  motivoRemocao      String?
   // CLI-06: lançado pelo registo de uma perfusão (um por dia clínico abrangido).
-  eventoPerfusaoId String?
-  eventoPerfusao   EventoPerfusao? @relation(fields: [eventoPerfusaoId], references: [id], onDelete: Restrict)
+  eventoPerfusaoId   String?
+  eventoPerfusao     EventoPerfusao?   @relation(fields: [eventoPerfusaoId], references: [id], onDelete: Restrict)
+  // CLI-06: o volume de uma toma em perfusão curta.
+  registoMedicacaoId String?
+  registoMedicacao   RegistoMedicacao? @relation(fields: [registoMedicacaoId], references: [id], onDelete: Restrict)
 
   @@index([doenteId, data])
   @@index([eventoPerfusaoId])
+  @@index([registoMedicacaoId])
   @@map("balancos_hidricos")
 }
 
