@@ -75,16 +75,45 @@ describe('GlicemiasService', () => {
   it('administração por esquema: só a dose do esquema para a glicemia recente passa', async () => {
     prisma.medicacao.findUnique.mockResolvedValue({ id: 'm1', doenteId: 'd1', nome: 'Insulina', esquemaInsulina: ESQUEMA, ativo: true });
     prisma.glicemiaCapilar.findFirst.mockResolvedValue({ id: 'g', valor: 230, medidoEm: new Date() });
-    await expect(service.confirmarDoseEsquema('m1', '4 UI')).resolves.toMatch(/glicemia 230 mg\/dL.*→ 4 UI/);
-    await expect(service.confirmarDoseEsquema('m1', '6 UI')).rejects.toThrow(/DOSE_ESQUEMA/);
+    await expect(service.confirmarDoseInsulina('m1', '4 UI')).resolves.toMatch(/glicemia 230 mg\/dL.*→ 4 UI/);
+    await expect(service.confirmarDoseInsulina('m1', '6 UI')).rejects.toThrow(/DOSE_ESQUEMA/);
     prisma.glicemiaCapilar.findFirst.mockResolvedValue({ id: 'g', valor: 120, medidoEm: new Date() });
-    await expect(service.confirmarDoseEsquema('m1', '0')).rejects.toThrow(/não leva insulina/);
+    await expect(service.confirmarDoseInsulina('m1', '0')).rejects.toThrow(/não leva insulina/);
     prisma.glicemiaCapilar.findFirst.mockResolvedValue(null);
-    await expect(service.confirmarDoseEsquema('m1', '4 UI')).rejects.toThrow(ConflictException);
+    await expect(service.confirmarDoseInsulina('m1', '4 UI')).rejects.toThrow(ConflictException);
   });
 
   it('sem esquema, a administração segue o caminho normal', async () => {
     prisma.medicacao.findUnique.mockResolvedValue({ esquemaInsulina: null });
-    await expect(service.confirmarDoseEsquema('m1', '1 g')).resolves.toBeNull();
+    await expect(service.confirmarDoseInsulina('m1', '1 g')).resolves.toBeNull();
+  });
+
+  describe('basal e prandial', () => {
+    const glicemia = (valor: number | null) => prisma.glicemiaCapilar.findFirst.mockResolvedValue(valor == null ? null : { id: 'g', valor, medidoEm: new Date() });
+    const prescrita = (regimeInsulina: string, unidadesInsulina: number, esquemaInsulina: unknown = null) =>
+      prisma.medicacao.findUnique.mockResolvedValue({ id: 'm1', doenteId: 'd1', nome: 'Insulina', ativo: true, regimeInsulina, unidadesInsulina, esquemaInsulina });
+
+    it('basal: dose fixa, sem esperar por glicemia; em hipoglicemia trata-se primeiro', async () => {
+      prescrita('basal', 20);
+      glicemia(null);
+      await expect(service.confirmarDoseInsulina('m1', '20 UI')).resolves.toBe('Insulina basal: 20 UI');
+      await expect(service.confirmarDoseInsulina('m1')).resolves.toMatch(/20 UI/);
+      await expect(service.confirmarDoseInsulina('m1', '2 UI')).rejects.toThrow(/DOSE_ESQUEMA.*20 UI/);
+      glicemia(62);
+      await expect(service.confirmarDoseInsulina('m1', '20 UI')).rejects.toThrow(/HIPOGLICEMIA/);
+    });
+
+    it('prandial: refeição + correção; sem refeição só a correção', async () => {
+      prescrita('prandial', 6, ESQUEMA);
+      glicemia(230);
+      await expect(service.confirmarDoseInsulina('m1', '10 UI')).resolves.toMatch(/refeição 6 UI \+ correção 4 UI → 10 UI/);
+      await expect(service.confirmarDoseInsulina('m1', '6 UI')).rejects.toThrow(/DOSE_ESQUEMA.*10 UI/);
+      await expect(service.confirmarDoseInsulina('m1', '4 UI', true)).resolves.toMatch(/sem refeição \+ correção 4 UI → 4 UI/);
+      await expect(service.confirmarDoseInsulina('m1')).rejects.toThrow(/DOSE_ESQUEMA/);
+      glicemia(null);
+      await expect(service.confirmarDoseInsulina('m1', '6 UI')).rejects.toThrow(/SEM_GLICEMIA/);
+      glicemia(500);
+      await expect(service.confirmarDoseInsulina('m1', '12 UI')).rejects.toThrow(/FORA_DO_ESQUEMA/);
+    });
   });
 });

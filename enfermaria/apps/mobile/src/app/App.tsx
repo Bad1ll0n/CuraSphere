@@ -27,7 +27,7 @@ import DoenteDetalheScreen from '../screens/DoenteDetalheScreen';
 import AuditoriaScreen from '../screens/AuditoriaScreen';
 import RegistarVitaisRapidoScreen from '../screens/RegistarVitaisRapidoScreen';
 
-import { registarFalhaSilenciosa } from '../lib/erros';
+import { useRegistoClinico } from '../components/useRegistoClinico';
 import { corpoAdministracao } from '../lib/administracao';
 import { SyncStatusBanner } from '../components/SyncStatusBanner';
 import { ROLES_ENFERMAGEM, ROLES_CLINICO } from '@org/shared';
@@ -92,6 +92,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [scannerAberto, setScannerAberto] = useState(false);
   const [scanDoente, setScanDoente] = useState<string | null>(null);
+  const { registar, perguntas } = useRegistoClinico();
 
   const TIMEOUT_MS = 15 * 60 * 1000;
   const lastActiveRef = useRef<number>(Date.now());
@@ -200,20 +201,19 @@ function App() {
            * justificação — era código inalcançável. A verificação existia e não estava
            * ligada a nada.
            */
-          onAdministrar={async (medicacaoId, qrPayload, justificacao, doenteId) => {
-            try {
-              // `doenteId` é obrigatório no servidor (1.º certo): sem ele toda a administração pelo
-              // leitor dava 400. PROD-16: segue também a hora do ato.
-              await api.post(`/medicacao/${medicacaoId}/administrar`, corpoAdministracao(doenteId, { qrPayload, observacoes: justificacao || undefined }));
-              setScannerAberto(false);
-              Alert.alert(i18n.t('administer.recordedTitle'), i18n.t('administer.recordedBody'));
-            } catch (e: any) {
-              registarFalhaSilenciosa('App.onAdministrar', e);
-              const motivo = e?.response?.data?.message ?? i18n.t('administer.notRecordedFallback');
-              Alert.alert(i18n.t('administer.notRecordedTitle'), motivo);
-            }
+          onAdministrar={async (medicacaoId, qrPayload, justificacao, doenteId, nome, insulina) => {
+            // `doenteId` é obrigatório no servidor (1.º certo): sem ele toda a administração pelo
+            // leitor dava 400. PROD-16: segue também a hora do ato. FE-03/FE-04: pelo mesmo caminho
+            // dos outros ecrãs (chave, fila, dupla verificação, justificação).
+            const corpo = { ...corpoAdministracao(doenteId, { qrPayload, observacoes: justificacao || undefined }), ...insulina };
+            const r = await registar({ url: `/medicacao/${medicacaoId}/administrar`, corpo, nome });
+            if (!r) return;
+            setScannerAberto(false);
+            if (r === 'enviado') Alert.alert(i18n.t('administer.recordedTitle'), i18n.t('administer.recordedBody'));
           }}
         />
+        {/* Dentro deste Modal: no iOS, uma folha aberta por fora ficava por baixo do leitor. */}
+        {perguntas}
       </Modal>
 
       {/* Overlay ficha do doente após scan */}

@@ -46,6 +46,8 @@ export interface ConfirmacaoAdministracao {
   observacoes?: string;
   /** CLI-02: insulina por esquema — as unidades calculadas pela glicemia (o servidor confere). */
   dose?: string;
+  /** Insulina prandial: o doente não vai comer, leva só a correção. */
+  semRefeicao?: boolean;
   /** FE-03: alto risco — o segundo profissional autentica-se (o servidor confere o código). */
   segundoVerificadorNumero?: string;
   segundoVerificadorTotp?: string;
@@ -103,7 +105,8 @@ export function AdministrarMedicacaoDialog({
   const [volume, setVolume] = useState('');
   const [leitura, setLeitura] = useState<EstadoLeitura>(LEITURA_VAZIA);
   const [doseEsquema, setDoseEsquema] = useState<number | null | undefined>(undefined);
-  const aoDose = useCallback((u: number | null | undefined) => setDoseEsquema(u), []);
+  const [semRefeicao, setSemRefeicao] = useState(false);
+  const aoDose = useCallback((u: number | null | undefined, sem: boolean) => { setDoseEsquema(u); setSemRefeicao(sem); }, []);
 
   useEffect(() => {
     if (aberto) { setMarcados({}); setDuplaVerificacao(false); setSegundoVerificador(''); setCodigoVerificador(''); setObservacoes(''); setLeitura(LEITURA_VAZIA); setDoseEsquema(undefined); setHoraAto(HORA_DO_ATO_AGORA); setJustificacao(''); setJustCondicao(''); setVolume(''); }
@@ -144,7 +147,7 @@ export function AdministrarMedicacaoDialog({
       atestadoPeloEnfermeiro: true,
       ocorridoEm: instanteDoAto(horaAto, agora),
       ...camposLeitura(leitura),
-      ...(doseEsquema ? { dose: `${doseEsquema} UI` } : {}),
+      ...(doseEsquema ? { dose: `${doseEsquema} UI`, ...(semRefeicao ? { semRefeicao } : {}) } : {}),
       ...(notas ? { observacoes: notas } : {}),
       ...(medicacao.porValidar && justificacao.trim() ? { justificacaoNaoValidada: justificacao.trim() } : {}),
       ...(condicaoFalha && justCondicao.trim() ? { justificacaoCondicao: justCondicao.trim() } : {}),

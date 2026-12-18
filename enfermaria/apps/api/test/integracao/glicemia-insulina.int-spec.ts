@@ -68,6 +68,34 @@ describe('integração: glicemia capilar e insulina por esquema (CLI-02)', () =>
     expect([repetido.status, repetido.json.message]).toEqual([403, expect.stringMatching(/já utilizado/)]);
   });
 
+  it('basal e prandial convivem com regras próprias; a dose da refeição soma a correção', async () => {
+    const med = await entrar(ctx, '00013');
+    const basal = { doenteId: d.doenteId, nome: 'Insulina glargina', via: 'sc', frequencia: 'ao deitar', doseValor: 20, doseUnidade: 'UI', regimeInsulina: 'basal' };
+    const b = await med.pedido('POST', '/medicacao/prescrever', basal);
+    expect(b.status).toBe(201);
+    const outra = await med.pedido('POST', '/medicacao/prescrever', { ...basal, nome: 'Insulina degludec' });
+    expect([outra.status, outra.json.message]).toEqual([409, expect.stringMatching(/^DUPLICACAO/)]);
+    expect((await med.pedido('POST', '/medicacao/prescrever', { ...basal, nome: 'Insulina lispro' })).status).toBe(400);
+
+    // A correção da prescrição anterior e a desta somavam-se: só com justificação.
+    const prandial = { doenteId: d.doenteId, nome: 'Insulina aspártico', via: 'sc', frequencia: 'às refeições', doseValor: 6, doseUnidade: 'UI', regimeInsulina: 'prandial' };
+    const dupla = await med.pedido('POST', '/medicacao/prescrever', { ...prandial, esquemaInsulina: ESQUEMA });
+    expect([dupla.status, dupla.json.message]).toEqual([409, expect.stringMatching(/^DUPLICACAO/)]);
+    const p = await med.pedido('POST', '/medicacao/prescrever', { ...prandial, esquemaInsulina: ESQUEMA, forcarDuplicacao: true, justificativaDuplicacao: 'A correção anterior vai ser suspensa hoje.' });
+    expect(p.status).toBe(201);
+
+    const enf = await entrar(ctx, '00003');
+    expect((await enf.pedido('POST', '/glicemias', { doenteId: d.doenteId, valor: 231, momento: 'pre_jantar' })).status).toBe(201);
+    expect((await enf.pedido('GET', `/glicemias/dose-insulina/${p.json.id}`)).json).toMatchObject({ unidades: 10, fixa: 6, correcao: 4, regime: 'prandial' });
+    expect((await enf.pedido('GET', `/glicemias/dose-insulina/${p.json.id}?semRefeicao=1`)).json).toMatchObject({ unidades: 4, fixa: 0 });
+    expect((await enf.pedido('GET', `/glicemias/dose-insulina/${b.json.id}`)).json).toMatchObject({ unidades: 20, regime: 'basal' });
+    const errada = await enf.pedido('POST', `/medicacao/${p.json.id}/administrar`, { doenteId: d.doenteId, atestadoPeloEnfermeiro: true, dose: '6 UI' });
+    expect([errada.status, errada.json.message]).toEqual([409, expect.stringMatching(/DOSE_ESQUEMA.*10 UI/)]);
+
+    const mar = (await enf.pedido('GET', '/medicacao/mar')).json.find((l: any) => l.id === p.json.id);
+    if (mar) expect(mar).toMatchObject({ dose: '6 UI + correção', insulina: { regime: 'prandial', unidades: 6 } });
+  });
+
   it('hipoglicemia de 48: alerta crítico à equipa, protocolo 15/15, tarefa aos 15 min e conta no indicador', async () => {
     const enf = await entrar(ctx, '00003');
     const r = await enf.pedido('POST', '/glicemias', { doenteId: d.doenteId, valor: 48, momento: 'madrugada' });
@@ -81,7 +109,7 @@ describe('integração: glicemia capilar e insulina por esquema (CLI-02)', () =>
     expect(Number(t.min)).toBeGreaterThan(13);
 
     const lista = await enf.pedido('GET', `/glicemias/doente/${d.doenteId}`);
-    expect(lista.json.map((g: any) => g.valor)).toEqual([48, 231]);
+    expect(lista.json.map((g: any) => g.valor)).toEqual([48, 231, 231]);
 
     const ind = await (await entrar(ctx, '00013')).pedido('GET', '/glicemias/indicadores?dias=1');
     expect(ind.status).toBe(200);

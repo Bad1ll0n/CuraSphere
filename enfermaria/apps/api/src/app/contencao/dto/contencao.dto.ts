@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TIPOS_CONTENCAO, VALIDADE_MAXIMA_CONTENCAO_H, type TipoContencao } from '@org/shared';
 
@@ -38,6 +38,9 @@ export class RegistarVigilanciaDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500)
   observacoes?: string;
+
+  @ApiPropertyOptional({ description: 'Hora do ato (registo à cabeceira, possivelmente sem rede); omissão: agora' }) @IsOptional() @IsISO8601()
+  ocorridoEm?: string;
 }
 
 /** Reavaliação médica: renova por mais N horas (máx. 24). */
@@ -52,4 +55,7 @@ export class RenovarContencaoDto {
 export class TerminarContencaoDto {
   @ApiProperty() @IsString() @MinLength(3) @MaxLength(300)
   motivo: string;
+
+  @ApiPropertyOptional({ description: 'Hora a que foi retirada; omissão: agora' }) @IsOptional() @IsISO8601()
+  ocorridoEm?: string;
 }

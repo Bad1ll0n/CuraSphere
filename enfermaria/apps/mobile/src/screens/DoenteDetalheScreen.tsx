@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../lib/api';
 import { Utilizador } from '../lib/auth';
-import { useNetworkStatus } from '../lib/network';
+import { useRegistoClinico } from '../components/useRegistoClinico';
 import { enviarOuEnfileirar } from '../lib/mutation-queue';
 import { OfflineBanner } from '../components/OfflineBanner';
 import * as Haptics from 'expo-haptics';
@@ -20,6 +20,7 @@ import TabNotas from './doente-detalhe/tabs/TabNotas';
 import TabVitais from './doente-detalhe/tabs/TabVitais';
 import TabEscalas from './doente-detalhe/tabs/TabEscalas';
 import TabFeridas from './doente-detalhe/tabs/TabFeridas';
+import TabContencao from './doente-detalhe/tabs/TabContencao';
 import TabIA from './doente-detalhe/tabs/TabIA';
 import TabAlertas from './doente-detalhe/tabs/TabAlertas';
 import ModalAlterarEstado from './doente-detalhe/modals/ModalAlterarEstado';
@@ -36,7 +37,6 @@ import ModalEditarDoente from './doente-detalhe/modals/ModalEditarDoente';
 import ModalMotivo from './doente-detalhe/modals/ModalMotivo';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
-import { justificacaoPedida, type CampoJustificacao } from '../lib/mar';
 import i18n from '../lib/i18n';
 import type { HoraDoAto } from '@org/shared';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
@@ -55,13 +55,12 @@ interface Props {
   onVoltar: () => void;
 }
 
-type Aba = 'info' | 'tarefas' | 'medicacao' | 'notas' | 'vitais' | 'escalas' | 'feridas' | 'ia' | 'alertas';
+type Aba = 'info' | 'tarefas' | 'medicacao' | 'notas' | 'vitais' | 'escalas' | 'feridas' | 'contencao' | 'ia' | 'alertas';
 
 export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: Props) {
   useEsquema(); // UX-24: volta a desenhar quando o telemóvel muda de claro para escuro
   const [doente, setDoente] = useState<any>(null);
-  // QA-14 (motivo de descontinuação) e QA-15 (justificação da 1.ª dose por validar).
-  const [pedidoMotivo, setPedidoMotivo] = useState<null | { tipo: 'descontinuar' | CampoJustificacao; id: string; corpo?: object; motivo?: string }>(null);
+  const [aDescontinuar, setADescontinuar] = useState<string | null>(null); // QA-14: pede o motivo
   const [loading, setLoading] = useState(true);
   const [alergias, setAlergias] = useState<any[]>([]);
   // Falha ao carregar ≠ sem alergias: mantém-se o que havia e diz-se que não foi possível carregar.
@@ -93,7 +92,7 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
   const [medHistorico, setMedHistorico] = useState<any[]>([]);
   const [loadingHistoricoMed, setLoadingHistoricoMed] = useState(false);
 
-  const isOnline = useNetworkStatus();
+  const { registar, perguntas, isOnline } = useRegistoClinico();
   const prevAlertIdsRef = React.useRef<Set<string>>(new Set());
 
   const role = utilizador.role;
@@ -190,65 +189,32 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
     } catch { Alert.alert('Erro', 'Não foi possível concluir a tarefa'); }
   };
 
-  const concluirMedicacao = (id: string) => setPedidoMotivo({ tipo: 'descontinuar', id });
-
-  const justificar = !!pedidoMotivo && pedidoMotivo.tipo !== 'descontinuar';
-  const porValidar = pedidoMotivo?.tipo === 'justificacaoNaoValidada';
-
-  const confirmarMotivo = async (texto: string) => {
-    const pedido = pedidoMotivo;
-    setPedidoMotivo(null);
-    if (!pedido) return;
+  const descontinuar = async (motivo: string) => {
+    const id = aDescontinuar;
+    setADescontinuar(null);
+    if (!id) return;
     try {
-      if (pedido.tipo === 'descontinuar') {
-        await api.patch(`/medicacao/${pedido.id}/descontinuar`, { motivo: texto });
-        await carregar();
-      } else {
-        // FE-04: também pela fila com Idempotency-Key — a repetição não grava duas vezes.
-        const r = await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${pedido.id}/administrar`, body: { ...pedido.corpo, [pedido.tipo]: texto } }, isOnline);
-        if (r === 'em-fila') Alert.alert('Guardado localmente', 'Será enviado quando o servidor responder.');
-        else Alert.alert('Registado', 'Administração registada com sucesso');
-      }
+      await api.patch(`/medicacao/${id}/descontinuar`, { motivo });
+      await carregar();
     } catch (e: any) {
-      // Uma 1.ª dose pode também ter uma condição por cumprir: pede-se a justificação seguinte.
-      const outra = pedido.tipo === 'descontinuar' ? null : justificacaoPedida(e);
-      if (outra && outra.campo !== pedido.tipo) {
-        setPedidoMotivo({ tipo: outra.campo, id: pedido.id, corpo: { ...pedido.corpo, [pedido.tipo]: texto }, motivo: outra.motivo });
-        return;
-      }
-      registarFalhaSilenciosa('DoenteDetalheScreen.confirmarMotivo', e);
+      registarFalhaSilenciosa('DoenteDetalheScreen.descontinuar', e);
       Alert.alert('Não registado', e?.response?.data?.message ?? 'Não foi possível registar.');
     }
   };
 
   const registarMedicacao = (id: string) => {
     const med = (doente?.medicacoes ?? []).find((m: any) => m.id === id);
-    if (med) setMedAConfirmar({ id: med.id, nome: med.nome, dose: med.dose, via: med.via, frequencia: med.frequencia });
+    if (med) setMedAConfirmar({ id: med.id, nome: med.nome, dose: med.dose, via: med.via, frequencia: med.frequencia, altoRisco: med.altoRisco });
   };
 
-  const administrarConfirmada = async ({ id }: MedicacaoAConfirmar, hora: HoraDoAto) => {
+  const administrarConfirmada = async ({ id, nome, altoRisco, doseInsulina }: MedicacaoAConfirmar, hora: HoraDoAto) => {
     setMedAConfirmar(null);
     // `doenteId` é obrigatório no servidor (um 400 tiraria a operação da fila em silêncio).
     // PROD-16: a hora do ATO é capturada agora, na confirmação — não quando a fila for enviada —
     // e segue a atestação dos 5 certos, sem a qual o servidor recusa um registo diferido.
-    const corpo = corpoAdministracao(doenteId, { atestado: true }, new Date(), hora);
-    try {
-      // Ponto 4: com chave de idempotência; com a API em baixo fica na fila em vez de se perder.
-      if (await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${id}/administrar`, body: corpo }, isOnline) === 'em-fila') {
-        Alert.alert('Guardado localmente', 'Será enviado quando o servidor responder.');
-        return;
-      }
+    const corpo = { ...corpoAdministracao(doenteId, { atestado: true }, new Date(), hora), ...doseInsulina };
+    if (await registar({ url: `/medicacao/${id}/administrar`, corpo, nome, altoRisco }) === 'enviado') {
       Alert.alert('Registado', 'Administração registada com sucesso');
-    } catch (e: any) {
-      // Por validar (QA-15), SOS fora dos limites (QA-08) ou condição por cumprir (CLI-06): pede-se a justificação e repete-se.
-      const pedida = justificacaoPedida(e);
-      if (pedida) {
-        setPedidoMotivo({ tipo: pedida.campo, id, corpo, motivo: pedida.motivo });
-        return;
-      }
-      registarFalhaSilenciosa('DoenteDetalheScreen.registarMedicacao', e);
-      const motivo = e?.response?.data?.message ?? 'Não foi possível registar.';
-      Alert.alert('Administração NÃO registada', motivo);
     }
   };
 
@@ -306,6 +272,7 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
     { key: 'vitais', label: 'Vitais' },
     { key: 'escalas', label: 'Escalas' },
     { key: 'feridas', label: 'Feridas' },
+    ...(['medico', 'enfermeiro', 'auxiliar'].includes(role) ? [{ key: 'contencao' as const, label: i18n.t('restraint.title') }] : []),
     { key: 'ia', label: '🧠 IA' },
     { key: 'alertas', label: `🔔 Alertas${alertas.filter((a: any) => !a.lido).length > 0 ? ` (${alertas.filter((a: any) => !a.lido).length})` : ''}` },
   ];
@@ -389,13 +356,14 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
         )}
         {abaAtiva === 'medicacao' && (
           <TabMedicacao
-            doenteId={doenteId}
+            doenteId={doenteId} doente={{ nome: doente.nome, numeroProcesso: doente.numeroProcesso }} papel={role}
             medicacoesAtivas={medicacoesAtivas}
             podePrescreveMed={podePrescreveMed} podeRegistarMed={podeRegistarMed}
             onHistorico={abrirHistoricoMed}
             onPrescrever={() => setModalMed(true)}
             onRegistar={registarMedicacao}
-            onConcluir={concluirMedicacao}
+            onConcluir={setADescontinuar}
+            onMudou={() => { void carregar(); }}
           />
         )}
         {abaAtiva === 'notas' && (
@@ -419,6 +387,7 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
         {abaAtiva === 'feridas' && (
           <TabFeridas doenteId={doenteId} podeRegistar={['medico', 'enfermeiro', 'tecnico_saude'].includes(role)} />
         )}
+        {abaAtiva === 'contencao' && <TabContencao doenteId={doenteId} papel={role} />}
         {abaAtiva === 'ia' && (
           <TabIA doenteId={doenteId} />
         )}
@@ -444,17 +413,15 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
       <ModalContactoEmergencia visible={modalContacto} doenteId={doenteId} onClose={() => setModalContacto(false)} onSaved={carregarContactos} />
       <ModalCincoCertos medicacao={medAConfirmar} doente={{ nome: doente.nome, numeroProcesso: doente.numeroProcesso }} offline={!isOnline}
         onConfirmar={administrarConfirmada} onCancelar={() => setMedAConfirmar(null)} />
+      {perguntas}
       <ModalMotivo
-        visible={!!pedidoMotivo}
-        titulo={justificar ? i18n.t(porValidar ? 'mar.firstDoseTitle' : 'mar.justifyTitle') : 'Descontinuar medicação'}
-        descricao={justificar
-          ? (porValidar ? i18n.t('mar.firstDoseBody') : pedidoMotivo?.motivo ?? '')
-          : 'Fica no processo com o seu nome, a hora e o motivo. Se não for o médico, o prescritor recebe uma tarefa para confirmar.'}
-        rotulo={justificar ? i18n.t(porValidar ? 'mar.firstDoseLabel' : 'mar.justifyLabel') : 'Motivo da descontinuação'}
-        botao={justificar ? i18n.t(porValidar ? 'mar.firstDoseButton' : 'mar.justifyButton') : 'Descontinuar'}
-        minimo={justificar ? 10 : 5}
-        onCancelar={() => setPedidoMotivo(null)}
-        onConfirmar={confirmarMotivo}
+        visible={!!aDescontinuar}
+        titulo="Descontinuar medicação"
+        descricao="Fica no processo com o seu nome, a hora e o motivo. Se não for o médico, o prescritor recebe uma tarefa para confirmar."
+        rotulo="Motivo da descontinuação"
+        botao="Descontinuar"
+        onCancelar={() => setADescontinuar(null)}
+        onConfirmar={descontinuar}
       />
       <ModalRegistarVitais visible={modalVitais} doenteId={doenteId} onClose={() => setModalVitais(false)} onSaved={carregarVitais} />
       <ModalAltaEstruturada visible={modalAltaEstruturada} doenteId={doenteId} onClose={() => setModalAltaEstruturada(false)} onDone={onVoltar} />

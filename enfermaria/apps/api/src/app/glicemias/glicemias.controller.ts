@@ -37,11 +37,11 @@ export class GlicemiasController {
     return this.service.listarPorDoente(doenteId, Math.min(Math.max(parseInt(dias ?? '7', 10) || 7, 1), 90));
   }
 
-  /** A dose de uma insulina por esquema, pela glicemia mais recente (até 60 min). */
+  /** A dose de uma insulina com regime, pela glicemia mais recente (até 60 min). `semRefeicao=1`: não vai comer. */
   @Roles('enfermeiro', 'medico')
   @Get('dose-insulina/:medicacaoId')
-  async doseInsulina(@Param('medicacaoId') medicacaoId: string, @Request() req: PedidoAutenticado) {
-    const r = await this.service.doseInsulina(medicacaoId);
+  async doseInsulina(@Param('medicacaoId') medicacaoId: string, @Request() req: PedidoAutenticado, @Query('semRefeicao') semRefeicao?: string) {
+    const r = await this.service.doseInsulina(medicacaoId, semRefeicao === '1');
     await this.acesso.assertAcessoDoente(req.user.sub, req.user.role, r.doenteId);
     return r;
   }

@@ -206,6 +206,15 @@ export function volumeEstimadoMl(ritmoMlH: number, desde: Date, ate: Date, volum
   return Math.min(volumeNoSacoMl, ritmoMlH * horas);
 }
 
+/** 12.6 → "12,6". */
+export const numeroPt = (v: number): string => (Math.round(v * 1000) / 1000).toString().replace('.', ',');
+
+/** "12,6" ou "12.6" → 12.6; vazio ou ilegível → null. */
+export function lerNumero(texto: string): number | null {
+  const t = texto.trim().replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+}
+
 /** O que a linha do MAR e o painel precisam de saber de uma perfusão. */
 export interface ResumoPerfusao<D = string> {
   id: string;
@@ -221,4 +230,19 @@ export interface ResumoPerfusao<D = string> {
   ritmoPorAplicar: boolean;
   sacoAcabaEm: D | null;
   altoRisco: boolean;
+}
+
+/** "18:20" se for hoje, "19/12, 18:20" se não: um saco de 24 h que acaba amanhã não pode parecer que acaba hoje. */
+export function horaOuDia(d: string | Date, agora: Date = new Date()): string {
+  const quando = new Date(d);
+  const hora = quando.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  if (quando.toDateString() === agora.toDateString()) return hora;
+  return `${quando.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' })}, ${hora}`;
+}
+
+/** No MAR, uma perfusão pede atenção já: por iniciar, parada, por verificar, com ritmo novo ou o saco a acabar (1 h). */
+export function perfusaoParaAgora(p: ResumoPerfusao | null | undefined, agora: Date = new Date()): boolean {
+  if (!p || p.estado === 'terminada') return false;
+  if (p.estado !== 'a_correr') return true;
+  return p.verificacaoEmFalta || p.ritmoPorAplicar || (!!p.sacoAcabaEm && new Date(p.sacoAcabaEm).getTime() - agora.getTime() <= 3_600_000);
 }

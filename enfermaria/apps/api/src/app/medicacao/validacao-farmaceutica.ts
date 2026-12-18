@@ -59,7 +59,7 @@ export async function contextoValidacao(prisma: PrismaService, id: string, tfgDo
     where: { id, deletedAt: null },
     select: {
       id: true, nome: true, dose: true, via: true, frequencia: true, indicacao: true, duracaoDias: true, dataFimPrevista: true,
-      condicoes: true, infusao: true, iniciadoEm: true, maxDosesDia: true, intervaloMinimoH: true, estadoValidacao: true,
+      condicoes: true, infusao: true, regimeInsulina: true, unidadesInsulina: true, esquemaInsulina: true, iniciadoEm: true, maxDosesDia: true, intervaloMinimoH: true, estadoValidacao: true,
       prescritoPor: { select: { nome: true } },
       doente: {
         select: {
@@ -86,7 +86,7 @@ export async function contextoValidacao(prisma: PrismaService, id: string, tfgDo
   return {
     medicacao: {
       id: med.id, nome: med.nome, dose: med.dose, via: med.via, frequencia: med.frequencia, indicacao: med.indicacao,
-      condicoes: med.condicoes, infusao: med.infusao, intervaloMinimoH: med.intervaloMinimoH, maxDosesDia: med.maxDosesDia, // CLI-06
+      condicoes: med.condicoes, infusao: med.infusao, regimeInsulina: med.regimeInsulina, unidadesInsulina: med.unidadesInsulina, esquemaInsulina: med.esquemaInsulina, intervaloMinimoH: med.intervaloMinimoH, maxDosesDia: med.maxDosesDia, // CLI-06
       duracaoDias: med.duracaoDias, dataFimPrevista: med.dataFimPrevista, iniciadoEm: med.iniciadoEm,
       prescritoPor: med.prescritoPor?.nome ?? null, estadoValidacao: med.estadoValidacao,
       prioridade: { antimicrobiano: eAntimicrobiano(med.nome), altoRisco: eAltoRisco(med.nome) },

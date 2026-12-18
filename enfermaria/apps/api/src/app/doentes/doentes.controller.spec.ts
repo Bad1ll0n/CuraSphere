@@ -131,6 +131,13 @@ describe('DoenteController', () => {
 
       expect(callOrder).toEqual(['assert', 'buscar']);
     });
+
+    it('diz quais os medicamentos de alto risco (o telemóvel pede a dupla verificação antes de enviar)', async () => {
+      mockDoenteService.assertAcessoDoente.mockResolvedValue(undefined);
+      mockDoenteService.buscarPorId.mockResolvedValue({ id: 'doente-1', medicacoes: [{ id: 'm1', nome: 'Morfina' }, { id: 'm2', nome: 'Paracetamol' }] });
+      const d = await controller.buscarPorId('doente-1', { user: { sub: 'u1', role: 'enfermeiro' }, headers: {} } as any);
+      expect((d as { medicacoes: { altoRisco: boolean }[] }).medicacoes.map((m) => m.altoRisco)).toEqual([true, false]);
+    });
   });
 
   // ── POST /doentes/admitir ─────────────────────────────────────────────────────

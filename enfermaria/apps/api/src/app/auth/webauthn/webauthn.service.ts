@@ -9,7 +9,7 @@ import {
 import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
-  AuthenticatorTransportFuture,
+  AuthenticatorTransport,
 } from '@simplewebauthn/server';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
@@ -153,7 +153,7 @@ export class WebAuthnService {
           id: cred.credentialId,
           publicKey: new Uint8Array(cred.publicKey),
           counter: Number(cred.counter),
-          transports: cred.transports as AuthenticatorTransportFuture[],
+          transports: cred.transports as AuthenticatorTransport[],
         },
       });
     } catch (err) {
@@ -196,7 +196,7 @@ export class WebAuthnService {
       allowCredentials: utilizador.webAuthnCredentials.map((c) => ({
         id: c.credentialId,
         type: 'public-key' as const,
-        transports: c.transports as AuthenticatorTransportFuture[],
+        transports: c.transports as AuthenticatorTransport[],
       })),
     });
 

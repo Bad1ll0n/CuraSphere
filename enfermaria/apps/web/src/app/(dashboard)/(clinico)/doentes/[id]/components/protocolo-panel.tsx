@@ -1,5 +1,6 @@
 'use client';
 
+import { horaOuDia } from '@org/shared';
 import { useState, useCallback } from 'react';
 import api from '@/lib/api';
 import { AiFeedback } from '@/components/ai-feedback';
@@ -80,7 +81,7 @@ export function ProtocoloPanel({ doenteId, utilizador }: { doenteId: string; uti
         <div className="flex items-center gap-2">
           {ultimaVerificacao && (
             <span className="text-xs text-slate-300">
-              {ultimaVerificacao.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
+              {horaOuDia(ultimaVerificacao)}
             </span>
           )}
           {loading ? (

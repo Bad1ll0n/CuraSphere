@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { turnoDaHora } from '@org/shared';
+import { turnoDaHora, horaOuDia } from '@org/shared';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import api from '@/lib/api';
@@ -298,7 +298,7 @@ export function MarCliente() {
                             <span className="text-xs font-medium text-emerald-600 bg-emerald-50 rounded-md badge-pad py-0.5">5✓</span>
                           )}
                         </div>
-                        <DetalheDose infusao={m.infusao} avaliacao={m.avaliacaoCondicoes} />
+                        <DetalheDose infusao={m.infusao} insulina={m.insulina} avaliacao={m.avaliacaoCondicoes} />
                         <div className="flex items-center gap-3" style={{ marginTop: '4px' }}>
                           <span className="text-xs text-slate-500">{m.frequencia}</span>
                           {/* QA-08: num SOS, quando foi a última toma (o intervalo mínimo é verificado na API). */}
@@ -315,8 +315,8 @@ export function MarCliente() {
                           {ultimaAdmin && (
                             <span className={`text-xs ${ultimaAdmin.naoAdministrada ? 'text-red-400' : 'text-slate-500'}`}>
                               {ultimaAdmin.naoAdministrada
-                                ? t('notGivenBy', { motivo: ultimaAdmin.motivoNaoAdmin ?? '', nome: ultimaAdmin.administradoPor.nome })
-                                : t('lastBy', { hora: new Date(ultimaAdmin.administradoEm).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }), nome: ultimaAdmin.administradoPor.nome })}
+                                ? t('notGivenBy', { hora: horaOuDia(ultimaAdmin.administradoEm), motivo: ultimaAdmin.motivoNaoAdmin ?? '', nome: ultimaAdmin.administradoPor.nome })
+                                : t('lastBy', { hora: horaOuDia(ultimaAdmin.administradoEm), nome: ultimaAdmin.administradoPor.nome })}
                               <RegistoDiferido ocorridoEm={ultimaAdmin.administradoEm} registadoEm={ultimaAdmin.registadoEm} />
                             </span>
                           )}
