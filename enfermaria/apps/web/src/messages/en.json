@@ -2264,7 +2264,7 @@
     },
     "rateToApply": "New rate to apply: {ritmo} mL/h",
     "checkDue": "Check this shift",
-    "bagEnds": "Bag ends at {hora}",
+    "bagEnds": "Bag ends: {hora}",
     "bagEmpty": "The bag should be empty by now",
     "highRisk": "High risk",
     "notValidated": "Not validated",
