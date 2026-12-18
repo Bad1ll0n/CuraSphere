@@ -1,4 +1,4 @@
-import { DEFINICOES, diasInternamento, mediana, percentagem, por1000, reinternamentos, sobreposicao, turnosCompletos } from './indicadores.definicoes';
+import { DEFINICOES, diasInternamento, escaladasNews2, horaDeLisboa, mediana, percentagem, por1000, reinternamentos, sobreposicao, turnosCompletos } from './indicadores.definicoes';
 import { registoNotifica, classeIcps } from '../eventos-adversos/icps';
 
 const d = (s: string) => new Date(s);
@@ -71,5 +71,31 @@ describe('ICPS e NOTIFICA (PROD-18)', () => {
     });
     expect(Object.keys(r).filter((k) => /doente|registadoPor|nome|processo/i.test(k))).toEqual([]);
     expect(registoNotifica({ ...base, tipo: 'near_miss', gravidade: 'dano_grave' })).toMatchObject({ quaseIncidente: true, grauDano: 'nenhum' });
+  });
+});
+
+// CLI-15: indicadores de gestão.
+describe('CLI-15 — altas até às 12 h e NEWS2 ≥ 5 reavaliado', () => {
+  it('hora de Lisboa: inverno = UTC, verão = UTC+1', () => {
+    expect(horaDeLisboa(new Date('2026-12-17T11:59:00Z'))).toBe(11);
+    expect(horaDeLisboa(new Date('2026-07-17T11:30:00Z'))).toBe(12);
+  });
+
+  it('NEWS2 ≥ 5: cumpre com novo registo até 60 min; o da última hora do período não conta', () => {
+    const t = (hm: string) => new Date(`2026-12-17T${hm}:00Z`);
+    const regs = [
+      { doenteId: 'a', data: t('10:00'), news2: 6 }, { doenteId: 'a', data: t('10:50'), news2: 4 },
+      { doenteId: 'b', data: t('11:00'), news2: 5 }, { doenteId: 'b', data: t('12:30'), news2: 5 },
+      { doenteId: 'c', data: t('23:30'), news2: 7 },
+    ];
+    const { elegiveis, cumpridas } = escaladasNews2(regs, t('00:00'), new Date('2026-12-18T00:00:00Z'));
+    expect(elegiveis.map((r) => `${r.doenteId}${r.data.toISOString().slice(11, 16)}`)).toEqual(['a10:00', 'b11:00', 'b12:30']);
+    expect(cumpridas.map((r) => r.doenteId)).toEqual(['a']);
+  });
+
+  it('as definições novas existem, com versão', () => {
+    for (const c of ['taxa_ocupacao', 'demora_media', 'altas_ate_12h', 'escalada_news2', 'contencoes']) {
+      expect(DEFINICOES.find((d) => d.codigo === c)?.versao).toBe('1');
+    }
   });
 });

@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { IndicadorEnfermagem, ResultadoIndicadores } from '@org/shared';
 import api from '@/lib/api';
+import { formatarIndicador } from '@/lib/indicadores';
 import { useToast } from '@/components/toast';
 import { Button } from '@/components/ui';
 
@@ -44,9 +45,7 @@ export default function IndicadoresPage() {
     enabled: !!aberto,
   });
 
-  const formatar = (i: IndicadorEnfermagem) => i.valor == null ? '—'
-    : i.unidade === 'percentagem' ? `${i.valor.toLocaleString('pt-PT')} %`
-      : i.unidade === 'minutos' ? t('minutes', { n: i.valor }) : i.valor.toLocaleString('pt-PT');
+  const formatar = (i: IndicadorEnfermagem) => formatarIndicador(i, t);
 
   const exportarCsv = async (codigo?: string) => {
     try {

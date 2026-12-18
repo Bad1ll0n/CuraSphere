@@ -336,7 +336,7 @@ export interface IndicadorEnfermagem<D = string> {
   numerador: string;
   denominador: string;
   exclusoes: string;
-  unidade: 'por_1000_dias' | 'percentagem' | 'minutos';
+  unidade: 'por_1000_dias' | 'percentagem' | 'minutos' | 'dias';
   melhor: 'baixo' | 'alto';
   valor: number | null;
   numeradorValor: number;
