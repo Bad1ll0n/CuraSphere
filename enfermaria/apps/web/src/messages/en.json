@@ -117,6 +117,7 @@
     "ssoFailed": "Could not sign in with the identity provider."
   },
   "nav": {
+    "toValidate": "{n} to validate",
     "dashboard": "Dashboard",
     "patients": "Patients",
     "beds": "Beds",

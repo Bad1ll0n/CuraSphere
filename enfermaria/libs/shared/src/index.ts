@@ -22,3 +22,4 @@ export * from './lib/reconciliacao.js';
 export * from './lib/contencao.js';
 export * from './lib/oxigenio.js';
 export * from './lib/perfusoes.js';
+export * from './lib/hora-do-ato.js';

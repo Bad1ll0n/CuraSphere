@@ -36,6 +36,7 @@ import ModalEditarDoente from './doente-detalhe/modals/ModalEditarDoente';
 import ModalMotivo from './doente-detalhe/modals/ModalMotivo';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
+import type { HoraDoAto } from '@org/shared';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
 import { corpoAdministracao } from '../lib/administracao';
 import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
@@ -214,12 +215,12 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
     if (med) setMedAConfirmar({ id: med.id, nome: med.nome, dose: med.dose, via: med.via, frequencia: med.frequencia });
   };
 
-  const administrarConfirmada = async ({ id }: MedicacaoAConfirmar) => {
+  const administrarConfirmada = async ({ id }: MedicacaoAConfirmar, hora: HoraDoAto) => {
     setMedAConfirmar(null);
     // `doenteId` é obrigatório no servidor (um 400 tiraria a operação da fila em silêncio).
     // PROD-16: a hora do ATO é capturada agora, na confirmação — não quando a fila for enviada —
     // e segue a atestação dos 5 certos, sem a qual o servidor recusa um registo diferido.
-    const corpo = corpoAdministracao(doenteId, { atestado: true });
+    const corpo = corpoAdministracao(doenteId, { atestado: true }, new Date(), hora);
     try {
       // Ponto 4: com chave de idempotência; com a API em baixo fica na fila em vez de se perder.
       if (await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${id}/administrar`, body: corpo }, isOnline) === 'em-fila') {

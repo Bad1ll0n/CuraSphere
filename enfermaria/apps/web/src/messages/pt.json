@@ -117,6 +117,7 @@
     "ssoFailed": "Não foi possível entrar com o fornecedor de identidade."
   },
   "nav": {
+    "toValidate": "{n} por validar",
     "dashboard": "Dashboard",
     "patients": "Doentes",
     "beds": "Camas",

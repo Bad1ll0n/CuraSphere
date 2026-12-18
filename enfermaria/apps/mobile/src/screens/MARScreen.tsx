@@ -11,7 +11,7 @@ import { Utilizador } from '../lib/auth';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
 import ErroCarregamento from '../components/ErroCarregamento';
-import type { LinhaMar } from '@org/shared';
+import type { HoraDoAto, LinhaMar } from '@org/shared';
 import { administradaHoje } from '../lib/mar';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
 import { corpoAdministracao } from '../lib/administracao';
@@ -85,12 +85,12 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
     }
   };
 
-  const administrar = async ({ id }: MedicacaoAConfirmar) => {
+  const administrar = async ({ id }: MedicacaoAConfirmar, hora: HoraDoAto) => {
     const linha = aConfirmar;
     setAConfirmar(null);
     if (!linha) return;
     // A hora do ATO é capturada aqui, na confirmação — não quando a fila for enviada.
-    await enviarAdministracao(id, corpoAdministracao(linha.doente.id, { atestado: true }));
+    await enviarAdministracao(id, corpoAdministracao(linha.doente.id, { atestado: true }, new Date(), hora));
   };
 
   if (loading) return <View style={s.centro}><ActivityIndicator size="large" color="#2563eb" /></View>;
@@ -189,7 +189,9 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
                 </View>
 
 
-                {!m.administradoHoje && (
+                {/* CLI-06: uma perfusão inicia-se e vigia-se no computador (ritmo, saco, balanço), não com uma dose. */}
+                {!m.administradoHoje && m.perfusao && <Text style={s.perfusao}>{t('mar.infusion')}</Text>}
+                {!m.administradoHoje && !m.perfusao && (
                   <TouchableOpacity accessibilityRole="button"
                     style={s.btnAdministrar}
                     onPress={() => setAConfirmar(m)}
@@ -229,6 +231,7 @@ const s = estilosTematicos((c) => ({
   tags: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 4 },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
   tagTexto: { fontSize: LETRA.corpo, fontWeight: '600', color: c.textoSecundario },
+  perfusao: { fontSize: 13, color: c.textoSecundario, marginTop: 8 },
   horarios: { fontSize: 13, color: c.textoTenue, marginTop: 4 },
   btnAdministrar: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#dbeafe', paddingVertical: 8, borderRadius: 10, justifyContent: 'center', marginTop: 10 },
   btnAdministrarTexto: { color: '#1d4ed8', fontWeight: '700', fontSize: LETRA.corpo },

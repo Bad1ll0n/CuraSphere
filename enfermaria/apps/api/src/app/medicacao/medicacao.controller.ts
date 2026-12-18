@@ -20,6 +20,7 @@ import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import type { PedidoAutenticado } from '../auth/pedido-autenticado';
 import { PrismaService } from '../prisma/prisma.service';
 import { tomasDoTurno } from './tomas-do-turno';
+import { contarPorValidar } from './validacao-farmaceutica';
 import { GlicemiasService, exigirEsquemaInsulinaValido } from '../glicemias/glicemias.service';
 import { verificarSegundoProfissional } from './dupla-verificacao';
 import { eAltoRisco } from './alto-risco';
@@ -211,6 +212,13 @@ export class MedicacaoController {
   @Get('pendentes-validacao')
   pendentesValidacao() {
     return this.medicacaoService.pendentesValidacao();
+  }
+
+  /** O número no menu do farmacêutico. */
+  @Roles('farmaceutico')
+  @Get('pendentes-validacao/contagem')
+  contagemValidacao() {
+    return contarPorValidar(this.prisma);
   }
 
   /** UX-08: o contexto clínico para validar sem sair da página. */

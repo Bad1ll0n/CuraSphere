@@ -145,7 +145,7 @@ export class DoenteService {
           },
           orderBy: { prioridade: 'asc' },
         },
-        medicacoes: { where: { ativo: true } },
+        medicacoes: { where: { ativo: true }, include: { perfusao: { select: { id: true } } } }, // CLI-06: a ficha não administra perfusões como doses
         notasTurno: {
           where: { deletedAt: null },
           include: { autor: { select: { id: true, nome: true, role: true } } },

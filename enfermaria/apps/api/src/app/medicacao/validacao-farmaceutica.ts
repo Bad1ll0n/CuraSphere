@@ -15,6 +15,14 @@ function pesoPrioridade(p: { antimicrobiano: boolean; altoRisco: boolean; primei
   return (p.antimicrobiano ? 4 : 0) + (p.altoRisco ? 2 : 0) + (p.primeiraDosePorDar ? 1 : 0);
 }
 
+/** O que está à espera do farmacêutico — o mesmo filtro na fila e no contador do menu. */
+const POR_VALIDAR = { ativo: true, estadoValidacao: null, deletedAt: null };
+
+/** Quantas prescrições estão por validar (todas, não só a página da fila). */
+export async function contarPorValidar(prisma: PrismaService): Promise<{ count: number }> {
+  return { count: await prisma.medicacao.count({ where: POR_VALIDAR }) };
+}
+
 /**
  * UX-08: a fila do farmacêutico, por prioridade (antimicrobiano, alto risco, 1.ª dose ainda por
  * dar) e depois pela antiguidade — a mais antiga primeiro. Antes vinha da mais recente para a
@@ -22,7 +30,7 @@ function pesoPrioridade(p: { antimicrobiano: boolean; altoRisco: boolean; primei
  */
 export async function filaValidacao(prisma: PrismaService, page = 1, limit = 100) {
   const linhas = await prisma.medicacao.findMany({
-    where: { ativo: true, estadoValidacao: null, deletedAt: null },
+    where: POR_VALIDAR,
     include: {
       doente: { select: { id: true, nome: true, numeroProcesso: true, dataNascimento: true, cama: { select: { numero: true, quarto: true } } } },
       prescritoPor: { select: { nome: true, role: true } },

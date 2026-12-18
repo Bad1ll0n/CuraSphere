@@ -1,3 +1,5 @@
+import { HORA_DO_ATO_AGORA, instanteDoAto, juntarNota, type HoraDoAto } from '@org/shared';
+
 /**
  * PROD-16 — o corpo de uma administração registada na app, online ou offline.
  *
@@ -25,9 +27,14 @@ export function corpoAdministracao(
   doenteId: string,
   verificacao: { atestado: true } | { qrPayload: string; observacoes?: string },
   agora: Date = new Date(),
+  // UX-09: "dei há 30 min" — a hora escolhida no diálogo; acima de 1 h o motivo vai nas observações.
+  hora: HoraDoAto = HORA_DO_ATO_AGORA,
 ): CorpoAdministracao {
-  const base = { doenteId, ocorridoEm: agora.toISOString() };
-  if ('atestado' in verificacao) return { ...base, atestadoPeloEnfermeiro: true };
+  const base = { doenteId, ocorridoEm: instanteDoAto(hora, agora) };
+  if ('atestado' in verificacao) {
+    const nota = juntarNota(undefined, hora, agora);
+    return { ...base, atestadoPeloEnfermeiro: true, ...(nota ? { observacoes: nota } : {}) };
+  }
   return { ...base, qrPayload: verificacao.qrPayload, ...(verificacao.observacoes ? { observacoes: verificacao.observacoes } : {}) };
 }
 
