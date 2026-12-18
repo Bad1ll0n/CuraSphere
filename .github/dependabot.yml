@@ -27,6 +27,16 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@storybook/*"
         update-types: ["version-update:semver-major"]
+      # O Nx muda de versão maior com todos os pacotes ao mesmo tempo (`nx migrate`).
+      - dependency-name: "nx"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@nx/*"
+        update-types: ["version-update:semver-major"]
+      # As 0.30x exigem o @opentelemetry/core 3; o Sentry da web ainda pede o 2.
+      - dependency-name: "@opentelemetry/exporter-trace-otlp-http"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/sdk-node"
+        versions: [">=0.300.0"]
 
   # Dockerfiles live under each app, not at the workspace root — directory must
   # point exactly at the Dockerfile's folder (Dependabot does not scan recursively)
