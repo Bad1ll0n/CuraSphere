@@ -1,4 +1,5 @@
 'use client';
+import { horaOuDia } from '@org/shared';
 import { useRef, useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
@@ -250,7 +251,7 @@ export function TarefasPanel({ doenteId, utilizador, tarefas, emTurno, onRefresh
                         <>
                           <span className="text-slate-300 text-xs">·</span>
                           <span className="text-xs text-slate-500">
-                            Por {t.criadoPor.nome} às {new Date(t.criadaEm).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
+                            Por {t.criadoPor.nome} · {horaOuDia(t.criadaEm)}
                           </span>
                         </>
                       )}

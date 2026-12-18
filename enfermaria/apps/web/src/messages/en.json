@@ -839,7 +839,7 @@
     "rejected": "✗ Rejected",
     "noDosesYet": "· no doses yet",
     "lastDoseAgo": "· last dose {tempo} ago",
-    "notGivenBy": "✗ Not given ({motivo}) · {nome}",
+    "notGivenBy": "✗ Not given, {hora} ({motivo}) · {nome}",
     "lastBy": "Last: {hora} by {nome}",
     "administer": "Administer",
     "notGiven": "Not given",

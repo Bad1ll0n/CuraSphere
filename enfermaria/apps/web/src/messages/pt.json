@@ -839,7 +839,7 @@
     "rejected": "✗ Rejeitada",
     "noDosesYet": "· sem tomas",
     "lastDoseAgo": "· última toma há {tempo}",
-    "notGivenBy": "✗ Não administrada ({motivo}) · {nome}",
+    "notGivenBy": "✗ Não administrada, {hora} ({motivo}) · {nome}",
     "lastBy": "Última: {hora} por {nome}",
     "administer": "Administrar",
     "notGiven": "Não administrada",

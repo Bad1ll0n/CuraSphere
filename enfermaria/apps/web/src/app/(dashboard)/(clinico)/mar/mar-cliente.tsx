@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { turnoDaHora } from '@org/shared';
+import { turnoDaHora, horaOuDia } from '@org/shared';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import api from '@/lib/api';
@@ -315,8 +315,8 @@ export function MarCliente() {
                           {ultimaAdmin && (
                             <span className={`text-xs ${ultimaAdmin.naoAdministrada ? 'text-red-400' : 'text-slate-500'}`}>
                               {ultimaAdmin.naoAdministrada
-                                ? t('notGivenBy', { motivo: ultimaAdmin.motivoNaoAdmin ?? '', nome: ultimaAdmin.administradoPor.nome })
-                                : t('lastBy', { hora: new Date(ultimaAdmin.administradoEm).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }), nome: ultimaAdmin.administradoPor.nome })}
+                                ? t('notGivenBy', { hora: horaOuDia(ultimaAdmin.administradoEm), motivo: ultimaAdmin.motivoNaoAdmin ?? '', nome: ultimaAdmin.administradoPor.nome })
+                                : t('lastBy', { hora: horaOuDia(ultimaAdmin.administradoEm), nome: ultimaAdmin.administradoPor.nome })}
                               <RegistoDiferido ocorridoEm={ultimaAdmin.administradoEm} registadoEm={ultimaAdmin.registadoEm} />
                             </span>
                           )}
