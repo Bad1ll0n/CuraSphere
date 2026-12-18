@@ -298,7 +298,7 @@ export function MarCliente() {
                             <span className="text-xs font-medium text-emerald-600 bg-emerald-50 rounded-md badge-pad py-0.5">5✓</span>
                           )}
                         </div>
-                        <DetalheDose infusao={m.infusao} avaliacao={m.avaliacaoCondicoes} />
+                        <DetalheDose infusao={m.infusao} insulina={m.insulina} avaliacao={m.avaliacaoCondicoes} />
                         <div className="flex items-center gap-3" style={{ marginTop: '4px' }}>
                           <span className="text-xs text-slate-500">{m.frequencia}</span>
                           {/* QA-08: num SOS, quando foi a última toma (o intervalo mínimo é verificado na API). */}

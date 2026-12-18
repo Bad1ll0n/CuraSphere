@@ -13,6 +13,9 @@ import { inicioDoDiaClinico, somarDiasClinicos } from '../common/clinico/dia-cli
 
 /** Hora da primeira toma do dia nos horários-padrão (hora local do hospital). */
 export const HORA_ANCORA = 8;
+/** Insulina prandial: pequeno-almoço, almoço e jantar. */
+export const HORAS_REFEICOES = [8, 13, 19];
+export const HORA_DEITAR = 22;
 
 const ABREVIATURAS: Record<string, number> = {
   id: 24, qd: 24, od: 24, bid: 12, tid: 8, qid: 6,
@@ -27,6 +30,10 @@ export function parsearFrequenciaHoras(frequencia: string | null | undefined): n
   if (!f) return null;
   if (/^(sos|em\s+sos|se\s+necessario|s\.o\.s\.?)/.test(f)) return null;
   if (/^(continu|perfus)/.test(f)) return null;
+
+  // Às refeições, o intervalo mais curto (8 h → 13 h): é ele que conta para "administração prematura".
+  if (/refeic/.test(f)) return 5;
+  if (/^(ao\s+)?deitar/.test(f)) return 24;
 
   // "8/8h", "8 / 8 h"
   let m = f.match(/(\d+)\s*\/\s*(\d+)\s*h/);
@@ -56,6 +63,14 @@ export function horariosPadrao(intervaloHoras: number): number[] {
   return [...horas].sort((a, b) => a - b);
 }
 
+/** As horas das tomas de uma frequência, ou `null` sem horário fixo. */
+export function horasDaFrequencia(frequencia: string | null | undefined): number[] | null {
+  const intervalo = parsearFrequenciaHoras(frequencia);
+  if (!intervalo) return null;
+  if (/refei/i.test(frequencia ?? '')) return HORAS_REFEICOES;
+  return /deitar/i.test(frequencia ?? '') ? [HORA_DEITAR] : horariosPadrao(intervalo);
+}
+
 /**
  * Tomas planeadas no intervalo [inicio, fim): instantes (UTC) nos horários-padrão locais.
  * Não gera tomas antes do início da prescrição.
@@ -66,9 +81,8 @@ export function tomasPlaneadas(
   fim: Date,
   iniciadoEm?: Date,
 ): Date[] {
-  const intervalo = parsearFrequenciaHoras(frequencia);
-  if (!intervalo) return [];
-  const horas = horariosPadrao(intervalo);
+  const horas = horasDaFrequencia(frequencia);
+  if (!horas) return [];
   const tomas: Date[] = [];
   let dia = inicioDoDiaClinico(new Date(inicio.getTime() - 86_400_000));
   while (dia < fim) {

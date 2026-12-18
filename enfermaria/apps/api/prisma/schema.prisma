@@ -791,6 +791,9 @@ model Medicacao {
   // CLI-02: insulina por esquema de correção — faixas de glicemia (mg/dL) → unidades. A dose de
   // cada toma é calculada no MAR a partir da glicemia registada (ver glicemias/esquema-insulina.ts).
   esquemaInsulina          Json?
+  // Regime (basal | prandial | correcao) e unidades fixas por toma (@org/shared insulina).
+  regimeInsulina           String?
+  unidadesInsulina         Int?
   // CLI-06: dose condicional — [{ tipo, parametro, operador, valor }] (@org/shared condicoes-dose).
   condicoes                Json?
   // CLI-06: toma em perfusão curta — { solucao, volumeMl, duracaoMin, acesso, ritmoMlH, justificacaoLimite }.

@@ -207,12 +207,12 @@ export default function DoenteDetalheScreen({ doenteId, utilizador, onVoltar }: 
     if (med) setMedAConfirmar({ id: med.id, nome: med.nome, dose: med.dose, via: med.via, frequencia: med.frequencia, altoRisco: med.altoRisco });
   };
 
-  const administrarConfirmada = async ({ id, nome, altoRisco }: MedicacaoAConfirmar, hora: HoraDoAto) => {
+  const administrarConfirmada = async ({ id, nome, altoRisco, insulina }: MedicacaoAConfirmar, hora: HoraDoAto) => {
     setMedAConfirmar(null);
     // `doenteId` é obrigatório no servidor (um 400 tiraria a operação da fila em silêncio).
     // PROD-16: a hora do ATO é capturada agora, na confirmação — não quando a fila for enviada —
     // e segue a atestação dos 5 certos, sem a qual o servidor recusa um registo diferido.
-    const corpo = corpoAdministracao(doenteId, { atestado: true }, new Date(), hora);
+    const corpo = { ...corpoAdministracao(doenteId, { atestado: true }, new Date(), hora), ...insulina };
     if (await registar({ url: `/medicacao/${id}/administrar`, corpo, nome, altoRisco }) === 'enviado') {
       Alert.alert('Registado', 'Administração registada com sucesso');
     }

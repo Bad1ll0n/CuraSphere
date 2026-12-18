@@ -24,3 +24,5 @@ export * from './lib/oxigenio.js';
 export * from './lib/perfusoes.js';
 export * from './lib/hora-do-ato.js';
 export * from './lib/condicoes-dose.js';
+export * from './lib/mar-horas.js';
+export * from './lib/insulina.js';

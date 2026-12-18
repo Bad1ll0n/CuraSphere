@@ -7,6 +7,11 @@ export class AdministrarMedicacaoDto {
   @IsOptional()
   doenteId?: string;
 
+  @ApiPropertyOptional({ description: 'Insulina prandial: o doente não vai comer — leva só a correção.' })
+  @IsBoolean()
+  @IsOptional()
+  semRefeicao?: boolean;
+
   @ApiPropertyOptional({
     description:
       'Dose LIDA NA ETIQUETA pelo enfermeiro. Comparada com a prescrição para confirmar o ' +

@@ -1,4 +1,5 @@
-import { administradaHoje, detalheDose, justificacaoPedida } from './mar';
+import type { LinhaMar } from '@org/shared';
+import { administradaHoje, detalheDose, justificacaoPedida, situacaoMar } from './mar';
 
 const registo = (administradoEm: string, naoAdministrada = false) => ({
   id: administradoEm, administradoEm, administradoPor: { nome: 'Enf.' }, observacoes: null,
@@ -16,6 +17,28 @@ describe('MAR móvel — administrada hoje (ARQ-12)', () => {
   });
   it('sem registos, está por administrar', () => {
     expect(administradaHoje({ registos: [] }, agora)).toBe(false);
+  });
+});
+
+describe('o que falta dar (tomas planeadas)', () => {
+  const agora = new Date('2026-12-18T09:00:00');
+  const linha = (p: Partial<LinhaMar>): LinhaMar => ({
+    id: 'm', nome: 'Heparina', dose: '5000 UI', via: 'sc', frequencia: '12/12h', iniciadoEm: '2026-12-10T08:00:00', estadoValidacao: 'aprovada',
+    doente: { id: 'd', nome: 'A', cama: null }, prescritoPor: null, registos: [registo('2026-12-18T08:05:00')], ...p,
+  });
+  it('12/12 h: dada de manhã, a toma da noite continua pendente', () => {
+    const tomas: LinhaMar['tomas'] = [
+      { hora: '2026-12-18T08:00:00', estado: 'administrada', administradaEm: '2026-12-18T08:05:00' },
+      { hora: '2026-12-18T20:00:00', estado: 'devida' },
+    ];
+    expect(situacaoMar(linha({ tomas }), agora)).toMatchObject({ pendente: true, estado: { tipo: 'proxima' } });
+    expect(situacaoMar(linha({ tomas: tomas.slice(0, 1) }), agora).pendente).toBe(false);
+    expect(situacaoMar(linha({ tomas: [{ hora: '2026-12-18T06:00:00', estado: 'em_atraso' }] }), agora)).toMatchObject({ pendente: true, estado: { tipo: 'atrasada', minutos: 180 } });
+  });
+  it('sem tomas na janela vale o dia; um SOS nunca está em falta', () => {
+    expect(situacaoMar(linha({ tomas: [], frequencia: '1x/dia', registos: [] }), agora).pendente).toBe(true);
+    expect(situacaoMar(linha({ tomas: [], frequencia: '1x/dia' }), agora).pendente).toBe(false);
+    expect(situacaoMar(linha({ tomas: [], frequencia: 'SOS', registos: [] }), agora).pendente).toBe(false);
   });
 });
 

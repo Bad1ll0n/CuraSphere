@@ -9,6 +9,7 @@
  */
 
 import type { AvaliacaoCondicoes } from '../condicoes-dose.js';
+import type { InsulinaPrescrita } from '../insulina.js';
 import type { InfusaoIntermitente, ResumoPerfusao } from '../perfusoes.js';
 
 export type Tendencia = 'sobe' | 'desce' | 'igual';
@@ -162,6 +163,8 @@ export interface LinhaMar<D = string> {
   infusao?: InfusaoIntermitente | null;
   /** CLI-06: dose condicional, avaliada com as últimas medições. */
   avaliacaoCondicoes?: AvaliacaoCondicoes<D> | null;
+  /** Regime de insulina: a dose da toma calcula-se no ato, pela glicemia. */
+  insulina?: InsulinaPrescrita | null;
 }
 
 // ─── PROD-07 — processo de enfermagem ─────────────────────────────────────────

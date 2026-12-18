@@ -2204,12 +2204,27 @@
     "hyperAlert": "Hyperglycaemia of {valor} mg/dL — the doctor was alerted.",
     "saved": "Glucose recorded",
     "saveError": "Could not record the glucose reading",
-    "schemeBlocked": "Sliding-scale insulin — no dose:",
-    "schemeZero": "for a glucose of {valor} mg/dL the scale gives no insulin; record as not given.",
+    "basalDose": "Basal insulin dose: <b>{unidades} IU</b>.",
+    "doseParts": "Meal {refeicao} IU + correction {correcao} IU",
+    "noMeal": "The patient will not eat (correction only)",
+    "regimeLabel": "Insulin regimen",
+    "regime": {
+      "nenhum": "No regimen (dose as written)",
+      "basal": "Basal (fixed dose)",
+      "prandial": "Prandial (per meal)",
+      "correcao": "Correction only"
+    },
+    "regimeHint": {
+      "basal": "Given even if the patient does not eat.",
+      "prandial": "Units per meal go in \"Dose\"; the correction is added if you fill in the scale. With no meal, only the correction is given.",
+      "correcao": "Correction alone is not recommended as the only treatment (ADA 2025): consider basal and prandial insulin."
+    },
+    "schemeBlocked": "Insulin — no dose:",
+    "schemeZero": "with a glucose of {valor} mg/dL this dose needs no insulin; record as not given.",
     "schemeOutOfRange": "a glucose of {valor} mg/dL is outside the scale; contact the doctor.",
-    "schemeDose": "Sliding-scale insulin: <b>{unidades} IU</b> for a glucose of {valor} mg/dL at {hora}.",
+    "schemeDose": "Insulin dose: <b>{unidades} IU</b> for a glucose of {valor} mg/dL at {hora}.",
     "schemeLabel": "Correction scale (mg/dL → IU)",
-    "schemeHint": "Optional. One range per line or separated by semicolons; each dose is calculated from the glucose.",
+    "schemeHint": "One range per line or separated by semicolons; the correction for each dose is calculated from the glucose.",
     "schemeFormat": "Format: 150-199:2; 200-249:4 (contiguous ranges)"
   },
   "infusion": {

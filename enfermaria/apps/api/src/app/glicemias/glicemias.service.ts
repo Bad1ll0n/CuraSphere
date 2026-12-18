@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import {
   CETONEMIA_ALERTA, HIPERGLICEMIA_GRAVE, HIPOGLICEMIA, HIPOGLICEMIA_GRAVE, MINUTOS_GLICEMIA_VALIDA,
-  doseDoEsquema, validarEsquemaInsulina, type EsquemaInsulina,
+  calcularDoseInsulina, doseDoEsquema, eInsulina, insulinaDe, validarEsquemaInsulina, type EsquemaInsulina,
 } from '@org/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AlertasService } from '../alertas/alertas.service';
@@ -77,44 +77,60 @@ export class GlicemiasService {
   }
 
   /**
-   * Dose de uma insulina por esquema a partir da glicemia mais recente do doente (até 60 min).
-   * Sem glicemia recente, ou fora das faixas, não há dose — nunca se adivinha.
+   * Dose de uma insulina (basal, prandial ou de correção) a partir da glicemia mais recente do
+   * doente (até 60 min). Sem glicemia recente, ou fora das faixas, não há dose — nunca se adivinha.
+   * Com hipoglicemia também não: trata-se primeiro. A basal não espera por uma glicemia.
    */
-  async doseInsulina(medicacaoId: string) {
-    const med = await this.prisma.medicacao.findUnique({ where: { id: medicacaoId }, select: { id: true, doenteId: true, nome: true, esquemaInsulina: true, ativo: true } });
+  async doseInsulina(medicacaoId: string, semRefeicao = false) {
+    const med = await this.prisma.medicacao.findUnique({
+      where: { id: medicacaoId },
+      select: { id: true, doenteId: true, nome: true, ativo: true, esquemaInsulina: true, regimeInsulina: true, unidadesInsulina: true },
+    });
     if (!med) throw new NotFoundException('Medicação não encontrada');
-    if (!med.esquemaInsulina) throw new ConflictException('Esta prescrição não tem esquema de insulina');
-    const esquema = med.esquemaInsulina as unknown as EsquemaInsulina;
+    const insulina = insulinaDe(med);
+    if (!insulina) throw new ConflictException('Esta prescrição não tem esquema de insulina');
     const glicemia = await this.prisma.glicemiaCapilar.findFirst({
       where: { doenteId: med.doenteId, medidoEm: { gte: new Date(Date.now() - MINUTOS_GLICEMIA_VALIDA * 60_000) } },
       orderBy: { medidoEm: 'desc' },
       select: { id: true, valor: true, medidoEm: true },
     });
-    if (!glicemia) {
+    const dose = calcularDoseInsulina(insulina, glicemia?.valor ?? null, semRefeicao);
+    if (dose.impedimento === 'sem_glicemia') {
       throw new ConflictException(`SEM_GLICEMIA: registe a glicemia capilar (nenhuma nos últimos ${MINUTOS_GLICEMIA_VALIDA} min) antes de calcular a dose.`);
     }
-    const faixa = doseDoEsquema(esquema, glicemia.valor);
-    return { medicacaoId, doenteId: med.doenteId, glicemia, faixa, unidades: faixa?.unidades ?? null, esquema };
+    if (dose.impedimento === 'hipoglicemia') {
+      throw new ConflictException(`HIPOGLICEMIA: glicemia de ${glicemia?.valor} mg/dL — trate a hipoglicemia (regra 15/15) e repita a glicemia antes de dar a insulina.`);
+    }
+    return {
+      medicacaoId, doenteId: med.doenteId, glicemia, unidades: dose.unidades, fixa: dose.fixa, correcao: dose.correcao,
+      regime: insulina.regime, semRefeicao, esquema: insulina.esquema,
+      faixa: glicemia && insulina.esquema ? doseDoEsquema(insulina.esquema, glicemia.valor) : null,
+    };
   }
 
   /**
-   * Na administração de uma insulina por esquema: a dose tem de ser a do esquema para a glicemia
-   * registada. Devolve a nota a juntar ao registo (glicemia → unidades) — a dose prescrita guarda
-   * o máximo do esquema, por isso não pode ser comparada pelo 5.º certo genérico.
+   * Na administração de uma insulina com regime: a dose tem de ser a calculada. Devolve a nota a
+   * juntar ao registo (de onde vieram as unidades) — a dose escrita na prescrição não é a da toma,
+   * por isso não pode ser comparada pelo 5.º certo genérico.
    */
-  async confirmarDoseEsquema(medicacaoId: string, doseDeclarada?: string): Promise<string | null> {
-    const med = await this.prisma.medicacao.findUnique({ where: { id: medicacaoId }, select: { esquemaInsulina: true } });
-    if (!med?.esquemaInsulina) return null;
-    const { glicemia, unidades } = await this.doseInsulina(medicacaoId);
-    if (unidades == null) {
-      throw new ConflictException(`FORA_DO_ESQUEMA: glicemia de ${glicemia.valor} mg/dL fora das faixas do esquema — contacte o médico.`);
-    }
-    if (unidades === 0) throw new ConflictException(`Pelo esquema, a glicemia de ${glicemia.valor} mg/dL não leva insulina — registe como não administrada.`);
+  async confirmarDoseInsulina(medicacaoId: string, doseDeclarada?: string, semRefeicao = false): Promise<string | null> {
+    const med = await this.prisma.medicacao.findUnique({ where: { id: medicacaoId }, select: { esquemaInsulina: true, regimeInsulina: true, unidadesInsulina: true } });
+    const insulina = med && insulinaDe(med);
+    if (!insulina) return null;
+    const { glicemia, unidades, fixa, correcao } = await this.doseInsulina(medicacaoId, semRefeicao);
+    const pela = glicemia ? `a glicemia de ${glicemia.valor} mg/dL` : 'a prescrição';
+    if (unidades == null) throw new ConflictException(`FORA_DO_ESQUEMA: glicemia de ${glicemia?.valor} mg/dL fora das faixas do esquema — contacte o médico.`);
+    if (unidades === 0) throw new ConflictException(`Pelo esquema, ${pela} não leva insulina — registe como não administrada.`);
     const declaradas = doseDeclarada ? parseFloat(doseDeclarada.replace(',', '.')) : NaN;
-    if (!Number.isFinite(declaradas) || declaradas !== unidades) {
-      throw new ConflictException(`DOSE_ESQUEMA: pelo esquema, a glicemia de ${glicemia.valor} mg/dL corresponde a ${unidades} UI (declarado: "${doseDeclarada ?? '—'}").`);
+    // A basal é fixa: sem dose declarada (leitor, versão antiga da app) vale a prescrita.
+    if (!(insulina.regime === 'basal' && doseDeclarada === undefined) && declaradas !== unidades) {
+      throw new ConflictException(`DOSE_ESQUEMA: pelo esquema, ${pela} corresponde a ${unidades} UI (declarado: "${doseDeclarada ?? '—'}").`);
     }
-    return `Esquema de insulina: glicemia ${glicemia.valor} mg/dL às ${horaLocal(glicemia.medidoEm)} → ${unidades} UI`;
+    const medida = glicemia ? `glicemia ${glicemia.valor} mg/dL às ${horaLocal(glicemia.medidoEm)}` : null;
+    if (insulina.regime === 'correcao') return `Esquema de insulina: ${medida} → ${unidades} UI`;
+    if (insulina.regime === 'basal') return [`Insulina basal: ${unidades} UI`, medida].filter(Boolean).join(', ');
+    const partes = [semRefeicao ? 'sem refeição' : `refeição ${fixa} UI`, correcao == null ? null : `correção ${correcao} UI`].filter(Boolean);
+    return `Insulina prandial: ${medida}; ${partes.join(' + ')} → ${unidades} UI`;
   }
 
   /** Indicador (ADA): hipoglicemias < 54 mg/dL por 1000 dias de internamento. */
@@ -140,7 +156,7 @@ export class GlicemiasService {
 
 /** Valida o esquema de uma prescrição (só insulinas). Lança 400 com os problemas. */
 export function exigirEsquemaInsulinaValido(nome: string, esquema: unknown): EsquemaInsulina {
-  if (!/insulin/i.test(nome)) throw new BadRequestException('Só uma insulina pode ser prescrita por esquema de correção');
+  if (!eInsulina(nome)) throw new BadRequestException('Só uma insulina pode ser prescrita por esquema de correção');
   const erros = validarEsquemaInsulina(esquema);
   if (erros.length) throw new BadRequestException(`Esquema de insulina inválido: ${erros.join('; ')}`);
   return esquema as EsquemaInsulina;

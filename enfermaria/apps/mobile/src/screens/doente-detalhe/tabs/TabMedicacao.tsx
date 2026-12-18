@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Alert, StyleSheet, Modal } from 'react-native';
 import { CameraView, Camera } from 'expo-camera';
 import { shared } from '../styles';
-import type { ResumoPerfusao } from '@org/shared';
+import { insulinaDe, type ResumoPerfusao } from '@org/shared';
 import EmptyState from '../../../components/EmptyState';
 import ErroCarregamento from '../../../components/ErroCarregamento';
 import PerfusaoAcoes from '../../../components/PerfusaoAcoes';
@@ -113,7 +113,7 @@ export default function TabMedicacao({ doenteId, doente, papel, medicacoesAtivas
           <View style={s.info}>
             <Text style={s.nome}>{m.nome} {m.dose}</Text>
             <Text style={s.detalhe}>{m.via} · {m.frequencia}</Text>
-            {detalheDose(m).map((l) => <Text key={l} style={s.detalhe}>{l}</Text>)}
+            {detalheDose({ ...m, insulina: insulinaDe(m) }).map((l) => <Text key={l} style={s.detalhe}>{l}</Text>)}
             {m.altoRisco && !m.perfusao && <Text style={s.altoRisco}>{i18n.t('infusion.highRisk')}</Text>}
             {m.prescritoPor && <Text style={s.detalhe}>Prescrito por {m.prescritoPor.nome}</Text>}
             {!erroPerfusoes && perfusoes.filter((p) => p.medicacaoId === m.id).map((p) => (

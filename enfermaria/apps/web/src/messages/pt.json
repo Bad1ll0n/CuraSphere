@@ -2204,12 +2204,27 @@
     "hyperAlert": "Hiperglicemia de {valor} mg/dL — o médico foi alertado.",
     "saved": "Glicemia registada",
     "saveError": "Não foi possível registar a glicemia",
-    "schemeBlocked": "Insulina por esquema — sem dose:",
-    "schemeZero": "pela glicemia de {valor} mg/dL o esquema não leva insulina; registe como não administrada.",
+    "basalDose": "Dose de insulina basal: <b>{unidades} UI</b>.",
+    "doseParts": "Refeição {refeicao} UI + correção {correcao} UI",
+    "noMeal": "O doente não vai comer (só a correção)",
+    "regimeLabel": "Regime da insulina",
+    "regime": {
+      "nenhum": "Sem regime (dose escrita)",
+      "basal": "Basal (dose fixa)",
+      "prandial": "Prandial (por refeição)",
+      "correcao": "Só correção"
+    },
+    "regimeHint": {
+      "basal": "Dá-se mesmo que o doente não coma.",
+      "prandial": "Unidades por refeição em \"Dose\"; a correção soma-se se preencher o esquema. Sem refeição, dá-se só a correção.",
+      "correcao": "Sozinha, a correção não é recomendada como único tratamento (ADA 2025): considere basal e prandial."
+    },
+    "schemeBlocked": "Insulina — sem dose:",
+    "schemeZero": "com a glicemia de {valor} mg/dL esta toma não leva insulina; registe como não administrada.",
     "schemeOutOfRange": "a glicemia de {valor} mg/dL está fora das faixas do esquema; contacte o médico.",
-    "schemeDose": "Insulina por esquema: <b>{unidades} UI</b> pela glicemia de {valor} mg/dL às {hora}.",
+    "schemeDose": "Dose de insulina: <b>{unidades} UI</b> pela glicemia de {valor} mg/dL às {hora}.",
     "schemeLabel": "Esquema de correção (mg/dL → UI)",
-    "schemeHint": "Opcional. Uma faixa por linha ou separadas por ponto e vírgula; a dose de cada toma calcula-se pela glicemia.",
+    "schemeHint": "Uma faixa por linha ou separadas por ponto e vírgula; a correção de cada toma calcula-se pela glicemia.",
     "schemeFormat": "Formato: 150-199:2; 200-249:4 (faixas contíguas)"
   },
   "infusion": {

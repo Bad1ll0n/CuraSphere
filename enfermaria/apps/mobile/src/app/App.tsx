@@ -201,11 +201,11 @@ function App() {
            * justificação — era código inalcançável. A verificação existia e não estava
            * ligada a nada.
            */
-          onAdministrar={async (medicacaoId, qrPayload, justificacao, doenteId, nome) => {
+          onAdministrar={async (medicacaoId, qrPayload, justificacao, doenteId, nome, insulina) => {
             // `doenteId` é obrigatório no servidor (1.º certo): sem ele toda a administração pelo
             // leitor dava 400. PROD-16: segue também a hora do ato. FE-03/FE-04: pelo mesmo caminho
             // dos outros ecrãs (chave, fila, dupla verificação, justificação).
-            const corpo = corpoAdministracao(doenteId, { qrPayload, observacoes: justificacao || undefined });
+            const corpo = { ...corpoAdministracao(doenteId, { qrPayload, observacoes: justificacao || undefined }), ...insulina };
             const r = await registar({ url: `/medicacao/${medicacaoId}/administrar`, corpo, nome });
             if (!r) return;
             setScannerAberto(false);

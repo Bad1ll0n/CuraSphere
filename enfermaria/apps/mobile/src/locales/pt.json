@@ -67,7 +67,11 @@
     "firstDoseButton": "Administrar 1.ª dose",
     "justifyTitle": "Confirmar a administração",
     "justifyLabel": "Porque se administra mesmo assim",
-    "justifyButton": "Administrar com justificação"
+    "justifyButton": "Administrar com justificação",
+    "late": "Atrasada: {{hora}} (há {{tempo}})",
+    "now": "Agora: {{hora}}",
+    "next": "Próxima: {{hora}}",
+    "given": "Dada às {{hora}}"
   },
   "a11y": {
     "back": "Voltar",
@@ -186,5 +190,16 @@
     "uncertain": "O servidor não respondeu. Confirme no processo se ficou registado antes de repetir.",
     "needsNetwork": "Isto precisa de ligação. Tente de novo quando houver rede.",
     "offlineTitle": "Sem ligação"
+  },
+  "insulin": {
+    "calculating": "A calcular a dose de insulina…",
+    "dose": "Dose a dar: {{dose}}",
+    "glucose": "Glicemia {{valor}} mg/dL às {{hora}}",
+    "parts": "Refeição {{refeicao}} UI + correção {{correcao}} UI",
+    "noMeal": "O doente não vai comer (só a correção)",
+    "retry": "Voltar a calcular",
+    "zero": "Com a glicemia de {{valor}} mg/dL esta toma não leva insulina. Registe-a como não administrada, no computador.",
+    "outOfRange": "Glicemia de {{valor}} mg/dL fora das faixas do esquema. Contacte o médico.",
+    "unavailable": "Não foi possível calcular a dose. Verifique a ligação e tente outra vez."
   }
 }

@@ -11,8 +11,8 @@ import { Utilizador } from '../lib/auth';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
 import ErroCarregamento from '../components/ErroCarregamento';
-import { perfusaoParaAgora, type HoraDoAto, type LinhaMar } from '@org/shared';
-import { administradaHoje, detalheDose } from '../lib/mar';
+import { compararEstados, type EstadoLinhaMar, type HoraDoAto, type LinhaMar } from '@org/shared';
+import { detalheDose, situacaoMar } from '../lib/mar';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
 import { corpoAdministracao } from '../lib/administracao';
 import PerfusaoAcoes from '../components/PerfusaoAcoes';
@@ -25,9 +25,16 @@ import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
  * `medicamentoNome`, `horarios` e `administradoHoje`, que a api nunca devolveu: o nome do
  * medicamento aparecia em branco e nada aparecia como administrado.
  */
-type MedicacaoMAR = LinhaMar & { administradoHoje: boolean };
-/** Uma perfusão está pendente enquanto houver algo a fazer nela; uma dose, até ser dada hoje. */
-const pendente = (m: MedicacaoMAR) => (m.perfusao ? perfusaoParaAgora(m.perfusao) : !m.administradoHoje);
+type MedicacaoMAR = LinhaMar & ReturnType<typeof situacaoMar>;
+
+const hhmm = (d: Date) => d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+/** UX-07: a toma que importa agora — a mesma regra da web. */
+function textoEstado(e: EstadoLinhaMar): string | null {
+  if (e.tipo === 'sem-horario') return null;
+  if (e.tipo === 'atrasada') return i18n.t('mar.late', { hora: hhmm(e.hora), tempo: e.minutos < 60 ? `${e.minutos} min` : `${Math.floor(e.minutos / 60)} h ${e.minutos % 60} min` });
+  if (e.tipo === 'dada') return i18n.t('mar.given', { hora: hhmm(e.administradaEm) });
+  return i18n.t(e.tipo === 'agora' ? 'mar.now' : 'mar.next', { hora: hhmm(e.hora) });
+}
 
 interface Props { utilizador: Utilizador; onVoltar: () => void }
 
@@ -54,7 +61,7 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
       setErroCarga(false);
       const { data } = await api.get('/medicacao/mar');
       const linhas: LinhaMar[] = data?.data ?? data ?? [];
-      setMedicacoes(linhas.map((m) => ({ ...m, administradoHoje: administradaHoje(m) })));
+      setMedicacoes(linhas.map((m) => ({ ...m, ...situacaoMar(m) })).sort((a, b) => compararEstados(a.estado, b.estado)));
     } catch (e) {
       registarFalhaSilenciosa('MARScreen.carregar', e);
       setErroCarga(true);
@@ -67,22 +74,22 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
   // FE-04 (revisão da equipa, 14/12): o MAR do telemóvel fazia `api.post` directo — sem
   // Idempotency-Key nem fila: com a API em baixo ou a rede a cair a meio, a administração
   // perdia-se, ou repetir gravava-a duas vezes. Agora segue o caminho dos outros ecrãs.
-  const administrar = async ({ id }: MedicacaoAConfirmar, hora: HoraDoAto) => {
+  const administrar = async ({ id, insulina }: MedicacaoAConfirmar, hora: HoraDoAto) => {
     const linha = aConfirmar;
     setAConfirmar(null);
     if (!linha) return;
     // A hora do ATO é capturada aqui, na confirmação — não quando a fila for enviada.
-    const corpo = corpoAdministracao(linha.doente.id, { atestado: true }, new Date(), hora);
+    const corpo = { ...corpoAdministracao(linha.doente.id, { atestado: true }, new Date(), hora), ...insulina };
     if (await registar({ url: `/medicacao/${id}/administrar`, corpo, nome: linha.nome, altoRisco: linha.altoRisco })) await carregar();
   };
 
   if (loading) return <View style={s.centro}><ActivityIndicator size="large" color="#2563eb" /></View>;
 
   const filtradas = filtro === 'pendentes'
-    ? medicacoes.filter(pendente)
+    ? medicacoes.filter((m) => m.pendente)
     : medicacoes;
 
-  const pendentes = filtradas.filter(pendente).length;
+  const pendentes = filtradas.filter((m) => m.pendente).length;
 
   return (
     <View style={s.container}>
@@ -130,8 +137,9 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
         ListFooterComponent={<View style={{ height: 32 }} />}
         renderItem={({ item: m }) => {
             const corVia = viaCor[m.via] ?? '#64748b';
+            const horario = m.perfusao ? null : textoEstado(m.estado);
             return (
-              <View key={m.id} style={[s.cartao, m.administradoHoje && !m.perfusao && s.cartaoAdministrado]}>
+              <View key={m.id} style={[s.cartao, m.estado.tipo === 'dada' && !m.perfusao && s.cartaoAdministrado]}>
                 <View style={s.cartaoTopo}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.medicamentoNome}>{m.nome}</Text>
@@ -140,12 +148,13 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
                       <Text style={s.cama}>{t('mar.bed', { cama: `${m.doente.cama.quarto}/${m.doente.cama.numero}` })}</Text>
                     )}
                   </View>
-                  {!pendente(m)
+                  {!m.pendente
                     ? <Ionicons name="checkmark-circle" size={24} color="#22c55e" />
                     : <Ionicons name="time-outline" size={22} color="#f59e0b" />
                   }
                 </View>
 
+                {horario && <Text style={[s.horario, m.estado.tipo === 'atrasada' && s.atrasada]}>{horario}</Text>}
                 <View style={s.tags}>
                   <View style={[s.tag, { backgroundColor: corVia + '22' }]}>
                     <Text style={[s.tagTexto, { color: corVia }]}>{m.via.toUpperCase()}</Text>
@@ -162,7 +171,7 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
                 {detalheDose(m).map((l) => <Text key={l} style={s.doenteNome}>{l}</Text>)}
                 {!m.perfusao && m.altoRisco && <Text style={s.altoRisco}>{t('infusion.highRisk')}</Text>}
                 {m.perfusao && <PerfusaoAcoes p={m.perfusao} medicacao={m} doente={m.doente} papel={utilizador.role} onRegistado={() => { void carregar(); }} />}
-                {!m.administradoHoje && !m.perfusao && (
+                {m.estado.tipo !== 'dada' && !m.perfusao && (
                   <TouchableOpacity accessibilityRole="button"
                     style={s.btnAdministrar}
                     disabled={ocupado}
@@ -205,7 +214,8 @@ const s = estilosTematicos((c) => ({
   tagNeutra: { backgroundColor: c.fundo },
   tagTexto: { fontSize: LETRA.corpo, fontWeight: '600', color: c.textoSecundario },
   altoRisco: { fontSize: 13, fontWeight: '700', color: c.perigo, marginTop: 4 },
-  horarios: { fontSize: 13, color: c.textoTenue, marginTop: 4 },
+  horario: { fontSize: LETRA.corpo, fontWeight: '700', color: c.texto, marginBottom: 6 },
+  atrasada: { color: c.perigo },
   btnAdministrar: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#dbeafe', paddingVertical: 8, borderRadius: 10, justifyContent: 'center', marginTop: 10 },
   btnAdministrarTexto: { color: '#1d4ed8', fontWeight: '700', fontSize: LETRA.corpo },
 }));

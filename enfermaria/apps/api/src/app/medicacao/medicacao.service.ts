@@ -17,6 +17,7 @@ import { sanitizeForPrompt } from '../ai-clinico/prompt-sanitizer';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { AlertasService } from '../alertas/alertas.service';
 import { detetarConflitoAlergia, nomeReconhecido } from './alergias.helper';
+import { procurarDuplicada } from './insulina-prescrita';
 import { parsearFrequenciaHoras, tomasPlaneadas, classificarTomas, horaLocal, JANELA_ANTES_MS, JANELA_DEPOIS_MS } from './posologia';
 import { eAltoRisco } from './alto-risco';
 import { verificarCondicoes } from './condicoes-dose';
@@ -218,21 +219,19 @@ export class MedicacaoService {
 
       const medicacoesAtivas = await tx.medicacao.findMany({
         where: { doenteId: data.doenteId, ativo: true, deletedAt: null },
-        select: { id: true, nome: true, dci: true, dose: true, via: true, frequencia: true },
+        select: { id: true, nome: true, dci: true, dose: true, via: true, frequencia: true, regimeInsulina: true, unidadesInsulina: true, esquemaInsulina: true },
       });
 
       // PROD-05 / UX-17: duplicação terapêutica pela SUBSTÂNCIA (Paracetamol 1 g oral e
       // Ben-u-ron 1 g são o mesmo fármaco). Só com justificação.
-      const duplicada = dciNova
-        ? medicacoesAtivas.find((m) => {
-          const d = m.dci ?? dciDoNome(m.nome, dcisCatalogo);
-          return d && normalizarDci(d) === normalizarDci(dciNova);
-        })
-        : undefined;
+      const duplicada = procurarDuplicada(medicacoesAtivas, data, (m) => {
+        const d = m.dci ?? dciDoNome(m.nome, dcisCatalogo);
+        return !!dciNova && !!d && normalizarDci(d) === normalizarDci(dciNova);
+      });
       const justDuplicacao = (data.justificativaDuplicacao ?? '').trim();
       if (duplicada && !data.forcarDuplicacao) {
         throw new ConflictException(
-          `DUPLICACAO: ${dciNova} já está prescrito (${duplicada.nome} ${duplicada.dose} ${duplicada.via} ${duplicada.frequencia}). ` +
+          `DUPLICACAO: ${dciNova ?? data.nome} já está prescrito (${duplicada.nome} ${duplicada.dose} ${duplicada.via} ${duplicada.frequencia}). ` +
           `Suspenda a prescrição anterior ou envie forcarDuplicacao=true com justificativaDuplicacao (mínimo ${MIN_JUSTIFICACAO_OVERRIDE} caracteres).`,
         );
       }

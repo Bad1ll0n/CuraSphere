@@ -67,7 +67,11 @@
     "firstDoseButton": "Give first dose",
     "justifyTitle": "Confirm administration",
     "justifyLabel": "Why give it anyway",
-    "justifyButton": "Give with justification"
+    "justifyButton": "Give with justification",
+    "late": "Overdue: {{hora}} ({{tempo}} ago)",
+    "now": "Now: {{hora}}",
+    "next": "Next: {{hora}}",
+    "given": "Given at {{hora}}"
   },
   "a11y": {
     "back": "Back",
@@ -186,5 +190,16 @@
     "uncertain": "The server did not answer. Check the record before trying again.",
     "needsNetwork": "This needs a connection. Try again when you are online.",
     "offlineTitle": "No connection"
+  },
+  "insulin": {
+    "calculating": "Calculating the insulin dose…",
+    "dose": "Dose to give: {{dose}}",
+    "glucose": "Glucose {{valor}} mg/dL at {{hora}}",
+    "parts": "Meal {{refeicao}} IU + correction {{correcao}} IU",
+    "noMeal": "The patient will not eat (correction only)",
+    "retry": "Calculate again",
+    "zero": "With a glucose of {{valor}} mg/dL this dose needs no insulin. Record it as not given, on the computer.",
+    "outOfRange": "Glucose of {{valor}} mg/dL is outside the scale. Contact the doctor.",
+    "unavailable": "Could not calculate the dose. Check the connection and try again."
   }
 }
