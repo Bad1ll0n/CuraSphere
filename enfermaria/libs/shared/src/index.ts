@@ -19,3 +19,4 @@ export * from './lib/escalas-mes.js';
 export * from './lib/pedidos-internos.js';
 export * from './lib/glicemia.js';
 export * from './lib/reconciliacao.js';
+export * from './lib/contencao.js';

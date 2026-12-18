@@ -66,6 +66,11 @@ export function FaixaIdentificacao({ doenteId, podeRegistarDnr = false, classNam
       <span className={`text-xs font-bold border rounded-full ${corAlergias}`} style={{ padding: '3px 10px' }}>{alergiasTexto}</span>
       {f.naoReanimar && <span className="text-xs font-bold border rounded-full bg-red-600 text-white border-red-700" style={{ padding: '3px 10px' }}>{t('dnr')}</span>}
       {f.isolamento && <span className="text-xs font-semibold border rounded-full bg-amber-100 text-amber-900 border-amber-300" style={{ padding: '3px 10px' }}>{t('isolation', { motivo: f.isolamento })}</span>}
+      {f.contencao && (
+        <span className={`text-xs font-bold border rounded-full ${f.contencao.expirada ? 'bg-red-600 text-white border-red-700' : 'bg-violet-100 text-violet-900 border-violet-300'}`} style={{ padding: '3px 10px' }}>
+          {f.contencao.expirada ? t('restraintExpired') : t('restraint', { dispositivo: f.contencao.dispositivo })}
+        </span>
+      )}
       {f.riscoQueda && f.riscoQueda.risco !== 'baixo' && (
         <span className="text-xs font-semibold border rounded-full bg-orange-100 text-orange-900 border-orange-300" style={{ padding: '3px 10px' }}>
           {t('fallRisk', { risco: f.riscoQueda.risco, pontuacao: f.riscoQueda.pontuacao })}

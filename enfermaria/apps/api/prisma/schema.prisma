@@ -214,6 +214,9 @@ model Utilizador {
   reconciliacoesCriadas              ReconciliacaoMedicacao[]    @relation("ReconciliacoesCriadas")
   medicacaoHabitualColhida           MedicacaoHabitual[]         @relation("MedicacaoHabitualColhida")
   medicacaoHabitualDecidida          MedicacaoHabitual[]         @relation("MedicacaoHabitualDecidida")
+  contencoesPrescritas               Contencao[]                 @relation("ContencoesPrescritas")
+  contencoesTerminadas               Contencao[]                 @relation("ContencoesTerminadas")
+  vigilanciasContencao               VigilanciaContencao[]
   reconciliacoesAprovadas            ReconciliacaoMedicacao[]    @relation("ReconciliacoesAprovadas")
   acessosFamiliaresCriados           AcessoFamiliar[]            @relation("AcessoFamiliarCriado")
   consentimentosTratamentoRegistados ConsentimentoTratamento[]   @relation("ConsentimentoTratamentoRegistado")
@@ -360,6 +363,7 @@ model Doente {
   sinaisVitais             SinalVital[]
   glicemias                GlicemiaCapilar[]
   medicacaoHabitual        MedicacaoHabitual[]
+  contencoes               Contencao[]
   leiturasMonitor          LeituraMonitor[]
   referenciacoes           ReferenciacaoContinuidade[]
   ensinos                  EnsinoDoente[]
@@ -3368,6 +3372,52 @@ model MedicacaoHabitual {
 
   @@index([doenteId])
   @@map("medicacao_habitual")
+}
+
+/// CLI-08 — contenção física ou química: prescrição médica com motivo e validade (máx. 24 h),
+/// informação à família, vigilância periódica (circulação, pele, hidratação, eliminação) e
+/// reavaliação antes de expirar (Orientação DGS 021/2011).
+model Contencao {
+  id                  String                @id @default(uuid())
+  doenteId            String
+  doente              Doente                @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  tipo                String // fisica | quimica
+  dispositivo         String                @db.VarChar(200)
+  motivo              String                @db.VarChar(500)
+  prescritaPorId      String
+  prescritaPor        Utilizador            @relation("ContencoesPrescritas", fields: [prescritaPorId], references: [id], onDelete: Restrict)
+  iniciadaEm          DateTime              @default(now())
+  validaAte           DateTime
+  intervaloVigilanciaH Int                  @default(2)
+  familiaInformada    Boolean               @default(false)
+  notaFamilia         String?               @db.VarChar(300)
+  reavaliacoes        Int                   @default(0)
+  terminadaEm         DateTime?
+  terminadaPorId      String?
+  terminadaPor        Utilizador?           @relation("ContencoesTerminadas", fields: [terminadaPorId], references: [id], onDelete: SetNull)
+  motivoFim           String?               @db.VarChar(300)
+  vigilancias         VigilanciaContencao[]
+
+  @@index([doenteId, terminadaEm])
+  @@index([terminadaEm, validaAte])
+  @@map("contencoes")
+}
+
+model VigilanciaContencao {
+  id             String     @id @default(uuid())
+  contencaoId    String
+  contencao      Contencao  @relation(fields: [contencaoId], references: [id], onDelete: Cascade)
+  registadaPorId String
+  registadaPor   Utilizador @relation(fields: [registadaPorId], references: [id], onDelete: Restrict)
+  registadaEm    DateTime   @default(now())
+  circulacaoOk   Boolean
+  peleOk         Boolean
+  hidratacaoOk   Boolean
+  eliminacaoOk   Boolean
+  observacoes    String?    @db.VarChar(500)
+
+  @@index([contencaoId, registadaEm])
+  @@map("vigilancias_contencao")
 }
 
 // ─── Session 49: Relatório de Passagem de Turno ───────────────────────────────
