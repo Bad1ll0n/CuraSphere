@@ -60,6 +60,24 @@ api.interceptors.request.use(async (config) => {
 let aoExpirarSessao: () => void = () => { window.location.href = '/login'; };
 export function definirAoExpirarSessao(fn: () => void): void { aoExpirarSessao = fn; }
 
+/**
+ * UX-06: avisa quem precisa de saber que uma escrita chegou ao servidor (sinais vitais, alergias,
+ * medicação, a fila a esvaziar...) — a faixa de identificação e o NEWS2 do cabeçalho relêem-se em
+ * vez de ficarem com o valor anterior. Devolve a função que cancela a subscrição.
+ */
+const ouvintesEscrita = new Set<(url: string) => void>();
+export function aoEscrever(fn: (url: string) => void): () => void {
+  ouvintesEscrita.add(fn);
+  return () => { ouvintesEscrita.delete(fn); };
+}
+function avisarEscrita(config: { method?: string; url?: string } | undefined): void {
+  const metodo = (config?.method ?? 'get').toLowerCase();
+  if (metodo === 'get' || metodo === 'head' || metodo === 'options') return;
+  for (const fn of ouvintesEscrita) {
+    try { fn(config?.url ?? ''); } catch { /* um ouvinte com erro não estraga a resposta */ }
+  }
+}
+
 let refreshingToken = false;
 let refreshSubscribers: (() => void)[] = [];
 
@@ -69,7 +87,7 @@ function onRefreshed() {
 }
 
 api.interceptors.response.use(
-  (res) => { registarSucesso(); return res; },
+  (res) => { registarSucesso(); avisarEscrita(res.config); return res; },
   async (err) => {
     // Servidor em baixo? (sem rede, 5xx) — a barra de aviso global decide com o /health.
     if (!axios.isCancel(err)) registarFalha(err);

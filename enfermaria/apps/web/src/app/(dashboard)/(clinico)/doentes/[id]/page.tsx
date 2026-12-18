@@ -486,9 +486,8 @@ export default function DoenteDetalhe() {
       </div>
 
       {/* UX-29: identificação sempre visível (alergias, DNR, isolamento, risco de queda, NEWS2). */}
-      <div style={{ marginBottom: '20px' }}>
-        <FaixaIdentificacao doenteId={id!} podeRegistarDnr={utilizador?.role === 'medico'} />
-      </div>
+      {/* UX-05: filha direta do contentor — com um div à volta, o sticky não cola. */}
+      <FaixaIdentificacao doenteId={id!} podeRegistarDnr={utilizador?.role === 'medico'} className="mb-5" />
 
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4" style={{ marginBottom: '28px' }}>
