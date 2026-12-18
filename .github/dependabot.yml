@@ -17,6 +17,16 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "next"
         update-types: ["version-update:semver-major"]
+      # Os módulos do Expo seguem a versão do SDK (expo-secure-store 58 é do SDK 58) e o
+      # async-storage tem código nativo: sobem com a app, testados num telemóvel.
+      - dependency-name: "expo*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@react-native-async-storage/async-storage"
+      # Os pacotes do Storybook têm de estar todos na mesma versão maior.
+      - dependency-name: "storybook"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@storybook/*"
+        update-types: ["version-update:semver-major"]
 
   # Dockerfiles live under each app, not at the workspace root — directory must
   # point exactly at the Dockerfile's folder (Dependabot does not scan recursively)
