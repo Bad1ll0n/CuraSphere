@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import { estilosTematicos, LETRA, useCores } from '../lib/tema';
 
-interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'> { rotulo: string; valor: string; onChange: (v: string) => void; erro?: string | null }
+interface Props extends Omit<TextInputProps, 'style' | 'onChange' | 'onChangeText' | 'value'> { rotulo: string; valor: string; onChange: (v: string) => void; erro?: string | null }
 
 /** Campo de texto com o rótulo por cima (o leitor de ecrã lê o rótulo) e o erro por baixo. */
 export default function CampoTexto({ rotulo, valor, onChange, erro, multiline, ...resto }: Props) {
