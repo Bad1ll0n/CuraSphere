@@ -20,11 +20,10 @@ import { detetarConflitoAlergia, nomeReconhecido } from './alergias.helper';
 import { parsearFrequenciaHoras, tomasPlaneadas, classificarTomas, horaLocal, JANELA_ANTES_MS, JANELA_DEPOIS_MS } from './posologia';
 import { eAltoRisco } from './alto-risco';
 import { eSOS, motivoDoseIlegivel, frequenciaValida, parsearDose, tomasPorDia, verificarDoseMaxima } from './limites-dose';
-import { camposPrescricaoEstruturada, doseComposta, type EntradaPrescricao } from './prescricao-entrada';
+import { camposPrescricaoEstruturada, doseComposta, recusarPotassioSemPerfusao, type AoGravar, type EntradaPrescricao } from './prescricao-entrada';
 
 import { inicioDoDiaClinico } from '../common/clinico/dia-clinico.helper';
 import { verificarTotpAssinatura } from '../common/seguranca/totp-assinatura';
-
 
 import { filtroHorarioTurnoAtivo } from '../common/clinico/turno-em-curso';
 import { ultimasAdministracoes } from '../common/clinico/ultimos-registos';
@@ -151,11 +150,11 @@ export class MedicacaoService {
     });
   }
 
-  async prescrever(entrada: EntradaPrescricao) {
+  async prescrever(entrada: EntradaPrescricao, aoCriar?: AoGravar) {
     const data = { ...entrada, dose: doseComposta(entrada) }; // UX-17: ver prescricao-entrada.ts
     // QA-07/QA-08: plausibilidade antes de tudo (dose legível, frequência reconhecida, SOS
     // com intervalo mínimo, dose dentro dos máximos de adulto ou override justificado).
-    const doseVerificada = this.verificarPlausibilidade(data);
+    const doseVerificada = this.verificarPlausibilidade(data, !!aoCriar);
     const justificacaoDose = (data.justificativaDose ?? '').trim();
     if (doseVerificada && !data.forcarDoseAcimaMaximo) {
       throw new ConflictException(
@@ -287,7 +286,7 @@ export class MedicacaoService {
         },
         include: { prescritoPor: { select: { id: true, nome: true } } },
       });
-
+      await aoCriar?.(tx, medicacao.id);
       // Registar em stewardship se for antibiótico (assíncrono, não bloqueia a transação)
       this.stewardship.registarSeAntibiotico(data.doenteId, medicacao.id, data.nome)
         .catch((err) => this.logger.warn(`Stewardship registo falhou: ${err?.message}`));
@@ -345,7 +344,8 @@ export class MedicacaoService {
    * Lança 400 no que é inválido; devolve o problema de dose máxima (ou `null`) para quem
    * chama decidir entre recusar e aceitar com override justificado.
    */
-  private verificarPlausibilidade(d: { nome: string; dose: string; frequencia: string; intervaloMinimoH?: number; maxDosesDia?: number }) {
+  private verificarPlausibilidade(d: { nome: string; dose: string; frequencia: string; intervaloMinimoH?: number; maxDosesDia?: number; via: string }, perfusao = false) {
+    if (!perfusao) recusarPotassioSemPerfusao(d); // CLI-06
     const dose = parsearDose(d.dose);
     if (!dose) throw new BadRequestException(motivoDoseIlegivel(d.dose));
     if (!frequenciaValida(d.frequencia)) {
@@ -393,7 +393,7 @@ export class MedicacaoService {
     leituraMedicamento?: string;
     leituraExcecao?: string;
     ocorridoEm?: string; // PROD-16: hora do ato à cabeceira (offline), dentro da janela
-  }) {
+  }, aoRegistar?: AoGravar) {
     let sosForaDoLimite = false;
     const momento = resolverHoraDoAto(data.ocorridoEm);
     if (!data.doenteId) {
@@ -561,7 +561,7 @@ export class MedicacaoService {
           administradoPor: { select: { id: true, nome: true } },
           medicacao: { select: { nome: true, dose: true, via: true } },
         },
-      }).then((r) => ({ ...r, avisos: validacao.avisos }));
+      }).then(async (r) => { await aoRegistar?.(tx, r.id); return { ...r, avisos: validacao.avisos }; });
     }, { isolationLevel: 'Serializable' });
 
     this.webhooks.dispatcharEvento('medicacao.administrada', { medicacaoId: data.medicacaoId, doenteId: data.doenteId }).catch(registarFalha('webhook:medicacao.administrada'));

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, Res, UseGuards, Request } from '@nestjs/common';
+import { ConflictException, Controller, Get, Post, Patch, Body, Param, Query, Res, UseGuards, Request } from '@nestjs/common';
 import type { Response } from 'express';
 import { MedicacaoService } from './medicacao.service';
 import { DoenteService } from '../doentes/doentes.service';
@@ -23,6 +23,7 @@ import { tomasDoTurno } from './tomas-do-turno';
 import { GlicemiasService, exigirEsquemaInsulinaValido } from '../glicemias/glicemias.service';
 import { verificarSegundoProfissional } from './dupla-verificacao';
 import { eAltoRisco } from './alto-risco';
+import { perfusoesPorMedicacao } from '../perfusoes/registo-perfusao';
 
 export class VerificarLeituraDto {
   @IsUUID() @IsOptional() doenteId?: string;
@@ -108,7 +109,8 @@ export class MedicacaoController {
     const notaEsquema = await this.glicemias.confirmarDoseEsquema(id, dto.dose);
     if (notaEsquema) dto = { ...dto, dose: undefined, observacoes: [notaEsquema, dto.observacoes].filter(Boolean).join(' · ') };
     // FE-03: alto risco — dupla verificação por um segundo profissional autenticado (ver dupla-verificacao.ts).
-    const med = await this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true } });
+    const med = await this.prisma.medicacao.findUnique({ where: { id }, select: { id: true, nome: true, perfusao: { select: { id: true } } } });
+    if (med?.perfusao) throw new ConflictException('PERFUSAO: regista-se pelo início, mudança de saco ou fim da perfusão (MAR ou ficha do doente).'); // CLI-06
     const segundo = med ? await verificarSegundoProfissional(this.prisma, med, req.user.sub, { numeroFuncionario: dto.segundoVerificadorNumero, totpCode: dto.segundoVerificadorTotp }) : null;
     if (segundo) dto = { ...dto, observacoes: [`Alto risco — dupla verificação: ${segundo.nome} (n.º ${segundo.numeroFuncionario})`, dto.observacoes].filter(Boolean).join(' · ') };
     const registo = await this.medicacaoService.registarAdministracao({
@@ -200,7 +202,9 @@ export class MedicacaoController {
   @Get('mar')
   async mar(@Request() req: PedidoAutenticado) {
     // FE-03: o MAR sinaliza o alto risco (antes só a grelha do turno o fazia) — o diálogo pede a dupla verificação.
-    return (await this.medicacaoService.mar(req.user.sub)).map((l) => ({ ...l, altoRisco: eAltoRisco(l.nome) }));
+    const linhas = await this.medicacaoService.mar(req.user.sub);
+    const perfusoes = await perfusoesPorMedicacao(this.prisma, linhas.map((l) => l.id)); // CLI-06
+    return linhas.map((l) => ({ ...l, altoRisco: eAltoRisco(l.nome), perfusao: perfusoes.get(l.id) ?? null }));
   }
 
   @Roles('farmaceutico')

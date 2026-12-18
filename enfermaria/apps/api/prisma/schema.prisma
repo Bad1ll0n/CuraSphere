@@ -217,6 +217,8 @@ model Utilizador {
   contencoesPrescritas               Contencao[]                 @relation("ContencoesPrescritas")
   contencoesTerminadas               Contencao[]                 @relation("ContencoesTerminadas")
   vigilanciasContencao               VigilanciaContencao[]
+  eventosPerfusao                    EventoPerfusao[]            @relation("EventosPerfusao")
+  eventosPerfusaoVerificados         EventoPerfusao[]            @relation("EventosPerfusaoVerificados")
   oxigenioPrescrito                  PrescricaoOxigenio[]        @relation("OxigenioPrescrito")
   reconciliacoesAprovadas            ReconciliacaoMedicacao[]    @relation("ReconciliacoesAprovadas")
   acessosFamiliaresCriados           AcessoFamiliar[]            @relation("AcessoFamiliarCriado")
@@ -365,6 +367,7 @@ model Doente {
   glicemias                GlicemiaCapilar[]
   medicacaoHabitual        MedicacaoHabitual[]
   contencoes               Contencao[]
+  perfusoes                Perfusao[]
   prescricoesOxigenio      PrescricaoOxigenio[]
   leiturasMonitor          LeituraMonitor[]
   referenciacoes           ReferenciacaoContinuidade[]
@@ -706,13 +709,13 @@ model Tarefa {
   grupoResponsavel String?
   criadoPorId      String
   turnoId          String?
-  pedidoInternoId  String?          @unique
+  pedidoInternoId  String? @unique
 
   doente        Doente?        @relation(fields: [doenteId], references: [id], onDelete: Restrict)
   pedidoInterno PedidoInterno? @relation(fields: [pedidoInternoId], references: [id], onDelete: Cascade)
-  responsavel Utilizador? @relation("TarefaResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
-  criadoPor   Utilizador  @relation("TarefaCriadaPor", fields: [criadoPorId], references: [id], onDelete: Restrict)
-  turno       Turno?      @relation(fields: [turnoId], references: [id], onDelete: SetNull)
+  responsavel   Utilizador?    @relation("TarefaResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  criadoPor     Utilizador     @relation("TarefaCriadaPor", fields: [criadoPorId], references: [id], onDelete: Restrict)
+  turno         Turno?         @relation(fields: [turnoId], references: [id], onDelete: SetNull)
 
   @@index([doenteId, estado])
   @@index([responsavelId, estado])
@@ -797,6 +800,7 @@ model Medicacao {
   descontinuadoPor  Utilizador?             @relation("MedicacaoDescontinuacao", fields: [descontinuadoPorId], references: [id], onDelete: SetNull)
   overrideAlergenio Alergia?                @relation("MedicacaoOverrideAlergia", fields: [overrideAlergenioId], references: [id], onDelete: SetNull)
   registos          RegistoMedicacao[]
+  perfusao          Perfusao?
   continuaHabitual  MedicacaoHabitual[]
   stewardship       StewardshipAntibiotico?
 
@@ -854,9 +858,9 @@ model RegistoMedicacao {
   validadeLida            DateTime?
   deletedAt               DateTime?
 
-  medicacaoId       String
-  doenteId          String
-  administradoPorId String
+  medicacaoId          String
+  doenteId             String
+  administradoPorId    String
   // FE-03: medicamento de alto risco — o segundo profissional que verificou, AUTENTICADO (número +
   // código TOTP) no servidor. Antes era um nome em texto livre nas observações.
   segundoVerificadorId String?
@@ -1111,14 +1115,18 @@ model BalancoHidrico {
   quantidade     Int // mL
   descricao      String?
 
-  doente        Doente     @relation(fields: [doenteId], references: [id], onDelete: Restrict)
-  registadoPor  Utilizador @relation("BalancoHidricoRegistadoPor", fields: [registadoPorId], references: [id], onDelete: Restrict)
+  doente           Doente          @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  registadoPor     Utilizador      @relation("BalancoHidricoRegistadoPor", fields: [registadoPorId], references: [id], onDelete: Restrict)
   // ARQ-04: registo clínico não se apaga — remove-se com autor, momento e motivo.
-  deletedAt     DateTime?
-  removidoPorId String?
-  motivoRemocao String?
+  deletedAt        DateTime?
+  removidoPorId    String?
+  motivoRemocao    String?
+  // CLI-06: lançado pelo registo de uma perfusão (um por dia clínico abrangido).
+  eventoPerfusaoId String?
+  eventoPerfusao   EventoPerfusao? @relation(fields: [eventoPerfusaoId], references: [id], onDelete: Restrict)
 
   @@index([doenteId, data])
+  @@index([eventoPerfusaoId])
   @@map("balancos_hidricos")
 }
 
@@ -3382,25 +3390,25 @@ model MedicacaoHabitual {
 /// informação à família, vigilância periódica (circulação, pele, hidratação, eliminação) e
 /// reavaliação antes de expirar (Orientação DGS 021/2011).
 model Contencao {
-  id                  String                @id @default(uuid())
-  doenteId            String
-  doente              Doente                @relation(fields: [doenteId], references: [id], onDelete: Restrict)
-  tipo                String // fisica | quimica
-  dispositivo         String                @db.VarChar(200)
-  motivo              String                @db.VarChar(500)
-  prescritaPorId      String
-  prescritaPor        Utilizador            @relation("ContencoesPrescritas", fields: [prescritaPorId], references: [id], onDelete: Restrict)
-  iniciadaEm          DateTime              @default(now())
-  validaAte           DateTime
-  intervaloVigilanciaH Int                  @default(2)
-  familiaInformada    Boolean               @default(false)
-  notaFamilia         String?               @db.VarChar(300)
-  reavaliacoes        Int                   @default(0)
-  terminadaEm         DateTime?
-  terminadaPorId      String?
-  terminadaPor        Utilizador?           @relation("ContencoesTerminadas", fields: [terminadaPorId], references: [id], onDelete: SetNull)
-  motivoFim           String?               @db.VarChar(300)
-  vigilancias         VigilanciaContencao[]
+  id                   String                @id @default(uuid())
+  doenteId             String
+  doente               Doente                @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  tipo                 String // fisica | quimica
+  dispositivo          String                @db.VarChar(200)
+  motivo               String                @db.VarChar(500)
+  prescritaPorId       String
+  prescritaPor         Utilizador            @relation("ContencoesPrescritas", fields: [prescritaPorId], references: [id], onDelete: Restrict)
+  iniciadaEm           DateTime              @default(now())
+  validaAte            DateTime
+  intervaloVigilanciaH Int                   @default(2)
+  familiaInformada     Boolean               @default(false)
+  notaFamilia          String?               @db.VarChar(300)
+  reavaliacoes         Int                   @default(0)
+  terminadaEm          DateTime?
+  terminadaPorId       String?
+  terminadaPor         Utilizador?           @relation("ContencoesTerminadas", fields: [terminadaPorId], references: [id], onDelete: SetNull)
+  motivoFim            String?               @db.VarChar(300)
+  vigilancias          VigilanciaContencao[]
 
   @@index([doenteId, terminadaEm])
   @@index([terminadaEm, validaAte])
@@ -4288,4 +4296,63 @@ model AvaliacaoDiagnostico {
   @@index([diagnosticoId])
   @@index([avaliadoPorId])
   @@map("avaliacoes_diagnostico")
+}
+
+/// CLI-06 — perfusão ou fluidoterapia: os campos próprios de uma prescrição (`Medicacao`), para
+/// passar pelas mesmas verificações (alergias, interações, validação da farmácia).
+model Perfusao {
+  id                 String           @id @default(uuid())
+  medicacaoId        String           @unique
+  medicacao          Medicacao        @relation(fields: [medicacaoId], references: [id], onDelete: Restrict)
+  doenteId           String
+  doente             Doente           @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  tipo               String // medicamento | fluidoterapia
+  solucao            String           @db.VarChar(120)
+  volumeMl           Int
+  farmacoQuantidade  Float?
+  farmacoUnidade     String?          @db.VarChar(10)
+  potassioMmol       Float?
+  acesso             String           @default("periferico") // periferico | central
+  pesoKg             Float?
+  doseRitmo          Float
+  doseRitmoUnidade   String           @db.VarChar(20)
+  ritmoPrescritoMlH  Float
+  ritmoMinMlH        Float?
+  ritmoMaxMlH        Float?
+  alvoTitulacao      String?          @db.VarChar(200)
+  duracaoH           Int?
+  justificacaoLimite String?          @db.VarChar(1000)
+  estado             String           @default("prescrita") // prescrita | a_correr | parada | terminada
+  ritmoAtualMlH      Float?
+  volumeNoSacoMl     Float            @default(0)
+  ultimoRegistoEm    DateTime?
+  totalInfundidoMl   Float            @default(0)
+  totalLancadoMl     Int              @default(0)
+  versao             Int              @default(0)
+  criadaEm           DateTime         @default(now())
+  eventos            EventoPerfusao[]
+
+  @@index([doenteId, estado])
+  @@map("perfusoes")
+}
+
+model EventoPerfusao {
+  id                   String           @id @default(uuid())
+  perfusaoId           String
+  perfusao             Perfusao         @relation(fields: [perfusaoId], references: [id], onDelete: Restrict)
+  tipo                 String // inicio | verificacao | alteracao_ritmo | mudanca_saco | paragem | retoma | fim | nova_prescricao
+  ocorridoEm           DateTime
+  registadoEm          DateTime         @default(now())
+  registadoPorId       String
+  registadoPor         Utilizador       @relation("EventosPerfusao", fields: [registadoPorId], references: [id], onDelete: Restrict)
+  segundoVerificadorId String?
+  segundoVerificador   Utilizador?      @relation("EventosPerfusaoVerificados", fields: [segundoVerificadorId], references: [id], onDelete: Restrict)
+  ritmoMlH             Float?
+  volumeMl             Float            @default(0)
+  origemVolume         String           @default("estimado") // estimado | bomba
+  balancos             BalancoHidrico[]
+  observacoes          String?          @db.VarChar(500)
+
+  @@index([perfusaoId, ocorridoEm])
+  @@map("eventos_perfusao")
 }

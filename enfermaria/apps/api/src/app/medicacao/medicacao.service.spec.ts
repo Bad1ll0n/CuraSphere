@@ -25,6 +25,7 @@ const mockPrisma = {
   },
   registoMedicacao: { create: jest.fn(), findMany: jest.fn(), count: jest.fn() },
   tarefa: { create: jest.fn() },
+  perfusao: { findMany: jest.fn() },
   atribuicaoHorarioTurno: { findMany: jest.fn() },
 };
 
@@ -62,6 +63,7 @@ describe('MedicacaoService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    mockPrisma.perfusao.findMany.mockResolvedValue([]);
     mockStewardship.registarSeAntibiotico.mockResolvedValue(undefined);
     mockCatalogo.resolver.mockResolvedValue(null);
     mockCatalogo.dcis.mockResolvedValue(['Paracetamol', 'Amoxicilina', 'Varfarina', 'Ácido acetilsalicílico', 'Omeprazol']);

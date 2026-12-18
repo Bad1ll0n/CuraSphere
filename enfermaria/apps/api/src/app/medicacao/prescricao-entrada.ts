@@ -1,3 +1,10 @@
+import { BadRequestException } from '@nestjs/common';
+import { ePotassioConcentrado } from '@org/shared';
+import type { Prisma } from '../../generated/prisma';
+
+/** CLI-06: o que a perfusão grava na MESMA transação da prescrição ou da administração (id criado). */
+export type AoGravar = (tx: Prisma.TransactionClient, id: string) => Promise<void>;
+
 /**
  * UX-17 — prescrição estruturada: o que chega ao `prescrever` e como se compõe a dose.
  * A dose pode vir em valor + unidade (lista fechada em @org/shared); o texto `dose` continua a
@@ -45,4 +52,14 @@ export function camposPrescricaoEstruturada(d: { indicacao?: string; duracaoDias
     duracaoDias: d.duracaoDias ?? null,
     dataFimPrevista: d.duracaoDias ? new Date(agora + d.duracaoDias * 86_400_000) : null,
   };
+}
+
+/**
+ * CLI-06: potássio concentrado injetável nunca segue como uma toma — em bólus é fatal (Norma DGS
+ * 014/2015). Só como perfusão, onde a concentração e a velocidade são verificadas.
+ */
+export function recusarPotassioSemPerfusao(d: { nome: string; via: string }): void {
+  if (ePotassioConcentrado(d.nome) && ['iv', 'ev', 'im', 'sc'].includes(d.via.toLowerCase())) {
+    throw new BadRequestException('POTASSIO: o potássio injetável só se prescreve em perfusão (fluidoterapia, em mmol por saco) — nunca em bólus.');
+  }
 }

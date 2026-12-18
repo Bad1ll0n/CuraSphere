@@ -8,6 +8,8 @@
  * `D` é o tipo das datas: `Date` no servidor, `string` (ISO 8601) depois de serializado.
  */
 
+import type { ResumoPerfusao } from '../perfusoes.js';
+
 export type Tendencia = 'sobe' | 'desce' | 'igual';
 
 export interface CamaResumo {
@@ -153,6 +155,8 @@ export interface LinhaMar<D = string> {
   tomas?: TomaMar<D>[];
   /** FE-03: medicamento de alto risco (ISMP) — a administração exige dupla verificação autenticada. */
   altoRisco?: boolean;
+  /** CLI-06: é uma perfusão — regista-se pelo início, verificação, mudança de saco e fim. */
+  perfusao?: ResumoPerfusao<D> | null;
 }
 
 // ─── PROD-07 — processo de enfermagem ─────────────────────────────────────────

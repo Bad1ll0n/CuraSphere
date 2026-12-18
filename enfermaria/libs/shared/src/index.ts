@@ -21,3 +21,4 @@ export * from './lib/glicemia.js';
 export * from './lib/reconciliacao.js';
 export * from './lib/contencao.js';
 export * from './lib/oxigenio.js';
+export * from './lib/perfusoes.js';

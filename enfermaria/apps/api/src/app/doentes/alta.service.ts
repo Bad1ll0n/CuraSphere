@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { encerrarPerfusoes } from '../perfusoes/registo-perfusao';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { AiClinicoService } from '../ai-clinico/ai-clinico.service';
 import { AiVigilanciaService } from '../ai-clinico/ai-vigilancia.service';
@@ -149,6 +150,7 @@ export class AltaService {
         },
       });
       // O internamento acabou: nada continua "activo" por esquecimento.
+      await encerrarPerfusoes(tx, { doenteId }, utilizador.sub, { ocorridoEm: agora, observacoes: 'Alta do doente' }); // CLI-06
       await tx.medicacao.updateMany({ where: { doenteId, ativo: true, deletedAt: null }, data: { ativo: false, terminadoEm: agora } });
       await tx.tarefa.updateMany({ where: { doenteId, estado: { in: ['pendente', 'em_progresso'] } }, data: { estado: 'cancelada' } });
       await tx.atribuicaoDoente.deleteMany({ where: { doenteId, turno: { dataFim: { gte: agora } } } });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Modal } from '@/components/ui/modal';
 import { FaixaAlergias, FaixaAlergiasDoente, type AlergiaResumo } from '@/components/faixa-alergias';
@@ -70,6 +70,7 @@ export function AdministrarMedicacaoDialog({
   aGravar,
   onCancelar,
   onConfirmar,
+  extra,
 }: {
   aberto: boolean;
   medicacao: MedicacaoAAdministrar | null;
@@ -77,6 +78,8 @@ export function AdministrarMedicacaoDialog({
   aGravar: boolean;
   onCancelar: () => void;
   onConfirmar: (c: ConfirmacaoAdministracao) => void;
+  /** CLI-06: campos próprios do ato (volume da bomba na mudança de saco). */
+  extra?: ReactNode;
 }) {
   const t = useTranslations('administer');
   const tc = useTranslations('common');
@@ -215,6 +218,8 @@ export function AdministrarMedicacaoDialog({
               className="w-full rounded border border-amber-300 bg-white text-xs" style={{ padding: '6px 8px' }} />
           </div>
         )}
+
+        {extra}
 
         {/* 5 certos */}
         <fieldset className="flex flex-col gap-1.5">
