@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import type { PrescreverContencaoDto, RegistarVigilanciaDto, RenovarContencaoDto } from './dto/contencao.dto';
+import { TOLERANCIA_RELOGIO_MS, eRegistoDiferido, resolverHoraDoAto } from '../common/clinico/hora-do-ato';
+import type { PrescreverContencaoDto, RegistarVigilanciaDto, RenovarContencaoDto, TerminarContencaoDto } from './dto/contencao.dto';
 
 /** Marca as tarefas de vigilância desta funcionalidade (para as fechar quando se regista). */
 export const PREFIXO_TAREFA_CONTENCAO = 'Vigilância da contenção';
@@ -15,6 +16,24 @@ export function estadoContencao(c: { terminadaEm: Date | null; validaAte: Date }
 /** Próxima vigilância devida: a última (ou o início) + intervalo. */
 export function proximaVigilancia(c: { iniciadaEm: Date; intervaloVigilanciaH: number }, ultima: Date | null): Date {
   return new Date((ultima ?? c.iniciadaEm).getTime() + c.intervaloVigilanciaH * 3_600_000);
+}
+
+/**
+ * PROD-16: a vigilância feita sem rede fica à hora em que foi feita. O texto diz que chegou mais
+ * tarde, para quem lê o processo não a tomar por um registo na hora.
+ */
+function horaDoAto(c: { iniciadaEm: Date }, declarada: string | undefined, agora: Date): Date {
+  const quando = resolverHoraDoAto(declarada, agora);
+  const antes = c.iniciadaEm.getTime() - quando.getTime();
+  if (antes > TOLERANCIA_RELOGIO_MS) throw new BadRequestException('A hora indicada é anterior ao início da contenção.');
+  return antes > 0 ? c.iniciadaEm : quando; // relógio do telemóvel ligeiramente atrasado
+}
+
+function textoComDiferido(texto: string | undefined, quando: Date, agora: Date, maximo: number): string | null {
+  const base = texto?.trim() ?? '';
+  if (!eRegistoDiferido(quando, agora)) return base || null;
+  const nota = `[Registo diferido: recebido ${agora.toISOString().slice(0, 16).replace('T', ' ')} UTC]`;
+  return base ? `${base.slice(0, maximo - nota.length - 1)} ${nota}` : nota;
 }
 
 /**
@@ -66,12 +85,16 @@ export class ContencaoService {
     if (problema && !dto.observacoes?.trim()) {
       throw new BadRequestException('Há um ponto da vigilância alterado — descreva o que viu e o que fez.');
     }
+    const quando = horaDoAto(c, dto.ocorridoEm, agora);
     const v = await this.prisma.vigilanciaContencao.create({
-      data: { contencaoId: id, registadaPorId: utilizadorId, registadaEm: agora, circulacaoOk: dto.circulacaoOk, peleOk: dto.peleOk,
-        hidratacaoOk: dto.hidratacaoOk, eliminacaoOk: dto.eliminacaoOk, observacoes: dto.observacoes?.trim() || null },
+      data: { contencaoId: id, registadaPorId: utilizadorId, registadaEm: quando, circulacaoOk: dto.circulacaoOk, peleOk: dto.peleOk,
+        hidratacaoOk: dto.hidratacaoOk, eliminacaoOk: dto.eliminacaoOk, observacoes: textoComDiferido(dto.observacoes, quando, agora, 500) },
     });
+    // Um registo diferido que chega depois de outro mais recente não mexe na próxima vigilância.
+    const maisRecente = await this.prisma.vigilanciaContencao.findFirst({ where: { contencaoId: id, registadaEm: { gt: quando } }, select: { id: true } });
+    if (maisRecente) return v;
     await this.fecharTarefasPendentes(c.doenteId, agora);
-    const proxima = proximaVigilancia(c, agora);
+    const proxima = proximaVigilancia(c, quando);
     // Só se agenda a próxima se ainda couber na validade (depois, é a reavaliação que manda).
     if (proxima.getTime() <= c.validaAte.getTime()) await this.criarTarefaVigilancia(c.doenteId, c.dispositivo, proxima, utilizadorId);
     return v;
@@ -92,10 +115,11 @@ export class ContencaoService {
     return atualizada;
   }
 
-  async terminar(id: string, motivo: string, utilizadorId: string, agora: Date = new Date()) {
+  async terminar(id: string, dto: TerminarContencaoDto, utilizadorId: string, agora: Date = new Date()) {
     const c = await this.ativaOuErro(id);
+    const quando = horaDoAto(c, dto.ocorridoEm, agora);
     await this.fecharTarefasPendentes(c.doenteId, agora, 'cancelada');
-    return this.prisma.contencao.update({ where: { id }, data: { terminadaEm: agora, terminadaPorId: utilizadorId, motivoFim: motivo.trim() } });
+    return this.prisma.contencao.update({ where: { id }, data: { terminadaEm: quando, terminadaPorId: utilizadorId, motivoFim: textoComDiferido(dto.motivo, quando, agora, 300) } });
   }
 
   /** Indicador: contenções iniciadas por 1000 dias de internamento (aproximação: doentes internados × dias). */

@@ -45,6 +45,6 @@ export class ContencaoController {
   @Roles('medico', 'enfermeiro')
   @Post(':id/terminar')
   terminar(@Param('id') id: string, @Body() dto: TerminarContencaoDto, @Request() req: PedidoAutenticado) {
-    return this.service.terminar(id, dto.motivo, req.user.sub);
+    return this.service.terminar(id, dto, req.user.sub);
   }
 }

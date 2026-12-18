@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  ActivityIndicator, RefreshControl, Alert,
+  ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,13 +11,12 @@ import { Utilizador } from '../lib/auth';
 
 import { registarFalhaSilenciosa } from '../lib/erros';
 import ErroCarregamento from '../components/ErroCarregamento';
-import type { HoraDoAto, LinhaMar } from '@org/shared';
-import { administradaHoje, detalheDose, justificacaoPedida, type CampoJustificacao } from '../lib/mar';
+import { perfusaoParaAgora, type HoraDoAto, type LinhaMar } from '@org/shared';
+import { administradaHoje, detalheDose } from '../lib/mar';
 import ModalCincoCertos, { type MedicacaoAConfirmar } from '../components/ModalCincoCertos';
 import { corpoAdministracao } from '../lib/administracao';
-import { enviarOuEnfileirar } from '../lib/mutation-queue';
-import { useNetworkStatus } from '../lib/network';
-import ModalMotivo from './doente-detalhe/modals/ModalMotivo';
+import PerfusaoAcoes from '../components/PerfusaoAcoes';
+import { useRegistoClinico } from '../components/useRegistoClinico';
 import i18n from '../lib/i18n';
 import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
 
@@ -27,6 +26,8 @@ import { estilosTematicos, LETRA, useEsquema } from '../lib/tema';
  * medicamento aparecia em branco e nada aparecia como administrado.
  */
 type MedicacaoMAR = LinhaMar & { administradoHoje: boolean };
+/** Uma perfusão está pendente enquanto houver algo a fazer nela; uma dose, até ser dada hoje. */
+const pendente = (m: MedicacaoMAR) => (m.perfusao ? perfusaoParaAgora(m.perfusao) : !m.administradoHoje);
 
 interface Props { utilizador: Utilizador; onVoltar: () => void }
 
@@ -44,9 +45,7 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [filtro, setFiltro] = useState<'pendentes' | 'todas'>('pendentes');
   const [erroCarga, setErroCarga] = useState(false);
-  const isOnline = useNetworkStatus();
-  // O servidor pede uma justificação (409): por validar, SOS fora dos limites ou condição por cumprir.
-  const [porJustificar, setPorJustificar] = useState<null | { id: string; corpo: object; campo: CampoJustificacao; motivo: string }>(null);
+  const { registar, perguntas, ocupado, isOnline } = useRegistoClinico();
 
   // A6: o `catch` vazio fazia uma falha de rede terminar em "Todas as medicações
   // administradas", com um visto verde — o pior falso negativo possível num MAR.
@@ -68,58 +67,28 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
   // FE-04 (revisão da equipa, 14/12): o MAR do telemóvel fazia `api.post` directo — sem
   // Idempotency-Key nem fila: com a API em baixo ou a rede a cair a meio, a administração
   // perdia-se, ou repetir gravava-a duas vezes. Agora segue o caminho dos outros ecrãs.
-  const enviarAdministracao = async (id: string, corpo: object) => {
-    try {
-      if (await enviarOuEnfileirar({ method: 'POST', url: `/medicacao/${id}/administrar`, body: corpo }, isOnline) === 'em-fila') {
-        Alert.alert(t('mar.queuedTitle'), t('mar.queuedBody'));
-      }
-      await carregar();
-    } catch (e: any) {
-      const pedida = justificacaoPedida(e);
-      if (pedida) {
-        setPorJustificar({ id, corpo, ...pedida });
-        return;
-      }
-      registarFalhaSilenciosa('MARScreen.administrar', e);
-      const motivo = e?.response?.data?.message ?? t('mar.recordFallback');
-      Alert.alert(t('administer.notRecordedTitle'), `${motivo}\n\n${t('administer.checkRecord')}`);
-    }
-  };
-
   const administrar = async ({ id }: MedicacaoAConfirmar, hora: HoraDoAto) => {
     const linha = aConfirmar;
     setAConfirmar(null);
     if (!linha) return;
     // A hora do ATO é capturada aqui, na confirmação — não quando a fila for enviada.
-    await enviarAdministracao(id, corpoAdministracao(linha.doente.id, { atestado: true }, new Date(), hora));
+    const corpo = corpoAdministracao(linha.doente.id, { atestado: true }, new Date(), hora);
+    if (await registar({ url: `/medicacao/${id}/administrar`, corpo, nome: linha.nome, altoRisco: linha.altoRisco })) await carregar();
   };
 
   if (loading) return <View style={s.centro}><ActivityIndicator size="large" color="#2563eb" /></View>;
 
   const filtradas = filtro === 'pendentes'
-    ? medicacoes.filter(m => !m.administradoHoje)
+    ? medicacoes.filter(pendente)
     : medicacoes;
 
-  const pendentes = filtradas.filter(m => !m.administradoHoje).length;
+  const pendentes = filtradas.filter(pendente).length;
 
   return (
     <View style={s.container}>
       <ModalCincoCertos medicacao={aConfirmar} doente={{ nome: aConfirmar?.doente.nome ?? '' }} offline={!isOnline}
         onConfirmar={administrar} onCancelar={() => setAConfirmar(null)} />
-      <ModalMotivo
-        visible={!!porJustificar}
-        titulo={t(porJustificar?.campo === 'justificacaoNaoValidada' ? 'mar.firstDoseTitle' : 'mar.justifyTitle')}
-        descricao={porJustificar?.campo === 'justificacaoNaoValidada' ? t('mar.firstDoseBody') : porJustificar?.motivo ?? ''}
-        rotulo={t(porJustificar?.campo === 'justificacaoNaoValidada' ? 'mar.firstDoseLabel' : 'mar.justifyLabel')}
-        botao={t(porJustificar?.campo === 'justificacaoNaoValidada' ? 'mar.firstDoseButton' : 'mar.justifyButton')}
-        minimo={10}
-        onCancelar={() => setPorJustificar(null)}
-        onConfirmar={(texto) => {
-          const p = porJustificar;
-          setPorJustificar(null);
-          if (p) void enviarAdministracao(p.id, { ...p.corpo, [p.campo]: texto });
-        }}
-      />
+      {perguntas}
       <View style={s.header}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={i18n.t('a11y.back')} onPress={onVoltar} style={s.voltarBtn}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
@@ -162,7 +131,7 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
         renderItem={({ item: m }) => {
             const corVia = viaCor[m.via] ?? '#64748b';
             return (
-              <View key={m.id} style={[s.cartao, m.administradoHoje && s.cartaoAdministrado]}>
+              <View key={m.id} style={[s.cartao, m.administradoHoje && !m.perfusao && s.cartaoAdministrado]}>
                 <View style={s.cartaoTopo}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.medicamentoNome}>{m.nome}</Text>
@@ -171,7 +140,7 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
                       <Text style={s.cama}>{t('mar.bed', { cama: `${m.doente.cama.quarto}/${m.doente.cama.numero}` })}</Text>
                     )}
                   </View>
-                  {m.administradoHoje
+                  {!pendente(m)
                     ? <Ionicons name="checkmark-circle" size={24} color="#22c55e" />
                     : <Ionicons name="time-outline" size={22} color="#f59e0b" />
                   }
@@ -181,21 +150,22 @@ export default function MARScreen({ utilizador, onVoltar }: Props) {
                   <View style={[s.tag, { backgroundColor: corVia + '22' }]}>
                     <Text style={[s.tagTexto, { color: corVia }]}>{m.via.toUpperCase()}</Text>
                   </View>
-                  <View style={[s.tag, { backgroundColor: '#f1f5f9' }]}>
+                  <View style={[s.tag, s.tagNeutra]}>
                     <Text style={s.tagTexto}>{m.dose}</Text>
                   </View>
-                  <View style={[s.tag, { backgroundColor: '#f1f5f9' }]}>
+                  <View style={[s.tag, s.tagNeutra]}>
                     <Text style={s.tagTexto}>{m.frequencia}</Text>
                   </View>
                 </View>
 
 
                 {detalheDose(m).map((l) => <Text key={l} style={s.doenteNome}>{l}</Text>)}
-                {/* CLI-06: uma perfusão inicia-se e vigia-se no computador (ritmo, saco, balanço), não com uma dose. */}
-                {!m.administradoHoje && m.perfusao && <Text style={s.perfusao}>{t('mar.infusion')}</Text>}
+                {!m.perfusao && m.altoRisco && <Text style={s.altoRisco}>{t('infusion.highRisk')}</Text>}
+                {m.perfusao && <PerfusaoAcoes p={m.perfusao} medicacao={m} doente={m.doente} papel={utilizador.role} onRegistado={() => { void carregar(); }} />}
                 {!m.administradoHoje && !m.perfusao && (
                   <TouchableOpacity accessibilityRole="button"
                     style={s.btnAdministrar}
+                    disabled={ocupado}
                     onPress={() => setAConfirmar(m)}
                   >
                     <Ionicons name="medical-outline" size={15} color="#1d4ed8" />
@@ -231,9 +201,10 @@ const s = estilosTematicos((c) => ({
   doenteNome: { fontSize: LETRA.corpo, color: c.textoSecundario, marginTop: 2 },
   cama: { fontSize: 13, color: c.textoTenue, marginTop: 1 },
   tags: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 4 },
-  tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
+  tag: { maxWidth: '100%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
+  tagNeutra: { backgroundColor: c.fundo },
   tagTexto: { fontSize: LETRA.corpo, fontWeight: '600', color: c.textoSecundario },
-  perfusao: { fontSize: 13, color: c.textoSecundario, marginTop: 8 },
+  altoRisco: { fontSize: 13, fontWeight: '700', color: c.perigo, marginTop: 4 },
   horarios: { fontSize: 13, color: c.textoTenue, marginTop: 4 },
   btnAdministrar: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#dbeafe', paddingVertical: 8, borderRadius: 10, justifyContent: 'center', marginTop: 10 },
   btnAdministrarTexto: { color: '#1d4ed8', fontWeight: '700', fontSize: LETRA.corpo },

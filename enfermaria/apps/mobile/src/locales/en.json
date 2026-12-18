@@ -24,7 +24,6 @@
     "recordedBody": "Administration recorded and verified.",
     "notRecordedTitle": "Administration NOT recorded",
     "notRecordedFallback": "Could not record it.",
-    "checkRecord": "Check the patient record before trying again.",
     "title": "Administer",
     "confirmOf": "Confirm administration of {{nome}}?",
     "fiveRights": {
@@ -50,7 +49,6 @@
     "invalid": "Write the time as 14:30."
   },
   "mar": {
-    "infusion": "Infusion: start, check and change the bag on the computer (MAR).",
     "title": "MAR — Medication",
     "notLoaded": "MAR not loaded",
     "pending_one": "{{count}} administration pending",
@@ -61,7 +59,6 @@
     "allGiven": "All medication given",
     "bed": "Bed {{cama}}",
     "administer": "Administer",
-    "recordFallback": "Could not record the administration.",
     "queuedTitle": "Saved on this device",
     "queuedBody": "It will be sent when the server responds.",
     "firstDoseTitle": "Prescription not yet validated",
@@ -94,7 +91,100 @@
       "administer": "medication administration",
       "vitals": "vital signs",
       "task": "task",
-      "other": "record"
+      "other": "record",
+      "infusion": "infusion",
+      "restraint": "restraint"
     }
+  },
+  "infusion": {
+    "state": {
+      "prescrita": "Not started",
+      "a_correr": "Running",
+      "parada": "Stopped",
+      "terminada": "Ended"
+    },
+    "rateToApply": "New rate to apply: {{ritmo}} mL/h",
+    "checkDue": "Check this shift",
+    "bagEnds": "Bag ends: {{hora}}",
+    "bagEmpty": "The bag should be empty by now",
+    "highRisk": "High risk",
+    "rejected": "Rejected by pharmacy",
+    "titrate": "Titrate between {{min}} and {{max}} mL/h — target: {{alvo}}",
+    "act": {
+      "iniciar": "Start infusion",
+      "mudar-saco": "Change bag",
+      "verificar": "Running?",
+      "ritmo": "Apply rate",
+      "retomar": "Resume",
+      "terminar": "End"
+    },
+    "record": "Record",
+    "running": "Is the infusion running?",
+    "runningYes": "Yes, running",
+    "runningNo": "Not running",
+    "rateRange": "Pump rate (mL/h), between {{min}} and {{max}}",
+    "ratePrescribed": "Rate to set on the pump: {{ritmo}} mL/h",
+    "pumpVolume": "Pump volume since the last record (mL, optional)",
+    "pumpVolumePlaceholder": "Empty = calculated from the rate",
+    "endReason": "Reason for ending",
+    "notRunningReason": "Why it is not running and what you did",
+    "loadError": "Could not load the infusions. This does not mean that none is running.",
+    "notes": "Notes (optional)",
+    "oneDecimal": "Use at most one decimal place.",
+    "noticeTitle": "Attention"
+  },
+  "restraint": {
+    "title": "Restraint",
+    "none": "No restraint in place. Restraint is prescribed by a doctor.",
+    "type": {
+      "fisica": "Physical",
+      "quimica": "Chemical"
+    },
+    "active": "in place",
+    "expired": "EXPIRED — reassess",
+    "validUntil": "valid until {{quando}}",
+    "prescribedBy": "Prescribed by {{nome}} ({{quando}})",
+    "lastCheck": "Last check {{quando}} by {{nome}}",
+    "noChecks": "No checks recorded yet",
+    "nextCheck": "next {{quando}}",
+    "checkTitle": "Check (tick what is unchanged)",
+    "point": {
+      "circulacao": "Circulation",
+      "pele": "Skin",
+      "hidratacao": "Hydration",
+      "eliminacao": "Elimination"
+    },
+    "notesOptional": "Notes (optional)",
+    "notesRequired": "What you saw and did (required if anything is abnormal)",
+    "recordCheck": "Record check",
+    "renew": "Reassess and renew",
+    "renewTitle": "Restraint reassessment",
+    "renewBody": "Renews for another {{h}} h. Describe the reassessment: why it is still needed.",
+    "reassessment": "Reassessment",
+    "end": "Remove restraint",
+    "endTitle": "Remove restraint",
+    "endBody": "Give the reason (e.g. calm and oriented).",
+    "familyNotInformed": "family NOT informed",
+    "past": "{{tipo}} · {{dispositivo}} · {{inicio}} → {{fim}}",
+    "loadError": "Could not load restraints. This does not mean that the patient has none.",
+    "reason": "Reason",
+    "overdue": "Check overdue",
+    "previous": "Previous",
+    "altered": "Abnormal: {{pontos}}",
+    "allOk": "Nothing abnormal"
+  },
+  "doubleCheck": {
+    "title": "Double check",
+    "body": "{{nome}} is high risk. Another nurse, doctor or pharmacist confirms with you, using their staff number and their authenticator code.",
+    "number": "Colleague's staff number",
+    "code": "Authenticator code (6 digits)",
+    "confirm": "Confirm and record",
+    "next": "High risk: next, a colleague confirms with their authenticator code.",
+    "offline": "High risk: your colleague cannot confirm without a connection. Record it when you are back online, with the time it was done.",
+    "newCode": "The previous code has been used. Your colleague must enter the next one.",
+    "noAnswer": "The server did not answer. To try again, your colleague enters a new code; it will not be recorded twice.",
+    "uncertain": "The server did not answer. Check the record before trying again.",
+    "needsNetwork": "This needs a connection. Try again when you are online.",
+    "offlineTitle": "No connection"
   }
 }

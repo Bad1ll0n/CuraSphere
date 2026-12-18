@@ -2264,7 +2264,7 @@
     },
     "rateToApply": "Ritmo novo por aplicar: {ritmo} mL/h",
     "checkDue": "Verificar neste turno",
-    "bagEnds": "Saco acaba às {hora}",
+    "bagEnds": "Saco acaba: {hora}",
     "bagEmpty": "O saco já deve ter acabado",
     "highRisk": "Alto risco",
     "notValidated": "Por validar",
