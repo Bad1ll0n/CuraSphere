@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, Switch, TouchableOpacity } from 'react-native';
+import { View, Text, Switch } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CINCO_CERTOS, todosConfirmados, type Certo } from '../lib/administracao';
 import { HORA_DO_ATO_AGORA, estadoHoraDoAto, type HoraDoAto } from '@org/shared';
 import HoraDoAtoCampo from './HoraDoAtoCampo';
+import FolhaModal from './FolhaModal';
 import { estilosTematicos } from '../lib/tema';
 
 export interface MedicacaoAConfirmar {
@@ -12,12 +13,17 @@ export interface MedicacaoAConfirmar {
   dose: string;
   via: string;
   frequencia?: string;
+  /** FE-03: a seguir, um colega confirma — sem rede não se regista. */
+  altoRisco?: boolean;
 }
 
 interface Props {
   medicacao: MedicacaoAConfirmar | null;
   doente: { nome: string; numeroProcesso?: string | null };
   offline?: boolean;
+  /** Campos próprios do ato (volume da bomba na mudança de saco) e se estão bem preenchidos. */
+  extra?: React.ReactNode;
+  valido?: boolean;
   onConfirmar: (medicacao: MedicacaoAConfirmar, hora: HoraDoAto) => void;
   onCancelar: () => void;
 }
@@ -27,7 +33,7 @@ interface Props {
  * leitura de código. É uma ATESTAÇÃO (o enfermeiro confirma; o sistema não comparou nada) e fica
  * registada como tal. Igual online e offline: a via offline deixou de saltar a verificação.
  */
-export default function ModalCincoCertos({ medicacao, doente, offline, onConfirmar, onCancelar }: Props) {
+export default function ModalCincoCertos({ medicacao, doente, offline, extra, valido = true, onConfirmar, onCancelar }: Props) {
   const { t } = useTranslation();
   const [marcados, setMarcados] = useState<Partial<Record<Certo, boolean>>>({});
   const [hora, setHora] = useState<HoraDoAto>(HORA_DO_ATO_AGORA);
@@ -41,61 +47,38 @@ export default function ModalCincoCertos({ medicacao, doente, offline, onConfirm
     via: medicacao.via,
     hora: medicacao.frequencia ?? '',
   };
-  const pronto = todosConfirmados(marcados) && estadoHoraDoAto(hora) === 'ok';
+  const pronto = todosConfirmados(marcados) && estadoHoraDoAto(hora) === 'ok' && valido && !(medicacao.altoRisco && offline);
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onCancelar}>
-      <View style={s.overlay}>
-        <View style={s.folha}>
-          <Text style={s.titulo}>{t('administer.fiveRights.title')}</Text>
-          <Text style={s.ajuda}>{t('administer.fiveRights.hint')}</Text>
-          {CINCO_CERTOS.map((c) => (
-            <View key={c} style={s.linha}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.certo}>{t(`administer.fiveRights.${c}`)}</Text>
-                <Text style={s.detalhe}>{detalhe[c]}</Text>
-              </View>
-              <Switch
-                accessibilityLabel={t(`administer.fiveRights.${c}`)}
-                value={marcados[c] === true}
-                onValueChange={(v) => setMarcados((m) => ({ ...m, [c]: v }))}
-              />
-            </View>
-          ))}
-          <HoraDoAtoCampo valor={hora} onChange={setHora} />
-          {offline && !hora.em && <Text style={s.offline}>{t('administer.fiveRights.offline')}</Text>}
-          <View style={s.botoes}>
-            <TouchableOpacity accessibilityRole="button" style={s.cancelar} onPress={onCancelar}>
-              <Text style={s.cancelarTexto}>{t('common.cancel')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button"
-              style={[s.confirmar, !pronto && s.desativado]}
-              disabled={!pronto}
-              accessibilityState={{ disabled: !pronto }}
-              onPress={() => onConfirmar(medicacao, hora)}
-            >
-              <Text style={s.confirmarTexto}>{t('administer.fiveRights.confirm')}</Text>
-            </TouchableOpacity>
+    <FolhaModal titulo={t('administer.fiveRights.title')} botao={t('administer.fiveRights.confirm')} pronto={pronto}
+      onCancelar={onCancelar} onConfirmar={() => onConfirmar(medicacao, hora)}>
+      <Text style={s.ajuda}>{t('administer.fiveRights.hint')}</Text>
+      {CINCO_CERTOS.map((c) => (
+        <View key={c} style={s.linha}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.certo}>{t(`administer.fiveRights.${c}`)}</Text>
+            <Text style={s.detalhe}>{detalhe[c]}</Text>
           </View>
+          <Switch
+            accessibilityLabel={t(`administer.fiveRights.${c}`)}
+            value={marcados[c] === true}
+            onValueChange={(v) => setMarcados((m) => ({ ...m, [c]: v }))}
+          />
         </View>
-      </View>
-    </Modal>
+      ))}
+      <HoraDoAtoCampo valor={hora} onChange={setHora} />
+      {extra}
+      {medicacao.altoRisco && <Text style={s.altoRisco}>{t(offline ? 'doubleCheck.offline' : 'doubleCheck.next')}</Text>}
+      {offline && !hora.em && !medicacao.altoRisco && <Text style={s.offline}>{t('administer.fiveRights.offline')}</Text>}
+    </FolhaModal>
   );
 }
 
 const s = estilosTematicos((c) => ({
-  overlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-end' },
-  folha: { backgroundColor: c.superficie, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 10 },
-  titulo: { fontSize: 17, fontWeight: '700', color: c.texto },
   ajuda: { fontSize: 13, color: c.textoSecundario },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.borda },
   certo: { fontSize: 14, fontWeight: '600', color: c.texto },
   detalhe: { fontSize: 13, color: c.textoSecundario },
   offline: { fontSize: 13, color: '#92400e', backgroundColor: '#fef3c7', padding: 8, borderRadius: 8 },
-  botoes: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  cancelar: { flex: 1, borderWidth: 1, borderColor: c.borda, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  cancelarTexto: { color: c.textoSecundario, fontWeight: '600' },
-  confirmar: { flex: 1, backgroundColor: '#2563eb', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  confirmarTexto: { color: '#fff', fontWeight: '700' },
-  desativado: { opacity: 0.45 },
+  altoRisco: { fontSize: 13, fontWeight: '600', color: c.perigo },
 }));

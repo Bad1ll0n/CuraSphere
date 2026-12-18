@@ -24,7 +24,6 @@
     "recordedBody": "Administração registada e verificada.",
     "notRecordedTitle": "Administração NÃO registada",
     "notRecordedFallback": "Não foi possível registar.",
-    "checkRecord": "Confirma no processo do doente antes de repetir.",
     "title": "Administrar",
     "confirmOf": "Confirmar administração de {{nome}}?",
     "fiveRights": {
@@ -50,7 +49,6 @@
     "invalid": "Escreva a hora como 14:30."
   },
   "mar": {
-    "infusion": "Perfusão: iniciar, verificar e mudar o saco faz-se no computador (MAR).",
     "title": "MAR — Medicação",
     "notLoaded": "MAR por carregar",
     "pending_one": "{{count}} administração pendente",
@@ -61,7 +59,6 @@
     "allGiven": "Todas as medicações administradas",
     "bed": "Cama {{cama}}",
     "administer": "Administrar",
-    "recordFallback": "Não foi possível registar a administração.",
     "queuedTitle": "Guardado localmente",
     "queuedBody": "Será enviado quando o servidor responder.",
     "firstDoseTitle": "Prescrição por validar",
@@ -94,7 +91,100 @@
       "administer": "administração de medicação",
       "vitals": "sinais vitais",
       "task": "tarefa",
-      "other": "registo"
+      "other": "registo",
+      "infusion": "perfusão",
+      "restraint": "contenção"
     }
+  },
+  "infusion": {
+    "state": {
+      "prescrita": "Por iniciar",
+      "a_correr": "A correr",
+      "parada": "Parada",
+      "terminada": "Terminada"
+    },
+    "rateToApply": "Ritmo novo por aplicar: {{ritmo}} mL/h",
+    "checkDue": "Verificar neste turno",
+    "bagEnds": "Saco acaba: {{hora}}",
+    "bagEmpty": "O saco já deve ter acabado",
+    "highRisk": "Alto risco",
+    "rejected": "Rejeitada pela farmácia",
+    "titrate": "Titular entre {{min}} e {{max}} mL/h — alvo: {{alvo}}",
+    "act": {
+      "iniciar": "Iniciar perfusão",
+      "mudar-saco": "Mudar saco",
+      "verificar": "Corre?",
+      "ritmo": "Aplicar ritmo",
+      "retomar": "Retomar",
+      "terminar": "Terminar"
+    },
+    "record": "Registar",
+    "running": "A perfusão está a correr?",
+    "runningYes": "Sim, corre",
+    "runningNo": "Não corre",
+    "rateRange": "Ritmo na bomba (mL/h), entre {{min}} e {{max}}",
+    "ratePrescribed": "Ritmo a aplicar na bomba: {{ritmo}} mL/h",
+    "pumpVolume": "Volume lido na bomba desde o último registo (mL, opcional)",
+    "pumpVolumePlaceholder": "Vazio = calculado pelo ritmo",
+    "endReason": "Motivo do fim",
+    "notRunningReason": "Porque não corre e o que fez",
+    "loadError": "Não foi possível carregar as perfusões. Isto não quer dizer que não haja nenhuma a correr.",
+    "notes": "Observações (opcional)",
+    "oneDecimal": "Use no máximo uma casa decimal.",
+    "noticeTitle": "Atenção"
+  },
+  "restraint": {
+    "title": "Contenção",
+    "none": "Sem contenção em curso. A contenção é prescrita pelo médico.",
+    "type": {
+      "fisica": "Física",
+      "quimica": "Química"
+    },
+    "active": "em curso",
+    "expired": "EXPIRADA — reavaliar",
+    "validUntil": "válida até {{quando}}",
+    "prescribedBy": "Prescrita por {{nome}} ({{quando}})",
+    "lastCheck": "Última vigilância {{quando}} por {{nome}}",
+    "noChecks": "Ainda sem vigilância registada",
+    "nextCheck": "próxima {{quando}}",
+    "checkTitle": "Vigilância (assinale o que está sem alterações)",
+    "point": {
+      "circulacao": "Circulação",
+      "pele": "Pele",
+      "hidratacao": "Hidratação",
+      "eliminacao": "Eliminação"
+    },
+    "notesOptional": "Observações (opcional)",
+    "notesRequired": "O que viu e o que fez (obrigatório se algo está alterado)",
+    "recordCheck": "Registar vigilância",
+    "renew": "Reavaliar e renovar",
+    "renewTitle": "Reavaliação da contenção",
+    "renewBody": "Renova por mais {{h}} h. Descreva a reavaliação: porque continua a ser necessária.",
+    "reassessment": "Reavaliação",
+    "end": "Retirar contenção",
+    "endTitle": "Retirar contenção",
+    "endBody": "Indique o motivo (ex.: calmo e orientado).",
+    "familyNotInformed": "família NÃO informada",
+    "past": "{{tipo}} · {{dispositivo}} · {{inicio}} → {{fim}}",
+    "loadError": "Não foi possível carregar as contenções. Isto não quer dizer que o doente não tenha nenhuma.",
+    "reason": "Motivo",
+    "overdue": "Vigilância em atraso",
+    "previous": "Anteriores",
+    "altered": "Alterado: {{pontos}}",
+    "allOk": "Sem alterações"
+  },
+  "doubleCheck": {
+    "title": "Dupla verificação",
+    "body": "{{nome}} é de alto risco. Outro enfermeiro, médico ou farmacêutico confirma consigo, com o número dele e o código do autenticador dele.",
+    "number": "Número de funcionário do colega",
+    "code": "Código do autenticador (6 dígitos)",
+    "confirm": "Confirmar e registar",
+    "next": "Alto risco: a seguir, um colega confirma com o código do autenticador dele.",
+    "offline": "Alto risco: sem rede não é possível a confirmação do colega. Registe quando houver ligação, com a hora do ato.",
+    "newCode": "O código anterior já foi usado. O colega tem de indicar o código seguinte.",
+    "noAnswer": "O servidor não respondeu. Para tentar de novo, o colega indica um código novo; não fica registado duas vezes.",
+    "uncertain": "O servidor não respondeu. Confirme no processo se ficou registado antes de repetir.",
+    "needsNetwork": "Isto precisa de ligação. Tente de novo quando houver rede.",
+    "offlineTitle": "Sem ligação"
   }
 }
