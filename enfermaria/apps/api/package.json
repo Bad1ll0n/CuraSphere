@@ -179,7 +179,7 @@
     "express": "^5.3.0",
     "geolib": "^3.3.14",
     "helmet": "^8.3.0",
-    "ioredis": "^5.10.1",
+    "ioredis": "^6.2.0",
     "joi": "^18.3.2",
     "jsonwebtoken": "^9.0.3",
     "jwks-rsa": "^4.1.0",
