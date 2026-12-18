@@ -7,7 +7,7 @@ import { insulinaDe, type CondicaoDose, type InfusaoIntermitente } from '@org/sh
 import { CampoDoseEstruturada, CampoInsulina, CamposIndicacaoDuracao, IndicacaoEFim, doseVemDoEsquema, type CorpoInsulina } from './prescricao-campos';
 import { useDialogoAcessivel } from '@/components/ui/use-dialogo-acessivel';
 import { QRCode } from '@/components/qr-diferido';
-import api from '@/lib/api';
+import api from '@/lib/api'; import { motivoPrescricao } from '@/lib/motivo-prescricao';
 import { useEtiquetaUnidose } from '@/lib/hooks';
 import { useToast } from '@/components/toast';
 import { FaixaAlergiasDoente } from '@/components/faixa-alergias';
@@ -294,7 +294,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
         : /^DOSE:/.test(msg) ? 'dose' : /^ALERGIA:/.test(msg) ? 'alergia' : /^DUPLICACAO:/.test(msg) ? 'duplicacao'
           : /^INTERACAO:/.test(msg) ? 'interacao' : /^FORA_CATALOGO:/.test(msg) ? 'fora_catalogo' : /^LIMITE_PERFUSAO:/.test(msg) ? 'perfusao' : null;
       if (tipo) setOverrides((xs) => (xs.includes(tipo) ? xs : [...xs, tipo]));
-      setErroModal(msg.replace(/^LIMITE_PERFUSAO: /, '').replace(/ Para prescrever mesmo assim, envie .*$/, ''));
+      setErroModal(motivoPrescricao(msg));
     } finally { setSalvando(false); }
   };
 
@@ -577,7 +577,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><CampoDoseEstruturada valor={medDose} onValor={setMedDose} unidade={medUnidade} onUnidade={setMedUnidade} /><CampoInsulina nome={medNome} onInsulina={setInsulina} onDefinir={(d) => { setMedVia(d.via); setMedUnidade(d.unidade); if (d.frequencia) setMedFreq(d.frequencia); }} /></div>
+              <div><CampoDoseEstruturada valor={medDose} onValor={setMedDose} unidade={medUnidade} onUnidade={setMedUnidade} /></div>
               <div>
                 <label htmlFor="fmedicaca-2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Via *</label>
                 <select id="fmedicaca-2" value={medVia} onChange={(e) => setMedVia(e.target.value)}
@@ -592,7 +592,7 @@ export function MedicacaoPanel({ doenteId, utilizador, medicacoes, onRefresh }: 
                   <option value="inalacao">Inalatória</option>
                 </select>
               </div>
-            </div>
+            </div><CampoInsulina nome={medNome} onInsulina={setInsulina} onDefinir={(d) => { setMedVia(d.via); setMedUnidade(d.unidade); if (d.frequencia) setMedFreq(d.frequencia); }} />
             <div>
               <label htmlFor="fmedicaca-3" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide" style={{ marginBottom: '8px' }}>Frequência *</label>
               <select id="fmedicaca-3" value={medFreq} onChange={(e) => setMedFreq(e.target.value)}

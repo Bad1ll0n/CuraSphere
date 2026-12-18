@@ -231,7 +231,7 @@ export class MedicacaoService {
       const justDuplicacao = (data.justificativaDuplicacao ?? '').trim();
       if (duplicada && !data.forcarDuplicacao) {
         throw new ConflictException(
-          `DUPLICACAO: ${dciNova ?? data.nome} já está prescrito (${duplicada.nome} ${duplicada.dose} ${duplicada.via} ${duplicada.frequencia}). ` +
+          `DUPLICACAO: ${duplicada.nome === data.nome || !data.regimeInsulina ? `${dciNova ?? data.nome} já está prescrito` : 'O doente já tem insulina do mesmo tipo prescrita'} (${duplicada.nome} ${duplicada.dose} ${duplicada.via} ${duplicada.frequencia}). ` +
           `Suspenda a prescrição anterior ou envie forcarDuplicacao=true com justificativaDuplicacao (mínimo ${MIN_JUSTIFICACAO_OVERRIDE} caracteres).`,
         );
       }
