@@ -97,6 +97,19 @@ describe('AuditService (fila + escrita em lote)', () => {
     });
   });
 
+  it('ao parar a API, espera pela gravação em curso e escreve o que entrou entretanto', async () => {
+    let acabar = () => { /* substituído já a seguir */ };
+    tx.auditLog.createMany.mockImplementationOnce(() => new Promise((r) => { acabar = () => r({ count: 1 }); }));
+    service.registar({ utilizadorId: 'u1', acao: 'primeira' });
+    void (service as any).flush();
+    service.registar({ utilizadorId: 'u1', acao: 'segunda' });
+    const parar = service.onModuleDestroy();
+    await new Promise((r) => setImmediate(r));
+    acabar();
+    await parar;
+    expect(tx.auditLog.createMany.mock.calls.map((c: any) => c[0].data[0].acao)).toEqual(['primeira', 'segunda']);
+  });
+
   describe('verificarIntegridade()', () => {
     it('cadeia vazia → íntegra', async () => {
       mockPrisma.auditLog.findMany.mockResolvedValue([]);
