@@ -217,6 +217,7 @@ model Utilizador {
   contencoesPrescritas               Contencao[]                 @relation("ContencoesPrescritas")
   contencoesTerminadas               Contencao[]                 @relation("ContencoesTerminadas")
   vigilanciasContencao               VigilanciaContencao[]
+  oxigenioPrescrito                  PrescricaoOxigenio[]        @relation("OxigenioPrescrito")
   reconciliacoesAprovadas            ReconciliacaoMedicacao[]    @relation("ReconciliacoesAprovadas")
   acessosFamiliaresCriados           AcessoFamiliar[]            @relation("AcessoFamiliarCriado")
   consentimentosTratamentoRegistados ConsentimentoTratamento[]   @relation("ConsentimentoTratamentoRegistado")
@@ -364,6 +365,7 @@ model Doente {
   glicemias                GlicemiaCapilar[]
   medicacaoHabitual        MedicacaoHabitual[]
   contencoes               Contencao[]
+  prescricoesOxigenio      PrescricaoOxigenio[]
   leiturasMonitor          LeituraMonitor[]
   referenciacoes           ReferenciacaoContinuidade[]
   ensinos                  EnsinoDoente[]
@@ -1055,6 +1057,8 @@ model SinalVital {
   news2Completo          Boolean? // true = os 7 parâmetros NEWS2 estavam presentes
   news2ParametrosFalta   String[]  @default([]) // parâmetros em falta no cálculo
   news2ParametroIsolado3 Boolean? // gatilho RCP: 3 pontos num único parâmetro
+  /// CLI-06: 2 quando a SpO₂ foi pontuada na escala 2 (alvo 88–92 % prescrito); null = escala 1.
+  news2EscalaSpO2        Int?
   pews                   Int? // score PEWS calculado automaticamente (pediátrico, por faixa etária)
   glasgow                Int? // Glasgow Coma Scale 3-15 (para SOFA SNC)
   pamMedia               Float? // Pressão Arterial Média mmHg (para SOFA cardiovascular)
@@ -3418,6 +3422,24 @@ model VigilanciaContencao {
 
   @@index([contencaoId, registadaEm])
   @@map("vigilancias_contencao")
+}
+
+/// CLI-06 — oxigenoterapia prescrita com alvo de SpO₂. O alvo 88–92 % põe o NEWS2 na escala 2.
+model PrescricaoOxigenio {
+  id             String     @id @default(uuid())
+  doenteId       String
+  doente         Doente     @relation(fields: [doenteId], references: [id], onDelete: Restrict)
+  dispositivo    String // oculos_nasais | mascara_simples | venturi | mascara_reservatorio | alto_fluxo | vni
+  debito         String     @db.VarChar(40)
+  alvo           String // alvo_88_92 | alvo_94_98
+  prescritaPorId String
+  prescritaPor   Utilizador @relation("OxigenioPrescrito", fields: [prescritaPorId], references: [id], onDelete: Restrict)
+  iniciadaEm     DateTime   @default(now())
+  terminadaEm    DateTime?
+  motivoFim      String?    @db.VarChar(300)
+
+  @@index([doenteId, terminadaEm])
+  @@map("prescricoes_oxigenio")
 }
 
 // ─── Session 49: Relatório de Passagem de Turno ───────────────────────────────

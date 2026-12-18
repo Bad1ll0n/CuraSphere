@@ -33,6 +33,7 @@ export class ResumoDoenteService {
         id: true, nome: true, numeroProcesso: true, dataNascimento: true, sexo: true, estado: true,
         pesoReferenciaKg: true, emIsolamento: true, motivoIsolamento: true, avaliacaoAlergias: true,
         decisaoNaoReanimar: true, decisaoNaoReanimarEm: true,
+        prescricoesOxigenio: { where: { terminadaEm: null }, select: { dispositivo: true, debito: true, alvo: true }, take: 1 }, // CLI-06
         cama: { select: { numero: true, quarto: true, servico: true } },
         alergias: { where: { deletedAt: null }, select: { alergenio: true, severidade: true }, orderBy: { severidade: 'asc' } },
         // QA-02: só registos com NEWS2 — um registo parcial não apaga o score nem a tendência.
@@ -55,6 +56,7 @@ export class ResumoDoenteService {
       alergias: resumoAlergias,
       isolamento: d.emIsolamento ? (d.motivoIsolamento ?? 'sim') : null,
       naoReanimar: d.decisaoNaoReanimar ? { em: d.decisaoNaoReanimarEm } : null,
+      oxigenio: (d.prescricoesOxigenio ?? [])[0] ?? null,
       riscoQueda: morse ? { risco: morse.risco, pontuacao: morse.pontuacao } : null,
       riscoUlcera: braden ? { risco: braden.risco, pontuacao: braden.pontuacao } : null,
       news2: sv ? { valor: sv.news2, em: sv.data, tendencia: tendencia(sv.news2, svAnt?.news2) } : null,
