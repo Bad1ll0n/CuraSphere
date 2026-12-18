@@ -39,7 +39,18 @@
       "offline": "Offline: saved with the current time and sent when the connection returns."
     }
   },
+  "actTime": {
+    "label": "Time of act",
+    "now": "Now",
+    "ago": "{{min}} min ago",
+    "at": "{{hora}} ({{min}} min ago)",
+    "other": "Other time (HH:MM)",
+    "reason": "Reason for recording more than 1 h later (required)",
+    "tooOld": "More than {{h}} h ago: record it as a retrospective note.",
+    "invalid": "Write the time as 14:30."
+  },
   "mar": {
+    "infusion": "Infusion: start, check and change the bag on the computer (MAR).",
     "title": "MAR — Medication",
     "notLoaded": "MAR not loaded",
     "pending_one": "{{count}} administration pending",

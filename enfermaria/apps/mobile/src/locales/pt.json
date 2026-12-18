@@ -39,7 +39,18 @@
       "offline": "Sem rede: fica guardado com a hora de agora e é enviado quando houver ligação."
     }
   },
+  "actTime": {
+    "label": "Hora do ato",
+    "now": "Agora",
+    "ago": "Há {{min}} min",
+    "at": "{{hora}} (há {{min}} min)",
+    "other": "Outra hora (HH:MM)",
+    "reason": "Motivo do registo mais de 1 h depois (obrigatório)",
+    "tooOld": "Mais de {{h}} h para trás: registe como nota retrospetiva.",
+    "invalid": "Escreva a hora como 14:30."
+  },
   "mar": {
+    "infusion": "Perfusão: iniciar, verificar e mudar o saco faz-se no computador (MAR).",
     "title": "MAR — Medicação",
     "notLoaded": "MAR por carregar",
     "pending_one": "{{count}} administração pendente",

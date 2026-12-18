@@ -3,7 +3,8 @@ import { View, Text, TextInput, TouchableOpacity, Modal, Alert, ScrollView } fro
 import { shared } from '../styles';
 import { useNetworkStatus } from '../../../lib/network';
 import { enviarOuEnfileirar } from '../../../lib/mutation-queue';
-import { avaliarCoerenciaVitais } from '@org/shared';
+import { HORA_DO_ATO_AGORA, avaliarCoerenciaVitais, estadoHoraDoAto, instanteDoAto, juntarNota, type HoraDoAto } from '@org/shared';
+import HoraDoAtoCampo from '../../../components/HoraDoAtoCampo';
 import { estilosTematicos, useEsquema } from '../../../lib/tema';
 
 interface Props { visible: boolean; doenteId: string; onClose: () => void; onSaved: () => void }
@@ -19,13 +20,16 @@ export default function ModalRegistarVitais({ visible, doenteId, onClose, onSave
   const [fr, setFr] = useState('');
   const [peso, setPeso] = useState('');
   const [notas, setNotas] = useState('');
+  const [hora, setHora] = useState<HoraDoAto>(HORA_DO_ATO_AGORA); // UX-09
+  const horaOk = estadoHoraDoAto(hora) === 'ok';
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    if (visible) { setPS(''); setPD(''); setPulso(''); setTemp(''); setSpo2(''); setFr(''); setPeso(''); setNotas(''); }
+    if (visible) { setPS(''); setPD(''); setPulso(''); setTemp(''); setSpo2(''); setFr(''); setPeso(''); setNotas(''); setHora(HORA_DO_ATO_AGORA); }
   }, [visible]);
 
   const submeter = async () => {
+    const agora = new Date();
     const body = {
       pressaoSistolica: pS ? parseInt(pS) : undefined,
       pressaoDiastolica: pD ? parseInt(pD) : undefined,
@@ -34,11 +38,11 @@ export default function ModalRegistarVitais({ visible, doenteId, onClose, onSave
       saturacaoO2: spo2 ? parseInt(spo2) : undefined,
       frequenciaRespiratoria: fr ? parseInt(fr) : undefined,
       peso: peso ? parseFloat(peso) : undefined,
-      notas: notas || undefined,
+      notas: juntarNota(notas, hora, agora),
       // MB-05: a hora em que o enfermeiro MEDIU, capturada aqui e não inferida pelo
       // servidor. Um registo feito sem rede podia sincronizar horas depois e ficava
       // datado da sincronização — a tendência do NEWS2 lia os valores no momento errado.
-      medidoEm: new Date().toISOString(),
+      medidoEm: instanteDoAto(hora, agora),
     };
     // QA-16: a mesma regra da API (libs/shared). Avaliada aqui, antes da fila offline: um 4xx na
     // sincronização perdia o registo.
@@ -95,10 +99,11 @@ export default function ModalRegistarVitais({ visible, doenteId, onClose, onSave
             <TextInput style={shared.formInput} value={peso} onChangeText={setPeso} keyboardType="decimal-pad" placeholder="70.5" />
             <Text style={shared.formLabel}>Notas</Text>
             <TextInput style={[shared.formInput, { minHeight: 50, textAlignVertical: 'top' }]} value={notas} onChangeText={setNotas} placeholder="Observações adicionais..." multiline />
+            <HoraDoAtoCampo valor={hora} onChange={setHora} />
           </ScrollView>
           <View style={shared.modalBotoes}>
             <TouchableOpacity accessibilityRole="button" style={shared.cancelarBotao} onPress={onClose}><Text style={shared.cancelarTexto}>Cancelar</Text></TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" style={[shared.submeterBotao, salvando && shared.submeterDesativado]} onPress={submeter} disabled={salvando}>
+            <TouchableOpacity accessibilityRole="button" style={[shared.submeterBotao, (salvando || !horaOk) && shared.submeterDesativado]} onPress={submeter} disabled={salvando || !horaOk}>
               <Text style={shared.submeterTexto}>{salvando ? 'A guardar...' : 'Guardar'}</Text>
             </TouchableOpacity>
           </View>

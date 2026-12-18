@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, Switch, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CINCO_CERTOS, todosConfirmados, type Certo } from '../lib/administracao';
+import { HORA_DO_ATO_AGORA, estadoHoraDoAto, type HoraDoAto } from '@org/shared';
+import HoraDoAtoCampo from './HoraDoAtoCampo';
 import { estilosTematicos } from '../lib/tema';
 
 export interface MedicacaoAConfirmar {
@@ -16,7 +18,7 @@ interface Props {
   medicacao: MedicacaoAConfirmar | null;
   doente: { nome: string; numeroProcesso?: string | null };
   offline?: boolean;
-  onConfirmar: (medicacao: MedicacaoAConfirmar) => void;
+  onConfirmar: (medicacao: MedicacaoAConfirmar, hora: HoraDoAto) => void;
   onCancelar: () => void;
 }
 
@@ -28,7 +30,8 @@ interface Props {
 export default function ModalCincoCertos({ medicacao, doente, offline, onConfirmar, onCancelar }: Props) {
   const { t } = useTranslation();
   const [marcados, setMarcados] = useState<Partial<Record<Certo, boolean>>>({});
-  useEffect(() => setMarcados({}), [medicacao?.id]);
+  const [hora, setHora] = useState<HoraDoAto>(HORA_DO_ATO_AGORA);
+  useEffect(() => { setMarcados({}); setHora(HORA_DO_ATO_AGORA); }, [medicacao?.id]);
   if (!medicacao) return null;
 
   const detalhe: Record<Certo, string> = {
@@ -38,7 +41,7 @@ export default function ModalCincoCertos({ medicacao, doente, offline, onConfirm
     via: medicacao.via,
     hora: medicacao.frequencia ?? '',
   };
-  const pronto = todosConfirmados(marcados);
+  const pronto = todosConfirmados(marcados) && estadoHoraDoAto(hora) === 'ok';
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onCancelar}>
@@ -59,7 +62,8 @@ export default function ModalCincoCertos({ medicacao, doente, offline, onConfirm
               />
             </View>
           ))}
-          {offline && <Text style={s.offline}>{t('administer.fiveRights.offline')}</Text>}
+          <HoraDoAtoCampo valor={hora} onChange={setHora} />
+          {offline && !hora.em && <Text style={s.offline}>{t('administer.fiveRights.offline')}</Text>}
           <View style={s.botoes}>
             <TouchableOpacity accessibilityRole="button" style={s.cancelar} onPress={onCancelar}>
               <Text style={s.cancelarTexto}>{t('common.cancel')}</Text>
@@ -68,7 +72,7 @@ export default function ModalCincoCertos({ medicacao, doente, offline, onConfirm
               style={[s.confirmar, !pronto && s.desativado]}
               disabled={!pronto}
               accessibilityState={{ disabled: !pronto }}
-              onPress={() => onConfirmar(medicacao)}
+              onPress={() => onConfirmar(medicacao, hora)}
             >
               <Text style={s.confirmarTexto}>{t('administer.fiveRights.confirm')}</Text>
             </TouchableOpacity>

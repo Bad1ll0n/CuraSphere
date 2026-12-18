@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Avatar, navItems, roleLabel, subRoleLabel, servicoLabel, roleColor } from './nav-data';
 import { arrumarMenu } from './nav-ordem';
+import { usePorValidarCount } from '@/lib/hooks/use-por-validar';
 
 const CHAVE_FAVORITOS = 'curasphere_favoritos';
 
@@ -57,6 +58,8 @@ export function SidebarNav({
     const k = navKey(item.href);
     return t.has(k) ? t(k) : item.label;
   };
+  // O farmacêutico vê no menu quantas prescrições esperam por ele, esteja em que página estiver.
+  const porValidar = usePorValidarCount(itemsVisiveis.some((it) => it.href === '/validar-prescricoes') && utilizador.role === 'farmaceutico').data?.count ?? 0;
   const [favoritos, setFavoritos] = useState<string[]>([]);
   const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
   useEffect(() => { setFavoritos(lerFavoritos()); }, []);
@@ -71,6 +74,7 @@ export function SidebarNav({
   const renderItem = (item: (typeof navItems)[number], chave: string) => {
     const active = pathname === item.href;
     const fav = favoritos.includes(item.href);
+    const contador = item.href === '/validar-prescricoes' ? porValidar : 0;
     return (
       <div key={chave} className="group/item relative" style={{ marginBottom: '8px' }}>
         <Link
@@ -85,10 +89,16 @@ export function SidebarNav({
               : 'text-slate-500 hover:bg-white/5 hover:text-white'
           }`}
         >
-          <span className={`transition-colors ${active ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'}`}>
+          <span className={`relative transition-colors ${active ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'}`}>
             {item.icon}
+            {contador > 0 && <span aria-hidden="true" className="hidden md:max-lg:block absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full" />}
           </span>
           <span className="md:max-lg:sr-only">{label(item)}</span>
+          {contador > 0 && (
+            <span className="ml-auto text-[11px] font-bold tabular-nums rounded-full bg-red-600 text-white md:max-lg:sr-only" style={{ padding: '1px 7px' }}>
+              <span aria-hidden="true">{contador > 99 ? '99+' : contador}</span><span className="sr-only">{n('toValidate', { n: contador })}</span>
+            </span>
+          )}
         </Link>
         <button
           type="button"

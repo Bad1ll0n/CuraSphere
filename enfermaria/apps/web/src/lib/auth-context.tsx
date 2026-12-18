@@ -136,18 +136,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     definirAoExpirarSessao(() => { setUtilizador(null); router.push('/login'); });
   }, [router]);
 
-  const logout = (opcoes: { manterRascunhos?: boolean; motivo?: 'inatividade' } = {}) => {
+  const logout = async (opcoes: { manterRascunhos?: boolean; motivo?: 'inatividade' } = {}) => {
     const porEnviar = pendentesDe(utilizador?.id);
     if (porEnviar > 0 && !opcoes.motivo && !window.confirm(
       `${porEnviar} registo(s) clínico(s) ainda por enviar. Ficam guardados neste separador e são enviados quando voltar a entrar com a sua conta. Sair na mesma?`,
     )) return;
     if (!opcoes.manterRascunhos) limparRascunhos(utilizador?.id ?? null);
-    api.post('/auth/logout').catch(() => { /* vazio */ });
     sessionStorage.removeItem('mfaSetupToken');
     sessionStorage.removeItem('pwdExpiredToken');
     queryClient.clear();
+    // O ecrã fica já sem dados, mas só se vai para o /login depois de o servidor apagar o cookie:
+    // com ele ainda válido, o middleware devolvia ao /dashboard e ficava "A carregar..." para sempre.
+    // Com o servidor lento ou em baixo, não se espera mais de 3 s.
+    setLoading(true);
     setUtilizador(null);
     setPasswordAviso({ ativo: false, diasRestantes: null });
+    await Promise.race([api.post('/auth/logout').catch(() => { /* vazio */ }), new Promise((r) => setTimeout(r, 3000))]);
+    setLoading(false);
     router.push(opcoes.motivo ? `/login?motivo=${opcoes.motivo}` : '/login');
   };
 

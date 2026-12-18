@@ -4,6 +4,7 @@ import { CameraView, Camera } from 'expo-camera';
 import { shared } from '../styles';
 import EmptyState from '../../../components/EmptyState';
 import api from '../../../lib/api';
+import i18n from '../../../lib/i18n';
 import { estilosTematicos, LETRA, useEsquema } from '../../../lib/tema';
 
 interface Props {
@@ -82,10 +83,11 @@ export default function TabMedicacao({ doenteId, medicacoesAtivas, podePrescreve
           <View style={s.info}>
             <Text style={s.nome}>{m.nome} {m.dose}</Text>
             <Text style={s.detalhe}>{m.via} · {m.frequencia}</Text>
+            {m.perfusao && <Text style={s.detalhe}>{i18n.t('mar.infusion')}</Text>}
             {m.prescritoPor && <Text style={s.detalhe}>Prescrito por {m.prescritoPor.nome}</Text>}
           </View>
           <View style={s.botoes}>
-            {podeRegistarMed && (
+            {podeRegistarMed && !m.perfusao && (
               <TouchableOpacity accessibilityRole="button" style={s.administrarBotao} onPress={() => onRegistar(m.id)}>
                 <Text style={s.administrarTexto}>Registar</Text>
               </TouchableOpacity>
